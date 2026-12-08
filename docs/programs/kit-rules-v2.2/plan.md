@@ -1,5 +1,5 @@
 # Plan: kit-rules-v2.2
-Approved by the owner in chat on 2026-12-08. The owner's process replaces review.mjs gates for this program.
+Approved by the owner in chat on 2026-12-08. Ships as 2.3.0 on top of kit 2.2.0 (owner decision 2026-12-08). The owner's process replaces review.mjs gates for this program.
 
 | Unit | Wave | Owned files | Route | Tokens |
 |---|---|---|---|---|
