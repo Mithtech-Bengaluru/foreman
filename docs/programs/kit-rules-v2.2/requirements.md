@@ -1,0 +1,19 @@
+# Requirements: kit-rules-v2.2
+- R-01: Approve the wireframe and the Mermaid flow on one page.
+- R-02: Make the UI/UX review an automated check that shows screenshots, not an approval.
+- R-03: Add the setting `uiApproval: off|on`, default off. On brings back the third approval.
+- R-04: For an S task, ask "wireframe + flow / screenshots only". Recommend the first.
+- R-05: For an M task, get one approval for one mini pack: reuse, placement, data, wireframe, flow, tests, tokens.
+- R-06: For an L task, approve G1 and G2 together per module in review.mjs. Keep G3 separate.
+- R-07: Skip a gate when the task matches a recipe or the decision is in the decisions file.
+- R-08: Keep TOGAF-lite in L packs. Add a 5-line TOGAF-lite block to M packs.
+- R-09: Map each gate to its TOGAF ADM phase in gates.md.
+- R-10: Make each wave a sprint with a sprint goal.
+- R-11: Add a backlog to tracker.md: requirement ID, priority, estimate, status.
+- R-12: Add a 5-line daily status to status.md.
+- R-13: End each sprint with a review (screenshots, gate result) and a retro (lessons by contribute.mjs).
+- R-14: Write all rules, briefs, packs and reports in ASD-STE100 style.
+- R-15: Add kit/scripts/ste.mjs. It scores a file for STE compliance.
+- R-16: Make the gate fail below 80% STE on kit docs and generated briefs.
+- R-17: Give each rule an id, text, why and check. Show conflicts and duplicates before a change.
+- R-18: Ship 2.2.0 on main. Install it on the Mac mini and the MacBook Air. Confirm the version on both.
