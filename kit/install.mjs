@@ -9,7 +9,7 @@
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
 // Options: --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
-//   --shared-root <dir|auto>: the folder shared between this person's Macs (repo secrets live there)
+//   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -109,7 +109,7 @@ function mergeSettings() {
 
 // ---------- global CLAUDE.md ----------
 function writeGlobalMd() {
-  // Paths differ per Mac: <coding root> becomes this Mac's coding root when it is set.
+  // Paths differ per computer: <coding root> becomes this computer's coding root when it is set.
   const root = localConfig().codingRoot;
   let tpl = readText(path.join(KIT, 'templates', 'global-CLAUDE.md')).replaceAll('{{KIT}}', `${kitPathFwd}/kit`).replaceAll('{{VERSION}}', kitVersion());
   if (root) tpl = tpl.replaceAll('<coding root>', root.replaceAll('\\', '/'));
@@ -164,6 +164,7 @@ function busyWhy(f) {
   if (b) return `git ${b}`;
   return null;
 }
+const rel = (from, to) => path.relative(from, to).split(path.sep).join('/');
 function updateProjects() {
   const root = val('--coding-root') || localConfig().codingRoot;
   if (!root || !exists(root)) return ['FAIL coding root not set or not mounted (--coding-root <dir>)'];
@@ -171,14 +172,14 @@ function updateProjects() {
   const n = { updated: [], current: 0, old: [], other: 0, busy: [] };
   for (const f of projectMds(root)) {
     const why = busyWhy(f);
-    if (why) { n.busy.push(`${path.relative(root, f)} (${why})`); continue; }
+    if (why) { n.busy.push(`${rel(root, f)} (${why})`); continue; }
     const cur = readText(f);
     const r = refreshProjectMd(cur, { adopt: adopt.has(f) });
     if (r.kind === 'other') { n.other++; continue; }
     if (r.kind === 'old' && r.next === cur) { n.old.push(f); continue; }
     if (r.next === cur) { n.current++; continue; }
     if (!dry) { backup(f); fs.writeFileSync(f, r.next); }
-    n.updated.push(path.relative(root, f));
+    n.updated.push(rel(root, f));
   }
   const out = [`project CLAUDE.md: ${dry ? 'would update' : 'updated'} ${n.updated.length}, current ${n.current}, not kit-made ${n.other}, old template ${n.old.length}, busy ${n.busy.length}`];
   for (const f of n.busy) out.push(`  busy, try later: ${f}`);
@@ -238,7 +239,7 @@ function machineSetup(cfg) {
     }
     run('git', ['config', '--global', 'credential.https://github.com.useHttpPath', 'true']);
   }
-  // CODING_ROOT / SHARED_ROOT for sessions and scripts (paths differ per Mac)
+  // CODING_ROOT / SHARED_ROOT for sessions and scripts (paths differ per computer)
   const s = readJSON(SETTINGS, {});
   const env = { ...(s.env || {}) };
   if (cfg.codingRoot) env.CODING_ROOT = cfg.codingRoot;
@@ -384,7 +385,7 @@ if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--upd
     '    Follow the Mithtech kit rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).',
     `    If they are missing, ask me to run: node ${shown}/kit/install.mjs`,
     '',
-    'That page is shared by all your Macs. If another Mac keeps the kit in a different folder, add one "ask me to run" line per Mac.',
+    'That page is shared by all your computers (Mac, Windows, Linux). If another computer keeps the kit in a different folder, add one "ask me to run" line per computer.',
     'Then restart Claude Code.',
   ].join('\n'));
 }

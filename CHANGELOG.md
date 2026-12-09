@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.4
+- Windows and Linux: the kit now installs and passes its gate on Windows; the Linux paths were already in place and stay unchanged.
+- `.gitattributes` keeps LF line endings on every OS. Windows git checked files out with CRLF, so `rules.mjs --check` and `skills.mjs docs --check` reported every generated file as stale.
+- `run()` quotes arguments on Windows, where the shell joins them with plain spaces. Before, `git ship` was saved as `!node` and `claude -p` prompts were split into words. `slot.mjs` and `worker.mjs` quote the same way, the program path included (`C:Program Files
+odejs
+ode.exe` broke skill sync and doctor). On Windows `worker.mjs` passes the worker prompt with `--append-system-prompt-file`, because cmd.exe ends an argument at a newline.
+- `secrets.mjs` tests that symlinks work before it moves a secret. On Windows without Developer Mode it used to delete the file and then fail to link it; now it stops and says how to turn symlinks on.
+- Syncthing's Windows config (`%LOCALAPPDATA%\Syncthing`) is found for the shared root.
+- Paths in installer and worker output use forward slashes on every OS.
+- README: PowerShell install commands, the GitHub copy, and what happens without the `claude` CLI. Installer and README wording says computers, not Macs.
+
 ## 2.2.3
 - Rule F27 (frappe-dev): before a session plans or builds on Frappe, ERPNext, HRMS or another Frappe app, it reads the current official docs, never memory. It also checks the bench for the same name (Frappe 16.60 ships Flow; our own flow apps share the name).
 - `kit/scripts/frappe-docs.mjs`: `search <term>` lists same-name apps and core folders on the bench plus matching docs pages from the `llms.txt` indexes (cached 1 hour); `get <url>` prints one `.md` page with its `updated` date, once per 2 hours. No whole doc sets are read. Docs unreachable: exit 3, use the bench source.

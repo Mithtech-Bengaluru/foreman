@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { KIT } from '../lib/common.mjs';
 import * as L from '../lib/git.mjs';
 import { findGate, prBody, forgejoRepo, forgejoShip } from '../scripts/ship.mjs';
-import { adopt, link } from '../scripts/secrets.mjs';
+import { adopt, link, symlinksWork } from '../scripts/secrets.mjs';
 import { pickAccount, parseCred, envToken, helperList } from '../scripts/gh-credential.mjs';
 
 export async function gitTests(t, tmp, baseEnv) {
@@ -34,12 +34,19 @@ export async function gitTests(t, tmp, baseEnv) {
 
   // secrets: adopt into Shared, link on the other Mac
   write(path.join(A, '.env'), 'SECRET=1\n');
-  const ad = adopt(A, air, shared);
-  const stored = path.join(shared, 'secrets', 'proj', '.env');
-  t('secrets: adopt moves .env to Shared and links it back', ad.moved.join() === '.env' && fs.existsSync(stored) && fs.lstatSync(path.join(A, '.env')).isSymbolicLink());
-  t('secrets: the link is ignored by git', !git(A, 'status', '--porcelain').out.includes('.env'));
-  const lk = link(M, mini, shared);
-  t('secrets: link creates the link on the other Mac', lk.linked.join() === '.env' && fs.readFileSync(path.join(M, '.env'), 'utf8') === 'SECRET=1\n');
+  if (symlinksWork(shared)) {
+    const ad = adopt(A, air, shared);
+    const stored = path.join(shared, 'secrets', 'proj', '.env');
+    t('secrets: adopt moves .env to Shared and links it back', ad.moved.join() === '.env' && fs.existsSync(stored) && fs.lstatSync(path.join(A, '.env')).isSymbolicLink());
+    t('secrets: the link is ignored by git', !git(A, 'status', '--porcelain').out.includes('.env'));
+    const lk = link(M, mini, shared);
+    t('secrets: link creates the link on the other Mac', lk.linked.join() === '.env' && fs.readFileSync(path.join(M, '.env'), 'utf8') === 'SECRET=1\n');
+  } else {
+    // Windows without Developer Mode: adopt must refuse before it moves anything
+    let threw = false; try { adopt(A, air, shared); } catch (e) { threw = /symlinks/.test(e.message); }
+    t('secrets: no symlinks, adopt refuses and keeps the file', threw && fs.readFileSync(path.join(A, '.env'), 'utf8') === 'SECRET=1\n' && !fs.existsSync(path.join(shared, 'secrets')));
+    fs.rmSync(path.join(A, '.env'));
+  }
 
   // ship: gate lookup, PR body, dry run
   const gr = path.join(T, 'gaterepo'); fs.mkdirSync(path.join(gr, '.claude'), { recursive: true });
@@ -93,6 +100,6 @@ export async function gitTests(t, tmp, baseEnv) {
   // misc
   const fh = path.join(T, 'home'); write(path.join(fh, 'Library', 'Application Support', 'Syncthing', 'config.xml'), '<configuration><folder id="default" label="Default" path="/Volumes/X/Sync" type="sendreceive"></folder><folder id="c" path="~/Coding"></folder></configuration>');
   t('syncthing: folder path by id', L.syncthingFolder(fh, 'default') === '/Volumes/X/Sync' && L.syncthingFolder(fh, 'nope') === null);
-  t('shared root: <default folder>/0000.codesync unless set', L.defaultSharedRoot(fh) === '/Volumes/X/Sync/0000.codesync'
-    && L.sharedRoot({}, fh) === '/Volumes/X/Sync/0000.codesync' && L.sharedRoot({ sharedRoot: '/x' }, fh) === '/x');
+  t('shared root: <default folder>/0000.codesync unless set', L.defaultSharedRoot(fh) === path.join('/Volumes/X/Sync', '0000.codesync')
+    && L.sharedRoot({}, fh) === path.join('/Volumes/X/Sync', '0000.codesync') && L.sharedRoot({ sharedRoot: '/x' }, fh) === '/x');
 }
