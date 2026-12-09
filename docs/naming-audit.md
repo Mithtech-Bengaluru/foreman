@@ -16,7 +16,6 @@ Each rename is its own size-L program with gates and the maintainer's approval.
 | flowmentor | framith_flowmentor | active | |
 | mith_store | framith_store_theme | active | Theme build only |
 | ntfynext | framith_ntfy | dormant | Low risk: start here |
-| polygin | framith_polygin | active | |
 | pricenexus | framith_pricenexus | dormant | Low risk |
 | pulse | framith_pulse | active | |
 | setter | framith_setter | active | Runs on many new sites: rename last |

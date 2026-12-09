@@ -1270,7 +1270,7 @@
       "id": "OG18",
       "stack": "other",
       "text": "Build and run the linter with the same Go version that CI uses. An older Go linter release cannot read packages built by a newer Go release, so lint fails on typecheck.",
-      "source": "whatomate",
+      "source": "a retired WhatsApp app",
       "added": "2026-11-21"
     },
     {

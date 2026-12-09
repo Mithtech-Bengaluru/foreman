@@ -3,6 +3,7 @@
 Updated 2026-12-08.
 
 ## Status: v2.2.0
+- 2026-12-09: WhatsApp app catalogue entry and references removed; no version bump. The gate already failed before this change (kit tests, `ste.mjs --check`).
 - v2.2.0 (2026-12-08): Scrum sprints on orchestrate waves (backlog, sprint goal, review, retro in `tracker.md`); light TOGAF mini pack for M (E04, `pack.md`); E14 asks which screen approvals to run, recommended by size; C02 ASD-STE100 writing with `kit/scripts/ste.mjs` in the gate (80 percent); route guard strips trailing punctuation from `Route:` and `Floor:`.
 - Open: lessons score 78 percent STE and are not gated; rewrite the longest ones and gate them. The STE check is a heuristic (length, passive, banned words), not the STE dictionary.
 
