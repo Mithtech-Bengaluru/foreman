@@ -15,7 +15,7 @@ You are the orchestrator: the only session the user talks to. Default: Sonnet, m
 - When the repo has its own workflow (rule E17), map this skill onto its files. Never create a second workflow.
 
 ## 2. Size and gates
-- S and M: follow rule E04 (G0 is the reuse check). M uses the light TOGAF mini pack: the last section of `<kit>/templates/pack.md`.
+- S and M: follow rule E04 (G0 is the reuse check).
 - L: CONFIRM FIRST, then G0, G1, G2, G3 per module. Read `gates.md` in this skill folder for the pack contents and the TOGAF ADM mapping.
 - CONFIRM FIRST is the restate step of rule E04. Headless: print the bullets and the question as plain text, then stop.
 - Approval: the user approves G1, G2 and G3 in that order, per module, on one page. Run `node <kit>/review.mjs <slug>` in the background from the project root. It prints a localhost URL. Decisions land in `docs/programs/<slug>/approvals.md`. Never treat chat as approval for L gates. After G3 the plan is frozen; a change request re-opens only the affected pack and brief.
@@ -30,14 +30,10 @@ Never read the raw spec yourself. Run an intake unit (route `intake`): it splits
 - Show the plan as a table before starting anything: unit | wave | owned files | model/effort | reason | token estimate | owner. Then ask "Start wave N?" and start NO session before the user's yes.
 - A unit can belong to a person (`owner: person:<name>`). The brief, tracker, owned files and checker apply the same way; worker.mjs refuses to start person-owned units.
 
-## 4a. Scrum: each wave is a sprint
-- Roles: the user is the product owner. The orchestrator is the Scrum master. The units are the team.
-- Product backlog: the requirement IDs in `tracker.md`, in priority order. Only the user changes the order.
-- Sprint planning: write a one-sentence sprint goal for the wave in `tracker.md`. Show it with the plan table. "Start wave N?" is the sprint start.
-- Daily scrum: read `status.md` and `questions.md` at each resume. Do not hold a meeting.
-- Definition of done: rule E06. A unit that does not meet it stays in the backlog.
-- Sprint review: at wave end, show the user what merged against the sprint goal. Mark the sprint done or not done in `tracker.md`.
-- Retro: after the review, write at most three bullets each for Keep, Change and Action in `tracker.md`. Send each lesson with `contribute.mjs lesson`. Apply the actions in the next sprint plan.
+## 4a. Sprints
+- Treat each wave as a sprint. Write a one-sentence sprint goal in the plan table before "Start wave N?".
+- At wave end, show what merged against the goal. Mark the sprint done or not done in `tracker.md`.
+- Then write a retro of at most 3 bullets: Keep, Change, Action. Send each lesson with `contribute.mjs lesson`.
 
 ## 5. Run workers
 - MIXED MODE: run every unit of a wave at once; there is no cap on visible sessions. Choose per unit:
@@ -48,7 +44,7 @@ Never read the raw spec yourself. Run an intake unit (route `intake`): it splits
 - SESSION BASE: a session started from an automated turn becomes a proposal card, and cards drop `source_branch`. So every unit prompt must say: first create a worktree with `git worktree add ../<repo>-worktrees/<unit> -b unit/<slug>/<unit> feat/<slug>` and work only there.
 - INTEGRATE UNIT: plan one `wN-integrate` unit after each wave. It owns the seam files (app wiring, start-up, lock file, additive contract changes) and applies the orchestrator's answers to that wave's questions. Feature units never edit seams.
 - UI GATE: show screenshots of the built pages next to the approved G2 wireframe and flow. A UI unit merges only after the screen approvals the user chose (rule E14). Show interim screenshots at each UI milestone.
-- No cap on parallel sessions: headless workers follow `maxParallel` in `~/.claude/mithtech-kit.local.json` (default 0 = no cap) and visible sessions are never capped. Heavy slots (P01), per-worktree build folders (P02) and the disk floor (P03) protect the machine instead.
+- No cap on parallel sessions: headless workers follow `maxParallel` in `~/.claude/mithtech-kit.local.json` (default 0 = no cap) and visible sessions are never capped. Heavy slots (P01), per-worktree build folders (P02), the disk floor (P03) and the health check (P12) protect the machine instead.
 - BRIEFS: give each unit its own worktree (first on the Python path for its tests), a temp folder named after the unit and free ports per run. Timing gates wait for a calm machine.
 - CHECKERS: for high-effort floors, run the checker as a visible session, not with the Agent tool.
 - A worker never talks to the user. It writes questions to `.claude/tasks/<slug>/questions.md` and returns one line: `<unit> | done|blocked | summary | tokens | questions or "none"`.
@@ -61,6 +57,7 @@ Never read the raw spec yourself. Run an intake unit (route `intake`): it splits
 - Start: for each program, route it (`route.mjs architecture`), start one coordinator session that runs this skill for that program (`ORCHESTRATE <request>` or `ORCHESTRATE resume <slug>`), and register it: `node <kit>/scripts/programs.mjs register <slug> --repo <path> --site <its own test site> --coordinator <session id>`.
 - Shared resources: before any wave starts, claim each shared site, stack, design system, production site or shared contract for exactly one program (`programs.mjs claim`). Another program that needs a change there asks that program's coordinator through the director.
 - Approvals: run `node <kit>/scripts/programs.mjs pending` to list every program's waiting gates and questions. Ask the user one question at a time and send each answer to the coordinator that owns it.
+- Health: the director runs `node <kit>/scripts/health.mjs` before each start and after each unit ends (P12). At pause it tells each coordinator which sessions to stop, in the P12 order.
 - Coordinators run their waves as in section 5. If the app turns a coordinator's session start into a proposal card, the coordinator starts its units headless with worker.mjs and keeps visible sessions for units that need the user.
 - End: when a program's last wave merges and consolidate has run, mark it done (`programs.mjs done <slug>`) so its resources are freed.
 
@@ -77,6 +74,7 @@ Never read the raw spec yourself. Run an intake unit (route `intake`): it splits
 - P09: Merge one unit at a time, then run the full gate once the whole batch is merged. Checkers read diffs and test in the unit's own worktree, never switching branches in a shared checkout.
 - P10: Workers commit early, run the final gate in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
 - P11: Estimate a cross-cutting rebuild at three times a feature unit and split it in two. Before reviewing a resumed unit, check each brief item against the diff.
+- P12: Check machine health with `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no new session and queue the units. At pause (exit 2), stop sessions in this order: read-only sessions, then the newest worker that has committed, then coordinators. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md` and tell the user in one line. Resume one unit at a time, oldest first, when the check is ok.
 <!-- kit-rules:parallel:end -->
 
 ## Lessons for parallel work

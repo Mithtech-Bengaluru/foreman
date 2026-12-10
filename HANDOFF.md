@@ -1,11 +1,25 @@
 # mithtech-kit: handoff
 
-Updated 2026-12-08.
+Updated 2026-12-09.
+
+## Status: v2.2.3
+- v2.2.3 (2026-12-09, owner request via the framith-unify side chat): rule F27 and `kit/scripts/frappe-docs.mjs`. Frappe sessions read the current docs (`.md` pages from the `llms.txt` indexes) and check the bench for the same name before they plan. Only the frappe-dev skill carries it.
+- Context7 stays a fallback only: on a test lookup it missed the HRMS Leave Policy page, and its results carry no `updated` date.
+- Not done: change-flagging for pages newer than the last read (the 1-hour cache is enough for now). Not pushed.
+
+## Status: v2.2.2
+- v2.2.2 (2026-12-08, owner decisions): restate every point of a request (E04, no bullet limit); TOGAF back to the old project's L-only approach; STE bullets for texts with 3 or more points, no 80 percent; `ste.mjs` optional; Scrum cut to three bullets.
+- Overlap: program `kit-rules-v2.2` in the other clone (wave 0, targets 2.3.0) has older requirements R-08, R-11, R-12 and R-16 that these decisions replace. A note for it is in the shared side-session notes folder; it must rebase on origin/main.
+- Open: health P12 read pause on this Mac at 46 percent free memory because swap went from 0 to 207 MB. The swap defaults (`swapHoldMB` 0, `swapGrowMB` 64) may be too strict for macOS.
+
+## Status: v2.2.1
+- v2.2.1 (2026-12-08): rule P12 and `kit/scripts/health.mjs` (memory, swap, load, disk; hold and pause levels); worker.mjs refuses a start at hold or pause. Asked from the framith-unify side chat.
+- Not verified live: a real pause across coordinators; only the script and worker refusal are tested.
+- Second remote `github-suparikoli`: private GitHub copy `suparikoli/mithtech-claude-kit` (owner, 2026-12-08). Forgejo stays the main remote; push both after a yes.
 
 ## Status: v2.2.0
 - 2026-12-09: WhatsApp app catalogue entry and references removed; no version bump. The gate already failed before this change (kit tests, `ste.mjs --check`).
 - v2.2.0 (2026-12-08): Scrum sprints on orchestrate waves (backlog, sprint goal, review, retro in `tracker.md`); light TOGAF mini pack for M (E04, `pack.md`); E14 asks which screen approvals to run, recommended by size; C02 ASD-STE100 writing with `kit/scripts/ste.mjs` in the gate (80 percent); route guard strips trailing punctuation from `Route:` and `Floor:`.
-- Open: lessons score 78 percent STE and are not gated; rewrite the longest ones and gate them. The STE check is a heuristic (length, passive, banned words), not the STE dictionary.
 
 ## Status: v2.1.0
 - v2.1.0 (2026-12-08): parallel work at scale. No session cap; heavy slots (`slot.mjs`, gate.mjs) and a disk floor protect the machine; director level with `programs.mjs`; rules P01-P11; inbox processed (123 lessons added, 22 promoted to P rules, 6 dropped). 284 kit tests pass.

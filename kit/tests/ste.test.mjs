@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Tests kit/scripts/ste.mjs (R-15): pass, fail and skip cases for each check.
+// Tests kit/scripts/ste-score.mjs (R-15): pass, fail and skip cases for each check.
 //   node kit/tests/ste.test.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { scoreMarkdown, scoreJson, checkUnit, splitSentences } from '../scripts/ste.mjs';
+import { scoreMarkdown, scoreJson, checkUnit, splitSentences } from '../scripts/ste-score.mjs';
 
-const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'ste.mjs');
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'ste-score.mjs');
 const results = [];
 const t = (name, ok, detail = '') => results.push({ name, ok: !!ok, detail });
 const has = (r, check) => r.reasons.some((x) => x.check === check);
