@@ -1,6 +1,11 @@
 # mithtech-kit: handoff
 
-Updated 2026-12-09.
+Updated 2026-12-10.
+
+## Merge of 2026-12-10 (consolidation)
+- `main` holds origin 2.2.3 and the `kit-rules-v2.2` wave 0 commits. Not pushed: `maint/github-sync.sh` copies Forgejo `main` to the public GitHub repo; the owner decides first.
+- `kit/scripts/ste.mjs` is the released 2.2.2 bullet check. The program's R-15 scorer is now `kit/scripts/ste-score.mjs` (test: `kit/tests/ste.test.mjs`).
+- Brief `u2b-ste-compat` is stale: the 2.2.2 decisions replaced R-16, and the 2.2.0 interface it names is gone.
 
 ## Status: v2.2.3
 - v2.2.3 (2026-12-09, owner request via the framith-unify side chat): rule F27 and `kit/scripts/frappe-docs.mjs`. Frappe sessions read the current docs (`.md` pages from the `llms.txt` indexes) and check the bench for the same name before they plan. Only the frappe-dev skill carries it.
