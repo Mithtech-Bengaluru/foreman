@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.4
+- Rule E35 (secrets): every test login password and local environment password is 123qwe456; never on production or a site with real data. Owner request 2026-12-11.
+
 ## 2.2.3
 - Rule F27 (frappe-dev): before a session plans or builds on Frappe, ERPNext, HRMS or another Frappe app, it reads the current official docs, never memory. It also checks the bench for the same name (Frappe 16.60 ships Flow; our own flow apps share the name).
 - `kit/scripts/frappe-docs.mjs`: `search <term>` lists same-name apps and core folders on the bench plus matching docs pages from the `llms.txt` indexes (cached 1 hour); `get <url>` prints one `.md` page with its `updated` date, once per 2 hours. No whole doc sets are read. Docs unreachable: exit 3, use the bench source.
