@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.7
+- Process fixes (owner 2026-12-14): P13 caps fix rounds at two, P14 checks brief facts, P15 sets director reporting and lets it batch up to 4 questions, F28 forbids hand-made Frappe connections, B13 masks by field.
+- The checker runs the full app suite before PASS; the brief template carries hard rules; the route hook message says not to drop the Route line.
+- Session start warns when a project settings file is not valid JSON.
+- The 2026-12-14 lessons from project `framith_bridge` in the inbox are covered here; do not add them again.
+
 ## 2.2.6
 - Voice stays on VoiceStudio (owner 2026-12-14): V02 sends every voice-over to VoiceStudio Rani and forbids MiniMax speech, clone and voice design; V04 (MiniMax speech output) removed; E36 excludes speech. The Rani clone pending item is closed.
 

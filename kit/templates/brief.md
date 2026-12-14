@@ -26,6 +26,12 @@
 ## Constraints
 - {{placement, reuse decisions from G0, data owner}}
 
+## Hard rules
+- Never bypass a hook or the guard.
+- Never delete data, rows or folders. Report what should be deleted.
+- Do not revert files or remove worktrees in probes. Use a fresh scratch folder and list leftovers.
+- Follow the stack rules for probes (Frappe: rule F28).
+
 ## Done criteria
 - Every requirement ID above has code and a test.
 - {{criteria}}

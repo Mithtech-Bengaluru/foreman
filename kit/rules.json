@@ -56,7 +56,7 @@
       "rules": [
         {
           "id": "E04",
-          "text": "Size every task. S (bug fix, one field, recipe match): one-line reuse check, then build. M (one feature): get one approval for a mini pack (placement, data changes, wireframe and flow if a page changes, test plan, token estimate). L (module, app, program): use the orchestrate skill. Before an M or L task, or any request with 3 or more points, restate every point of the request as a bullet, with no limit and none left out. Add in scope, out of scope, placement, assumptions you cannot check and done when. Then ask: Correct / Change something. Build what was approved, nothing else. Show the full item in chat with each approval request, not a path. Ask one question at a time with 2 to 4 options, recommended first, written in the message itself.",
+          "text": "Size every task. S (bug fix, one field, recipe match): one-line reuse check, then build. M (one feature): get one approval for a mini pack (placement, data changes, wireframe and flow if a page changes, test plan, token estimate). L (module, app, program): use the orchestrate skill. Before an M or L task, or any request with 3 or more points, restate every point of the request as a bullet, with no limit and none left out. Add in scope, out of scope, placement, assumptions you cannot check and done when. Then ask: Correct / Change something. Build what was approved, nothing else. Show the full item in chat with each approval request, not a path. Ask one question at a time with 2 to 4 options, recommended first, written in the message itself (a director may batch program questions, rule P15).",
           "why": "Small work must not wait on process; large work must not start on a guess. A restated point the user can check stops a missed instruction before work starts."
         }
       ]
@@ -309,6 +309,11 @@
           "id": "F27",
           "text": "Before you plan or build on Frappe, ERPNext, HRMS or another Frappe app, read the current official docs for the feature. Never plan a Frappe feature from memory. Run `node <kit>/scripts/frappe-docs.mjs search <term>`: it lists same-name apps and core folders on the bench, then matching docs pages. Read only those pages with `get <url>`, once per session. Name the pages and the installed Frappe version in the plan. If core or an installed app has the feature or the same name, reuse it (rule E01) and say how ours differs. If docs.frappe.io is unreachable, use the bench source and say so.",
           "why": "A session planned its own AI agent layer without knowing that Frappe 16.60 ships Flow, and mixed it up with our own flow engine app."
+        },
+        {
+          "id": "F28",
+          "text": "Never call `frappe.init` or connect by hand. Run probes only under `run-tests`, and count the rows before and after.",
+          "why": "Probes outside the test runner left rows on test sites."
         }
       ]
     },
@@ -443,6 +448,21 @@
           "text": "Check machine health with `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no new session and queue the units. At pause (exit 2), stop sessions in this order: read-only sessions, then the newest worker that has committed, then coordinators. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md` and tell the user in one line. Resume one unit at a time, oldest first, when the check is ok.",
           "why": "Seventeen sessions ran at once on one Mac with nothing that watched memory; heavy slots and the disk floor do not stop memory pressure or swap.",
           "check": "health.mjs; worker.mjs refuses a start at hold or pause"
+        },
+        {
+          "id": "P13",
+          "text": "Allow at most two fix rounds for each unit. Then the coordinator gives the director or the user two choices: accept a documented residual, or redesign.",
+          "why": "Security units looped through many rounds with no stop point."
+        },
+        {
+          "id": "P14",
+          "text": "Before a brief goes out, check each \"not affected\" claim against code, and each installed-app or site fact with the app list.",
+          "why": "A wrong fact in a brief leaves a place out of scope."
+        },
+        {
+          "id": "P15",
+          "text": "A coordinator messages the director only for merges, rulings and user questions. The director sends the user one summary per hour or milestone. It may batch up to 4 program questions, recommended answer first.",
+          "why": "Each report was copied three times, and single questions waited for hours."
         }
       ]
     },
@@ -528,6 +548,11 @@
         {
           "id": "B12",
           "text": "Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax."
+        },
+        {
+          "id": "B13",
+          "text": "Mask secrets and personal data by field where the design allows it, not by patterns over free text.",
+          "why": "Pattern masking of free text looped and reopened old leaks."
         }
       ]
     },

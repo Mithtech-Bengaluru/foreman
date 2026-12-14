@@ -195,6 +195,16 @@ t('session start prints the worker limit first', /^worker session:/.test(ss.out)
   t('session start starts no background child in tests', !s.lastCheck && !s.lastSkillSync);
 }
 
+{
+  const bad = path.join(tmp, 'badsettings');
+  fs.mkdirSync(path.join(bad, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(bad, '.claude', 'settings.local.json'), '{"permissions":{"deny":["x",]}}');
+  const sbad = hook('session-start.mjs', { cwd: bad, hook_event_name: 'SessionStart' });
+  t('session start warns when a settings file does not parse', /settings\.local\.json is not valid JSON/.test(sbad.out), sbad.out);
+  fs.writeFileSync(path.join(bad, '.claude', 'settings.local.json'), '{"permissions":{"deny":["x"]}}');
+  t('session start silent on a valid settings file', !/not valid JSON/.test(hook('session-start.mjs', { cwd: bad, hook_event_name: 'SessionStart' }).out));
+}
+
 // dupcheck against a sample index
 const bench = path.join(tmp, 'bench');
 fs.mkdirSync(path.join(bench, '.claude', 'index'), { recursive: true });

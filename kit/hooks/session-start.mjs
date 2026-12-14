@@ -52,6 +52,13 @@ if (/^frappe/.test(stack)) {
   if (prot.length) safety.push(`protected sites (real data, never touch): ${prot.join(', ')}`);
 }
 
+// a settings file that does not parse is ignored by Claude Code, deny rules included
+for (const f of ['settings.json', 'settings.local.json']) {
+  const s = readText(path.join(top, '.claude', f)).trim();
+  if (!s) continue;
+  try { JSON.parse(s); } catch { safety.push(`kit: .claude/${f} is not valid JSON, so its rules (deny too) may not be active. Tell the user.`); }
+}
+
 const tasks = path.join(top, '.claude', 'tasks');
 if (exists(tasks)) {
   const progs = fs.readdirSync(tasks).filter((d) => exists(path.join(tasks, d, 'status.md')))

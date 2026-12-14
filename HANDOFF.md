@@ -2,6 +2,10 @@
 
 Updated 2026-12-14.
 
+## Status: v2.2.7
+- Process fixes from the 2026-12-14 program review (owner approved): P13, P14, P15, F28, B13, full suite before PASS, hard rules in the brief template, settings-file parse warning. Not pushed.
+- Not changed on purpose: the guard's prompts.
+
 ## Status: v2.2.5
 - Skill `creative`: rule E36 (MiniMax for creative, marketing and SEO work) and the voice rule set V01-V08. `kit/scripts/minimax.mjs` runs both MiniMax MCP servers; on this Mac they are registered at user scope from the installed clone.
 - Checked live: both servers list their tools, web search answers, speech saves into the voice folder. 2.2.6: voice stays on VoiceStudio; no MiniMax speech or clone (owner, 2026-12-14).

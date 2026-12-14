@@ -56,7 +56,7 @@ Never read the raw spec yourself. Run an intake unit (route `intake`): it splits
 - Use a director when two or more programs run at the same time. The director is the session the user talks to about all of them. It never plans a program itself.
 - Start: for each program, route it (`route.mjs architecture`), start one coordinator session that runs this skill for that program (`ORCHESTRATE <request>` or `ORCHESTRATE resume <slug>`), and register it: `node <kit>/scripts/programs.mjs register <slug> --repo <path> --site <its own test site> --coordinator <session id>`.
 - Shared resources: before any wave starts, claim each shared site, stack, design system, production site or shared contract for exactly one program (`programs.mjs claim`). Another program that needs a change there asks that program's coordinator through the director.
-- Approvals: run `node <kit>/scripts/programs.mjs pending` to list every program's waiting gates and questions. Ask the user one question at a time and send each answer to the coordinator that owns it.
+- Approvals: run `node <kit>/scripts/programs.mjs pending` to list every program's waiting gates and questions. Ask up to 4 questions per round (rule P15), recommended answer first, and send each answer to the coordinator that owns it.
 - Health: the director runs `node <kit>/scripts/health.mjs` before each start and after each unit ends (P12). At pause it tells each coordinator which sessions to stop, in the P12 order.
 - Coordinators run their waves as in section 5. If the app turns a coordinator's session start into a proposal card, the coordinator starts its units headless with worker.mjs and keeps visible sessions for units that need the user.
 - End: when a program's last wave merges and consolidate has run, mark it done (`programs.mjs done <slug>`) so its resources are freed.
@@ -75,6 +75,9 @@ Never read the raw spec yourself. Run an intake unit (route `intake`): it splits
 - P10: Workers commit early, run the final gate in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
 - P11: Estimate a cross-cutting rebuild at three times a feature unit and split it in two. Before reviewing a resumed unit, check each brief item against the diff.
 - P12: Check machine health with `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no new session and queue the units. At pause (exit 2), stop sessions in this order: read-only sessions, then the newest worker that has committed, then coordinators. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md` and tell the user in one line. Resume one unit at a time, oldest first, when the check is ok.
+- P13: Allow at most two fix rounds for each unit. Then the coordinator gives the director or the user two choices: accept a documented residual, or redesign.
+- P14: Before a brief goes out, check each "not affected" claim against code, and each installed-app or site fact with the app list.
+- P15: A coordinator messages the director only for merges, rulings and user questions. The director sends the user one summary per hour or milestone. It may batch up to 4 program questions, recommended answer first.
 <!-- kit-rules:parallel:end -->
 
 ## Lessons for parallel work

@@ -20,6 +20,7 @@ Set `Floor: money|permissions|production|contracts` on these tasks, and route le
 - B09: Mask personal data in logs.
 - B10: Never run a database query inside a loop over records. Paginate every list endpoint.
 - B12: Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax.
+- B13: Mask secrets and personal data by field where the design allows it, not by patterns over free text.
 <!-- kit-rules:enterprise:end -->
 
 ## Gotchas (from lessons)

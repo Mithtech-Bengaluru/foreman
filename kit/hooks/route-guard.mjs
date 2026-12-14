@@ -100,7 +100,7 @@ function run() {
     if (!alias) return block(`unknown model "${model}"`, model, kit.effort);
     const low = belowFloors(routing, { alias, effort: kit.effort }, floors);
     if (low.length) { const up = resolve(`${alias}/${kit.effort}`, { floors, routing }); return fill({ model: up.alias, effort: up.effort }, `kit agent ${st} raised to ${up.alias}/${up.effort} for the ${low.join(', ')} floor`); }
-    if (expected && !matches(routing, expected, model, kit.effort)) return block(`kit agent ${st} runs ${alias}/${kit.effort}; route "${routeVal}" needs ${expected.alias}/${expected.effort}`, model, kit.effort, 'The Agent tool cannot raise effort. Use start_session with model and effort.\n');
+    if (expected && !matches(routing, expected, model, kit.effort)) return block(`kit agent ${st} runs ${alias}/${kit.effort}; route "${routeVal}" needs ${expected.alias}/${expected.effort}`, model, kit.effort, 'The Agent tool cannot raise effort. Use start_session with model and effort. If you cannot start a session, tell the user and wait; do not drop the Route line.\n');
     log('ALLOW', model, kit.effort, `kit agent ${st} (route "${kit.id}")`);
     return 0;
   }
