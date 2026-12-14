@@ -3,7 +3,8 @@
 Updated 2026-12-14.
 
 ## Status: v2.2.7
-- Process fixes from the 2026-12-14 program review (owner approved): P13, P14, P15, F28, B13, full suite before PASS, hard rules in the brief template, settings-file parse warning. Not pushed.
+- Process fixes from the 2026-12-14 program review (owner approved): P13, P14, P15, F28, B13, full suite before PASS, hard rules in the brief template, settings-file parse warning. Pushed to Forgejo and installed on the mini (2026-12-14).
+- Open: commit d1afa5e (2.2.4 Windows support) is only on the private GitHub copy, not on main.
 - Not changed on purpose: the guard's prompts.
 
 ## Status: v2.2.5
