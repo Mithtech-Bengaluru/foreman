@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.2.6
+- Voice stays on VoiceStudio (owner 2026-12-14): V02 sends every voice-over to VoiceStudio Rani and forbids MiniMax speech, clone and voice design; V04 (MiniMax speech output) removed; E36 excludes speech. The Rani clone pending item is closed.
+
 ## 2.2.5
 - New skill `creative` (owner request 2026-12-14). Rule E36: MiniMax does every creative and marketing task (copy, images, video, music, voice-overs, SEO and marketing-health checks); Claude plans and checks. It is a skill rule because the global list is at its 20-rule limit.
 - Voice rule set V01-V08 in the same skill: house voice Rani (VoiceStudio profiles, MiniMax clone), masters in `$TTS_OUTPUT/<product>/<lang>/<set>/` as FLAC, batch.py and LEARNINGS.md, owner pace and Hinglish rules, quality checks.

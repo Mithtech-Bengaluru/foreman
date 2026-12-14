@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // MiniMax for creative and marketing work (rule E36) and the voice skill. Node only, no dependencies.
-//   minimax.mjs mcp media     run the official MiniMax MCP server (speech, voice clone, image, video, music)
+//   minimax.mjs mcp media     run the official MiniMax MCP server (image, video, music; its speech tools are unused: voice is VoiceStudio, rule V02)
 //   minimax.mjs mcp search    run the MiniMax Token Plan MCP server (web_search, understand_image)
 //   minimax.mjs mmx <args>    run the mmx CLI with the key (text chat, search, quota ...)
 //   minimax.mjs setup         register both MCP servers in Claude Code (user scope)
@@ -10,7 +10,6 @@
 //   keyVar     the variable in envFile that holds the key (default MINIMAX_API_KEY_DEV)
 //   apiHost    default https://api.minimax.io (global region)
 //   outputDir  where MCP files land; default $TTS_OUTPUT (the voice folder)
-//   voiceId    the house voice cloned in MiniMax (voice skill, V01)
 //   folders    marketing folders MiniMax work may read and write (rule E36)
 import fs from 'node:fs';
 import os from 'node:os';
@@ -44,7 +43,6 @@ export function settings(cfg = readJSON(LOCAL_CFG, {})) {
     keyVar: m.keyVar || 'MINIMAX_API_KEY_DEV',
     apiHost: (m.apiHost || 'https://api.minimax.io').replace(/\/v1\/?$/, '').replace(/\/$/, ''),
     outputDir: m.outputDir || process.env.TTS_OUTPUT || null,
-    voiceId: m.voiceId || null,
     folders: m.folders || [],
   };
 }

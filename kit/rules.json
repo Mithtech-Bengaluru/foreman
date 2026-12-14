@@ -538,28 +538,23 @@
       "rules": [
         {
           "id": "E36",
-          "text": "Use MiniMax for every creative and marketing task: copy, images, video, music, voice-overs, SEO and marketing-health checks. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config). Voice work follows the voice skill.",
-          "why": "Owner decision 2026-12-14: MiniMax is the creative engine; Claude plans and checks."
+          "text": "Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config). Every voice-over goes to VoiceStudio (voice rules).",
+          "why": "Owner decisions 2026-12-14: MiniMax is the creative engine and Claude plans and checks; voice stays on VoiceStudio."
         },
         {
           "id": "V01",
-          "text": "The house voice is Rani. In VoiceStudio use profile \"Rani · VoxCPM2\" `6e2a36bd` (engine VoxCPM2). A series first recorded on OmniVoice keeps \"Rani · narration\" `26abf497` with `VOICESTUDIO_TTS=omnivoice`. Never use `81a051dc` (unstable). In MiniMax use the clone in `minimax.voiceId`, made from the 12 s reference `rani-narration.wav`. Until that clone exists, use VoiceStudio Rani for every voice-over.",
+          "text": "The house voice is Rani in VoiceStudio: profile \"Rani · VoxCPM2\" `6e2a36bd` (engine VoxCPM2). A series first recorded on OmniVoice keeps \"Rani · narration\" `26abf497` with `VOICESTUDIO_TTS=omnivoice`. Never use `81a051dc` (unstable).",
           "why": "One voice across products; the owner picked it by ear."
         },
         {
           "id": "V02",
-          "text": "New marketing voice-overs use MiniMax speech with the Rani clone. A series already recorded in VoiceStudio stays in VoiceStudio, so one series keeps one voice and engine.",
-          "why": "E36 makes MiniMax the creative engine; mixing engines inside one series is audible."
+          "text": "Make every voice-over in VoiceStudio, including marketing videos and ads. Never use MiniMax speech, voice clone or voice design. MiniMax may write the script; VoiceStudio speaks it.",
+          "why": "Owner decision 2026-12-14: VoiceStudio is the better voice, runs locally and already holds Rani; one engine keeps one voice."
         },
         {
           "id": "V03",
           "text": "Save every speech master under `$TTS_OUTPUT/<product>/<lang>/<set>/`. Add a README row there for a new product. Keep masters as FLAC; delete a WAV only after a sample-for-sample check. Keep serving MP3s in the product repo; never commit masters.",
           "why": "Owner rule 2026-11-24: one synced voice folder, no masters in git."
-        },
-        {
-          "id": "V04",
-          "text": "Create the set folder first, then pass MiniMax `output_directory` as `<product>/<lang>/<set>` (relative to `minimax.outputDir`, the voice folder). Use model `speech-2.8-turbo` and emotion `calm`. Convert each MiniMax MP3 to a FLAC master plus a serving MP3, as for VoiceStudio.",
-          "why": "MiniMax output must land in the same folder and format as every other master. The tool refuses a missing folder, our plan has no hd model, and its default emotion is happy."
         },
         {
           "id": "V05",

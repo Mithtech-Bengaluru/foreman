@@ -4,7 +4,7 @@ Updated 2026-12-14.
 
 ## Status: v2.2.5
 - Skill `creative`: rule E36 (MiniMax for creative, marketing and SEO work) and the voice rule set V01-V08. `kit/scripts/minimax.mjs` runs both MiniMax MCP servers; on this Mac they are registered at user scope from the installed clone.
-- Checked live: both servers list their tools, web search answers, speech saves into the voice folder. Not done: the Rani clone (`pending_work/minimax-rani-clone.md`).
+- Checked live: both servers list their tools, web search answers, speech saves into the voice folder. 2.2.6: voice stays on VoiceStudio; no MiniMax speech or clone (owner, 2026-12-14).
 
 ## Merge of 2026-12-10 (consolidation)
 - `main` holds origin 2.2.3 and the `kit-rules-v2.2` wave 0 commits. Not pushed: `maint/github-sync.sh` copies Forgejo `main` to the public GitHub repo; the owner decides first.
