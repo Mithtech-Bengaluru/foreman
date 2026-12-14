@@ -94,7 +94,7 @@ async function main([cmd, ...rest]) {
     for (const srv of Object.values(SERVERS)) {
       spawnSync('claude', ['mcp', 'remove', '-s', 'user', srv.name], { stdio: 'ignore' });
       const kind = srv === SERVERS.media ? 'media' : 'search';
-      const r = spawnSync('claude', ['mcp', 'add', '-s', 'user', srv.name, '--', process.execPath, SELF, 'mcp', kind], { stdio: 'inherit' });
+      const r = spawnSync('claude', ['mcp', 'add', '-s', 'user', srv.name, '--', 'node', SELF, 'mcp', kind], { stdio: 'inherit' });
       if (r.status !== 0) process.exit(r.status ?? 1);
     }
     console.log('MiniMax MCP servers registered (user scope). Restart Claude Code to load them.');
