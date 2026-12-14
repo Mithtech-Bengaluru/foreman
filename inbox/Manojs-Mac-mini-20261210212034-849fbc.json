@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "A checker diffing a unit against the moving feature branch flags later coordinator commits as unit edits.",
+  "fix": "Give the checker the three-dot merge-base diff of the unit.",
+  "project": "framith_quotematch",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-10T21:20:34.681Z"
+}

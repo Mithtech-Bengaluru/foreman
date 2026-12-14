@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "Desk replaces page breadcrumbs set during page load, and the core TonalDepth tab rule for small screens wins over a plain app rule",
+  "fix": "Set breadcrumbs when the page shows, and test app layout against the built core TonalDepth styles",
+  "project": "framith_setter",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-12T01:09:16.973Z"
+}

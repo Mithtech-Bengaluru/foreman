@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "other",
+  "cause": "kit-gap",
+  "lesson": "The routing hook refuses a subagent with a Route line because subagents cannot raise effort, so coordinators drop the line to get through.",
+  "fix": "Give the Agent path a supported way to run at the routed effort, or say clearly to use a session.",
+  "project": "framith_bridge",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-14T15:11:11.822Z"
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "stack-gotcha",
+  "lesson": "In Jinja and safe_eval, turning a list, namespace or dict view into text builds it in full before any size check, and an after-check hides this in tests",
+  "fix": "Size each value from its contents before it becomes text, and give each guard test a memory ceiling",
+  "project": "framith_cr8",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-14T10:51:06.244Z"
+}

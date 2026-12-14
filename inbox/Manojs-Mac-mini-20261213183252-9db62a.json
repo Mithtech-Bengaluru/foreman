@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "A MagicMock that a Jinja template calls looks unsafe to the sandbox (unsafe_callable is truthy), so the test hid a real commit.",
+  "fix": "Record template calls with a plain callable class, never a MagicMock.",
+  "project": "framith_leadtracker",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-13T18:32:52.639Z"
+}

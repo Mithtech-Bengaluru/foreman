@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "other",
+  "cause": "kit-gap",
+  "lesson": "Briefs carried wrong facts about affected places and installed apps.",
+  "fix": "Coordinator checks each not-affected claim and environment fact against code or an app list before sending.",
+  "project": "framith_bridge",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-14T15:11:11.427Z"
+}

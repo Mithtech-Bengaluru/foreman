@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "other",
+  "cause": "stack-gotcha",
+  "lesson": "A JavaScript pattern for a run of characters anchored only at the end costs square time on long untrusted text",
+  "fix": "Walk back from the end by index or use trimEnd, and test by growth ratio with two lengths",
+  "project": "tonaldepth",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-13T18:18:09.350Z"
+}
