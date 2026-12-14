@@ -530,6 +530,58 @@
           "text": "Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax."
         }
       ]
+    },
+    {
+      "id": "creative",
+      "title": "Creative, marketing and voice",
+      "skill": "creative",
+      "rules": [
+        {
+          "id": "E36",
+          "text": "Use MiniMax for every creative and marketing task: copy, images, video, music, voice-overs, SEO and marketing-health checks. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config). Voice work follows the voice skill.",
+          "why": "Owner decision 2026-12-14: MiniMax is the creative engine; Claude plans and checks."
+        },
+        {
+          "id": "V01",
+          "text": "The house voice is Rani. In VoiceStudio use profile \"Rani · VoxCPM2\" `6e2a36bd` (engine VoxCPM2). A series first recorded on OmniVoice keeps \"Rani · narration\" `26abf497` with `VOICESTUDIO_TTS=omnivoice`. Never use `81a051dc` (unstable). In MiniMax use the clone in `minimax.voiceId`, made from the 12 s reference `rani-narration.wav`. Until that clone exists, use VoiceStudio Rani for every voice-over.",
+          "why": "One voice across products; the owner picked it by ear."
+        },
+        {
+          "id": "V02",
+          "text": "New marketing voice-overs use MiniMax speech with the Rani clone. A series already recorded in VoiceStudio stays in VoiceStudio, so one series keeps one voice and engine.",
+          "why": "E36 makes MiniMax the creative engine; mixing engines inside one series is audible."
+        },
+        {
+          "id": "V03",
+          "text": "Save every speech master under `$TTS_OUTPUT/<product>/<lang>/<set>/`. Add a README row there for a new product. Keep masters as FLAC; delete a WAV only after a sample-for-sample check. Keep serving MP3s in the product repo; never commit masters.",
+          "why": "Owner rule 2026-11-24: one synced voice folder, no masters in git."
+        },
+        {
+          "id": "V04",
+          "text": "Create the set folder first, then pass MiniMax `output_directory` as `<product>/<lang>/<set>` (relative to `minimax.outputDir`, the voice folder). Use model `speech-2.8-turbo` and emotion `calm`. Convert each MiniMax MP3 to a FLAC master plus a serving MP3, as for VoiceStudio.",
+          "why": "MiniMax output must land in the same folder and format as every other master. The tool refuses a missing folder, our plan has no hd model, and its default emotion is happy."
+        },
+        {
+          "id": "V05",
+          "text": "Render VoiceStudio sets only through `000-marketing/narration/tools/voicestudio/batch.py`; a generator only writes a job.json. Run one render at a time (`.render.lock`). Read `LEARNINGS.md` beside it first and add a dated line for each finding.",
+          "why": "batch.py holds pacing, respellings, trim, loudness and the quality gate."
+        },
+        {
+          "id": "V06",
+          "text": "English: speak sentence by sentence at 150 wpm. Hinglish: one take per line at natural pace, Devanagari with English work words in Latin, casual register; never send Roman Hinglish. Captions stay English.",
+          "why": "Owner decisions 2026-10-31, judged by ear."
+        },
+        {
+          "id": "V07",
+          "text": "Use no expression tags unless the owner asks for one on a line. Keep the first passing take. Never slow a finished clip. Never mute breaths.",
+          "why": "Each of these failed an owner listening test."
+        },
+        {
+          "id": "V08",
+          "text": "Add a misread term to `respell-en.json` or `respell-hi.json`, not to a generator. Run `verify.py` before you call a set done, and send the owner a sample before a release.",
+          "why": "Automatic gates pass clips that a listener rejects."
+        }
+      ]
     }
   ],
   "lessons": [

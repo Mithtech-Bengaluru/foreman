@@ -566,6 +566,21 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   t('frappe-docs: unreachable docs exit 3 and say to use the bench source', off.status === 3 && /bench source/.test(off.stdout));
 }
 
+// ---------- MiniMax launcher: scripts/minimax.mjs (rule E36, creative skill) ----------
+{
+  const MM = await import(pathToFileURL(path.join(KIT, 'scripts', 'minimax.mjs')).href);
+  const env = MM.parseEnv('# c\nexport A_KEY="sk-1"\nB=\'two\'\n\nbad line\nC = 3');
+  t('minimax: parseEnv reads KEY=value, strips quotes and export, skips comments', env.A_KEY === 'sk-1' && env.B === 'two' && env.C === '3' && Object.keys(env).length === 3);
+  const s = MM.settings({ minimax: { apiHost: 'https://api.minimax.io/v1/', outputDir: '/o' } });
+  t('minimax: settings default the key variable and trim the host', s.keyVar === 'MINIMAX_API_KEY_DEV' && s.apiHost === 'https://api.minimax.io');
+  let msg = ''; try { MM.childEnv({ ...s, envFile: null }); } catch (e) { msg = e.message; }
+  t('minimax: childEnv asks for envFile when it is not set', /minimax\.envFile/.test(msg));
+  const ef = path.join(tmp, 'mm.env'); fs.writeFileSync(ef, 'MINIMAX_API_KEY_DEV=sk-test\n');
+  const ce = MM.childEnv({ ...s, envFile: ef }, {});
+  t('minimax: childEnv sets key, host, output folder and local files', ce.MINIMAX_API_KEY === 'sk-test' && ce.MINIMAX_API_HOST === 'https://api.minimax.io' && ce.MINIMAX_MCP_BASE_PATH === '/o' && ce.MINIMAX_API_RESOURCE_MODE === 'local');
+  t('minimax: server versions are pinned', Object.values(MM.SERVERS).every((x) => /==\d/.test(x.pkg)));
+}
+
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);
 else for (const r of failed) console.log(`FAIL ${r.name}${r.detail ? ` (${r.detail})` : ''}`);
