@@ -272,6 +272,7 @@ t('checkRouting is clean on routing.json', R.checkRouting(RT, NOCFG).length === 
 t('checkRouting reports an unknown route model', badList.some((x) => /route light: unknown model "gpt"/.test(x)), badList.join('; '));
 t('checkRouting reports a bad model id', badList.some((x) => /opus: id "opus-x"/.test(x)));
 t('checkRouting reports a bad effort and a bad remap', badList.some((x) => /unknown effort "turbo"/.test(x)) && badList.some((x) => /modelRemap sonnet -> nope/.test(x)));
+t('install.mjs keeps the minimax and health local settings on reinstall', /pick\(cfg, \[[^\]]*'health', 'minimax'\]/.test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8')));
 t('install.mjs --doctor calls checkRouting', /checkRouting\(/.test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8')));
 const sync = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'route.mjs'), '--sync-agents', '--check'], { encoding: 'utf8', env });
 t('kit agents match their routes', sync.status === 0, sync.stdout.trim());

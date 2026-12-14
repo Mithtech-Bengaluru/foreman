@@ -3,6 +3,7 @@
 ## 2.2.5
 - New skill `creative` (owner request 2026-12-14). Rule E36: MiniMax does every creative and marketing task (copy, images, video, music, voice-overs, SEO and marketing-health checks); Claude plans and checks. It is a skill rule because the global list is at its 20-rule limit.
 - Voice rule set V01-V08 in the same skill: house voice Rani (VoiceStudio profiles, MiniMax clone), masters in `$TTS_OUTPUT/<product>/<lang>/<set>/` as FLAC, batch.py and LEARNINGS.md, owner pace and Hinglish rules, quality checks.
+- Installer keeps the `minimax` and `health` local settings on reinstall (it dropped them before).
 - `kit/scripts/minimax.mjs`: starts the official MiniMax MCP servers (`minimax-mcp` 0.0.20 and `minimax-coding-plan-mcp` 0.0.5, both MIT) with the key read at launch from `minimax.envFile` in the local config; `mmx` with a temporary owner-only config; `setup` and `doctor`. 5 tests.
 
 ## 2.2.4
