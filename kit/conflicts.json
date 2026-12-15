@@ -93,7 +93,7 @@
       "^kubectl (apply|delete|create|patch|replace|scale|rollout|edit|drain)\\b",
       "^helm\\b",
       "^docker(-buildx)? (push|rm|rmi|system prune|volume rm)\\b",
-      "^docker compose\\b.*\\b(up|down|rm)\\b",
+      "^docker compose\\b.*\\b(down|rm)\\b",
       "^offload down\\b",
       "^gh release create\\b",
       "^(vercel|fly deploy|netlify deploy|wrangler deploy|terraform apply|ansible-playbook)\\b"

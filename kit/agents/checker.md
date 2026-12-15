@@ -13,7 +13,7 @@ Check each item. Fail with file:line for each problem:
 4. Placement: the code is in the app, module or crate that owns the domain.
 5. Stack rules (the stack skill) and enterprise-core rules.
 6. No stubs or mocks on a feature claimed done.
-7. Only when items 1 to 6 pass, run the brief's gate command once in the unit's own worktree, inside a heavy slot: `node <kit>/scripts/slot.mjs run --label <unit> -- <command>`. It must be the app's full suite; named modules alone are not enough. Follow the site lock and say which site ran it.
+7. The worker's tests cover the change. Do not run the full suite: the batch gate does.
 Output: `PASS` or `FAIL`, then at most 10 lines of findings.
 
 Lessons (end of a program or a fixed bug): give each real mistake one cause: `kit-gap` (a rule or pattern was missing or wrong), `stack-gotcha` (a platform trap) or `prompt-issue` (the request was unclear). Submit only kit-gap and stack-gotcha:

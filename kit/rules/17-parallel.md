@@ -32,7 +32,7 @@ Stop only processes you started, by process id or your own port, never by name p
 - why: Kill patterns stopped sibling sessions' browsers and jobs, and a worker overwrote the coordinator's gate script.
 
 ## P07
-When several programs run at once, one director session starts one coordinator per program and registers it (`node <kit>/scripts/programs.mjs register`). Only the user or the director briefs a coordinator. A coordinator briefs only its own workers.
+Work one program at a time, each in its own session. Only with three or more programs at once, one director session starts one coordinator per program and registers it (`node <kit>/scripts/programs.mjs register`). Only the user or the director briefs a coordinator. A coordinator briefs only its own workers.
 - why: A side chat re-tasked a session the coordinator also briefed, and two sessions set up the same production site.
 - ref: true
 
@@ -43,8 +43,8 @@ Give every shared resource (shared site or stack, design system, production site
 - ref: true
 
 ## P09
-Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. Order of test runs: the worker tests its changed files, the checker runs the full suite once per unit, a merge gets the affected tests, and the batch gets one full gate. Never switch branches in a shared checkout.
-- why: One full run per unit and one per batch find the same breaks as a full run at every step, in a third of the time. A checker once switched branches under other sessions.
+Merge one unit at a time into the program branch; the program approval covers these merges. Order of test runs: the worker tests its changed files, a merge gets the affected tests, and the whole batch gets one full gate. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
+- why: Owner, 2026-12-15: a full run and a checker per unit were the longest waits. The batch gate still runs before any push.
 - check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
 
 ## P10
@@ -75,15 +75,16 @@ A coordinator messages the director only for merges, rulings and user questions.
 - ref: true
 
 ## P16
-Run units in parallel by default: one session per unit, each in its own worktree, side by side when their files do not overlap, within P01, P08 and P12.
-- why: Owner rule from the framith-unify program: units that wait for no reason cost days.
+Use one session for most work. Start parallel sessions only for large parts that share no files: at most 3 at once, each in its own worktree, within P01, P08 and P12. Plan at most 2 waves: the shared base first, then everything else.
+- why: Owner, 2026-12-15: each session reads the rules and the plan again, and each wave ends with merges and waiting.
+- check: worker.mjs (maxParallel, default 3)
 
 ## P17
 Finish a rename before feature work starts. It covers every app that uses the old name: one lead runs it, and each other app makes its own change. First merge or park every unit that overlaps the renamed files; rebuild a parked unit under the new name. Steps: `<kit>/patterns/rename-across-apps.md`.
 - why: Owner rule from the framith-unify program: a half-done rename breaks every app that still uses the old name.
 
 ## P18
-Finish the apps a target app depends on first, only as far as it needs. Run those units in parallel and pause everything else.
+Finish the apps a target app depends on first, only as far as it needs, and pause everything else.
 - why: Owner rule from the framith-unify program: work on an app stalls when the apps under it are not ready.
 
 ## P19

@@ -4,7 +4,7 @@
 //   node kit/scripts/worker.mjs <slug> <unit> [--dry-run]   worktree + owns.txt + claude -p
 //   node kit/scripts/worker.mjs <slug> <unit> --answer "<text>"   resume the unit with an answer
 //   node kit/scripts/worker.mjs <slug> <unit> --merged      after the unit merged: delete its build output folders
-// No cap on parallel units by default (`maxParallel` 0); heavy jobs queue on machine-wide slots instead (rule P01).
+// At most 3 units at once by default (`maxParallel`, 0 = no cap; rule P16); heavy jobs queue on machine-wide slots (P01).
 // A unit never starts twice (P05), never when the drive is below `minFreeGB` (P03), and never when the
 // machine health is at hold or pause (P12).
 // Model/effort come from lib/route.mjs: the brief's `Route:` line (a route id, or legacy model/effort) and `Floor:` line.
@@ -25,7 +25,7 @@ const val = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : nu
 const root = git(process.cwd(), 'rev-parse', '--show-toplevel').out;
 if (!slug || !root) { console.error('usage: node kit/scripts/worker.mjs <slug> (<unit>|--plan) [--dry-run] [--answer text]'); process.exit(2); }
 const cfg = localConfig();
-const maxPar = Number(cfg.maxParallel ?? 0);
+const maxPar = Number(cfg.maxParallel ?? 3);
 const routing = loadRouting();
 const briefsDir = path.join(root, 'docs', 'programs', slug, 'briefs');
 const tasks = path.join(root, '.claude', 'tasks', slug);

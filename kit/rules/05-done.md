@@ -3,7 +3,7 @@
 - skill: none
 
 ## E06
-Run targeted tests as you work and the full gate once, before the push. Add a regression test for every bug fixed. Done means: the gate passes, every approved requirement is built and tested with no stub or mock in shipped code, and you checked the result on the real target. Then update STATUS.md and record lessons.
+Run targeted tests as you work and the full gate once, before the push. Add a regression test for every bug fixed. Done means: the gate passes, every approved requirement is built and tested with no stub or mock in shipped code, and you checked the result on the real target. After a bug fix or an M or L task, update STATUS.md and record real lessons.
 - why: "Done" must mean the same thing every time. One full run per push keeps small changes fast.
 - check: git ship
 

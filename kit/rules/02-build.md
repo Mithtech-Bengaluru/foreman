@@ -3,7 +3,7 @@
 - skill: none
 
 ## E04
-Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line reuse check, then build; list 3 or more points and start. M (one feature): get one approval for a mini pack: placement, data changes, wireframe and flow if a page changes, test plan, token estimate. L (module, app, program): use the orchestrate skill. Before M or L, list every point, then scope in and out, placement, assumptions and done when; ask: Correct / Change something. Build only what was approved. Show the full item in chat with each approval request. Ask one question at a time: 2 to 4 options, recommended first.
+Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line reuse check, then build; list 3 or more points and start. M (one feature): get one approval for a mini pack: every point of the request, scope in and out, placement, data changes, wireframe if a page changes, assumptions, done when, test plan, token estimate. L (module, app, program): use the orchestrate skill. Build only what was approved. Show the full item in chat with each approval request. Ask one question at a time: 2 to 4 options, recommended first.
 - why: Small work must not wait on process; large work must not start on a guess. A restated point stops a missed instruction before work starts.
 
 ## E01
@@ -22,5 +22,5 @@ Never edit vendored or generated code: third-party apps, our forks of them, @med
 - check: guard; settings deny
 
 ## E14
-Before you change or test a screen, load the `ui` skill. For M and L, ask which of its approvals to run before you build.
-- why: A screen built before its flow is agreed gets rebuilt. The details load only for screen work.
+Before you change or test a screen, load the `ui` skill. For M and L, get the wireframe approved before you build.
+- why: A screen built before its layout is agreed gets rebuilt. The details load only for screen work.

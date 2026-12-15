@@ -58,7 +58,7 @@
       "why": "kubectl/helm write needs your yes"
     },
     {
-      "re": "\\bdocker(-buildx)?\\s+(push|rm|rmi|system\\s+prune|volume\\s+rm|stop|kill)\\b|\\bdocker\\s+compose\\b[^;&|\\n]*\\b(up|down|rm|restart|pull)\\b",
+      "re": "\\bdocker(-buildx)?\\s+(push|rm|rmi|system\\s+prune|volume\\s+rm|stop|kill)\\b|\\bdocker\\s+compose\\b[^;&|\\n]*\\b(down|rm)\\b",
       "why": "docker write needs your yes"
     },
     {

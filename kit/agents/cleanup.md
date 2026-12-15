@@ -5,7 +5,7 @@ tools: Bash, Read
 model: haiku
 effort: low
 ---
-For each unit in `docs/programs/<slug>/tracker.md` with status `merged+checked`:
+For each unit in `docs/programs/<slug>/tracker.md` with status `merged+checked`, or `merged` when its brief names no floor:
 1. Confirm that `git branch --merged feat/<slug>` lists `unit/<slug>/<unit>`.
 2. Run `git worktree remove <path>` (no --force) and `git branch -d unit/<slug>/<unit>` (never -D).
 3. Delete each Claude session whose only work was that unit and that is idle (`mcp__ccd_session_mgmt__delete_session`; archive if delete is unavailable). Headless `worker.mjs` runs have no app session: skip this step for them.

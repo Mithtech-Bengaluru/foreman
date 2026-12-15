@@ -3,7 +3,8 @@
 //   node kit/review.mjs <slug> [--port 4377]   (run from the project root)
 // Shows G1 packs (Mermaid rendered), G2 wireframes and G3 plans per module, with Approve / Comment.
 // Writes decisions to docs/programs/<slug>/approvals.md (gate, module, date, git hash) and
-// comments to .claude/tasks/<slug>/questions.md. Enforces the order G1 -> G2 -> G3 per module.
+// comments to .claude/tasks/<slug>/questions.md. "Approve everything" approves all written packs at once; single
+// approvals keep the order G1 -> G2 -> G3 per module.
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -50,7 +51,7 @@ function md(src) {
 
 function page() {
   const d = decisions();
-  let body = `<h1>Review: ${esc(slug)}</h1><p class="muted">Approve G1, then G2, then G3 for each module. Decisions go to approvals.md; comments to questions.md. No tokens are used.</p>`;
+  let body = `<h1>Review: ${esc(slug)}</h1><p class="muted">Read the packs, then approve everything at the bottom, or gate by gate. Decisions go to approvals.md; comments to questions.md. No tokens are used.</p>`;
   for (const m of modules()) {
     body += `<section><h2>Module: ${esc(m)}</h2>`;
     GATES.forEach(([g, file], i) => {
@@ -69,6 +70,9 @@ function page() {
     body += '</section>';
   }
   if (!modules().length) body += '<p>No modules yet (expected docs/programs/&lt;slug&gt;/modules/&lt;module&gt;/G1.md).</p>';
+  const open = pending();
+  if (modules().length) body += open.missing.length ? `<p class="muted">Approve everything is available when every module has its packs. Missing: ${esc(open.missing.join(', '))}.</p>`
+    : open.list.length ? `<form data-gate="ALL" data-module="*"><textarea name="text" placeholder="Comment (optional)"></textarea><button name="d" value="Approved">Approve everything (${open.list.length})</button></form>` : '<p class="state ok">Everything is approved.</p>';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gate review</title>
 <style>:root{--bg:#fafafa;--fg:#1d1d1d;--muted:#666;--line:#ccc;--card:#fff;--ok:#1a7f37}
 @media (prefers-color-scheme: dark){:root{--bg:#161616;--fg:#e8e8e8;--muted:#9a9a9a;--line:#3a3a3a;--card:#1f1f1f;--ok:#4ac26b}}
@@ -85,7 +89,24 @@ const r=await fetch('/api/decide',{method:'POST',headers:{'content-type':'applic
 if(!r.ok)alert(await r.text());location.reload()}))</script></body></html>`;
 }
 
+// packs that still need approval (new, or changed since), and packs not written yet
+function pending() {
+  const d = decisions(), list = [], missing = [];
+  for (const m of modules()) for (const [g, file] of GATES) {
+    const f = path.join(prog, 'modules', m, file), dec = d[`${g}/${m}`];
+    if (!exists(f)) missing.push(`${m}/${file}`);
+    else if (dec?.decision !== 'Approved' || !dec.item.includes(sha(f))) list.push([g, m]);
+  }
+  return { list, missing };
+}
+
 function decide({ gate, module, decision, text }) {
+  if (gate === 'ALL') {
+    const p = pending();
+    if (decision !== 'Approved' || p.missing.length || !p.list.length) throw new Error(p.missing.length ? `not written yet: ${p.missing.join(', ')}` : 'nothing to approve');
+    p.list.forEach(([g, m], i) => decide({ gate: g, module: m, decision, text: i ? '' : text }));
+    return;
+  }
   const gi = GATES.findIndex(([g]) => g === gate);
   if (gi < 0 || !modules().includes(module) || !['Approved', 'Comment'].includes(decision)) throw new Error('bad request');
   const f = path.join(prog, 'modules', module, GATES[gi][1]);

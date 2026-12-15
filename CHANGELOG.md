@@ -1,6 +1,15 @@
 # Changelog
 
 ## 2.6.0
+Faster workflow (owner approved 2026-12-15). Blocks for secrets, real data, force-push, production and database drops are unchanged.
+- Screens (E14, U01): one approval, the wireframe. No flow, UI review or small-change screenshots.
+- Plans (E04): an M task has one approval; the points are listed in the plan. F27: no docs lookup for S. E06: status and lessons only after a bug fix or an M or L task.
+- Large work: one approval for the whole program ("Approve everything" in `review.mjs`), no "Start wave N?", no sprint goals or retros, no integrate unit.
+- Tests (P09): no full suite per unit; one full gate after the batch. A checker only for units with a floor or 250k tokens or more.
+- Sessions (P16): one for most work, at most 3 at once (`maxParallel` default 3) and 2 waves. P07: a director only for three or more programs.
+- Guard: starting, restarting or pulling local Docker Compose services no longer asks; `down` and `rm` still do.
+
+Tools and overlaps:
 Developer tools, steps 2 and 3. The kit does the work, so no other repo is edited and nothing new blocks.
 - `gate.mjs` works out a gate when a repo declares none: lint, types and tests from `package.json`, Cargo, pytest, or a Frappe app when one dev site is set. `--init` saves it. Such a pass does not unlock a deploy.
 - `check-changed.mjs`, also after each gate pass: secrets (gitleaks), Python errors (Ruff) and Frappe rules (Semgrep), on changed lines only. It reports and never fails the gate.

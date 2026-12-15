@@ -479,6 +479,27 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// one approval for a whole program; local containers start without a question
+{
+  const silent2 = (c) => { const r = bash(c); return r.code === 0 && !/permissionDecision/.test(r.out); };
+  t('docker compose up and restart run unasked, down and rm ask', silent2('docker compose up -d') && silent2('docker compose restart web') && !silent2('docker compose down') && !silent2('docker rm x'));
+  const rv = path.join(tmp, 'review'), put = (f, s) => { fs.mkdirSync(path.dirname(path.join(rv, f)), { recursive: true }); fs.writeFileSync(path.join(rv, f), s); };
+  fs.mkdirSync(rv); spawnSync('git', ['init', '-q', rv]);
+  for (const m of ['a', 'b']) for (const f of ['G1.md', 'G2.html', 'G3.md']) put(`docs/programs/p/modules/${m}/${f}`, `${m} ${f}`);
+  const { spawn } = await import('node:child_process'), port = 20000 + (process.pid % 20000);
+  const srv = spawn(process.execPath, [path.join(KIT, 'review.mjs'), 'p', '--port', String(port)], { cwd: rv, env, stdio: ['ignore', 'pipe', 'ignore'] });
+  await new Promise((ok) => { srv.stdout.once('data', ok); setTimeout(ok, 5000); });
+  const post = (b) => fetch(`http://127.0.0.1:${port}/api/decide`, { method: 'POST', headers: { 'x-review': '1' }, body: JSON.stringify(b) });
+  const order = await post({ gate: 'G2', module: 'a', decision: 'Approved' });
+  fs.renameSync(path.join(rv, 'docs/programs/p/modules/b/G3.md'), path.join(rv, 'g3'));
+  const early = await post({ gate: 'ALL', decision: 'Approved' });
+  fs.renameSync(path.join(rv, 'g3'), path.join(rv, 'docs/programs/p/modules/b/G3.md'));
+  const all = await post({ gate: 'ALL', decision: 'Approved' }), again = await post({ gate: 'ALL', decision: 'Approved' });
+  const rows = fs.readFileSync(path.join(rv, 'docs/programs/p/approvals.md'), 'utf8').match(/Approved/g)?.length;
+  srv.kill();
+  t('review: one approval covers every written pack, and only then', order.status === 400 && early.status === 400 && all.status === 200 && again.status === 400 && rows === 6, JSON.stringify([order.status, early.status, all.status, again.status, rows]));
+}
+
 // developer tools: every tool has a way to install on macOS and Windows, with a pinned version where the kit picks it
 {
   const D = JSON.parse(fs.readFileSync(path.join(KIT, 'devtools.json'), 'utf8'));
@@ -718,7 +739,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   fs.mkdirSync(run, { recursive: true }); fs.writeFileSync(path.join(run, 'u1'), String(process.pid));
   t('worker: never starts a unit twice', /already running/.test(wk({ minFreeGB: 0 }).stdout));
   fs.rmSync(path.join(run, 'u1'));
-  t('worker: no cap by default', /Max parallel: no cap/.test(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', '--plan'], { cwd: wr, env: wenv({}), encoding: 'utf8' }).stdout));
+  t('worker: at most 3 at once by default', /Max parallel: 3/.test(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', '--plan'], { cwd: wr, env: wenv({}), encoding: 'utf8' }).stdout));
   const tgt = path.join(`${wr}-worktrees`, 'u1', 'crates', 'core', 'target');
   fs.mkdirSync(tgt, { recursive: true }); fs.writeFileSync(path.join(tgt, 'CACHEDIR.TAG'), 'x');
   const keep = path.join(`${wr}-worktrees`, 'u1', 'src', 'target'); fs.mkdirSync(keep, { recursive: true });

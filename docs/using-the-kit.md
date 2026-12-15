@@ -49,11 +49,11 @@ Describe the task. Claude sizes it and says what it needs from you.
 | Size | Example | What you see |
 |---|---|---|
 | S | Bug fix, one field, a known recipe | A reuse check, then the change. Claude does not wait for a confirmation |
-| M | One feature | Your request as bullets, then one short plan to approve |
+| M | One feature | One short plan to approve, with every point of your request |
 | L | A module, app or program | The orchestrate flow (section 4) |
 
-- **List of points:** for M and L, Claude repeats every point and asks "Correct / Change something". For a small task with 3 or more points, it lists them and starts.
-- **Screens:** for M and L, Claude asks which approvals you want: wireframe and flow, or a UI review as well. For S, it shows before and after screenshots.
+- **List of points:** for M, every point is in the plan you approve. For L, Claude lists them and asks first. For a small task, it lists them and starts.
+- **Screens:** for M and L, you approve the wireframe only. Claude handles the look, accessibility and mobile with TonalDepth.
 - **Reuse:** if something similar exists, Claude stops and tells you where it is.
 - **Recipes:** common small jobs have steps in `<kit>/patterns/`, such as a new setting, a report or a webhook.
 
@@ -63,29 +63,23 @@ Example requests:
 - "Plan a service-contract module before you build anything."
 
 ## 4. Large work
-Write `ORCHESTRATE <request>`. Claude then works through these gates:
+Write `ORCHESTRATE <request>`.
 
-| Gate | You approve |
-|---|---|
-| Confirm first | The list of what you asked for |
-| G0 | Nothing. Claude reports what exists and what is new |
-| G1 | Architecture: where it goes and who owns the data |
-| G2 | Wireframes and screen flow |
-| G3 | Build plan, split into units and waves |
-
-1. Approve G1, G2 and G3 on the review page, not in chat. Claude starts the page and gives you the link. To start it yourself, run this in the project folder:
+1. Claude lists what you asked for, and you confirm the list.
+2. It writes the architecture, the wireframes and the build plan without stopping.
+3. You approve everything once, on the review page, not in chat. Claude starts the page and gives you the link. To start it yourself, run this in the project folder:
 
 ```bash
 node ~/mithtech-kit/kit/review.mjs <slug>
 ```
 
-2. Claude shows the units and asks "Start wave N?". No session starts before your yes.
-3. Workers build the units and run only the tests for their own files. A checker reviews each unit and runs the full suite once. Claude merges units one at a time and runs the full gate once per wave.
-4. At the end, Claude asks before it pushes to main.
+4. Claude builds it, mostly in one session. It starts other sessions only for large, separate parts: at most 3 at once, in at most 2 waves.
+5. Each part gets the tests for its own files. Everything together gets one full gate at the end.
+6. Claude asks before it pushes to main.
 
 To continue later, write `ORCHESTRATE resume <slug>`. The program's files are in `docs/programs/<slug>/`.
 
-**Several programs at once:** ask one session to act as the director. Type each push approval in the program's own session, because a relayed yes does not count. To see what waits for you across programs:
+**Several programs at once:** run each in its own session. With three or more, ask one session to act as the director. Type each push approval in the program's own session, because a relayed yes does not count. To see what waits for you across programs:
 
 ```bash
 node ~/mithtech-kit/kit/scripts/programs.mjs pending
@@ -164,7 +158,7 @@ Add `--dry-run` to preview it.
 | Adding a dependency or creating an app | Asks |
 | Publishing a package | Asks |
 | Discarding work, such as `git reset --hard` | Asks |
-| Changing Kubernetes or Docker resources | Asks |
+| Changing Kubernetes, or stopping or removing Docker containers | Asks |
 
 **A normal `git push` is not stopped by a hook.** Claude's rules tell it to get your yes first.
 
@@ -216,7 +210,7 @@ Edit `~/.claude/mithtech-kit.local.json`. Keep machine, site and customer names 
 | `codingRoot` | Folder that holds your projects | Set at install |
 | `heavySlots` | Full test runs allowed at once | 2 |
 | `minFreeGB` | No new worker starts below this free space | 60 |
-| `maxParallel` | Headless workers at once; 0 means no limit | 0 |
+| `maxParallel` | Headless workers at once; 0 means no limit | 3 |
 | `tools` | `false` leaves out all developer tools | On |
 | `toolsExclude` | Tool ids to leave out, from `kit/devtools.json` | None |
 | `devSites` | Extra site names to treat as dev sites | None |

@@ -30,7 +30,7 @@
     "Bash(npm publish *)", "Bash(npm publish)", "Bash(pnpm publish *)", "Bash(yarn publish *)", "Bash(cargo publish *)",
     "Bash(dropdb *)", "Bash(bench * drop-site *)", "Bash(bench * restore *)", "Bash(pg_restore *)",
     "Bash(kubectl apply *)", "Bash(kubectl delete *)", "Bash(kubectl patch *)", "Bash(kubectl scale *)", "Bash(kubectl rollout *)", "Bash(helm *)",
-    "Bash(docker push *)", "Bash(docker rm *)", "Bash(docker rmi *)", "Bash(docker compose * up *)", "Bash(docker compose * down *)",
+    "Bash(docker push *)", "Bash(docker rm *)", "Bash(docker rmi *)", "Bash(docker compose * down *)",
     "Bash(offload down *)", "Bash(gh release create *)", "Bash(vercel *)", "Bash(fly deploy *)", "Bash(terraform apply *)"
   ]
 }

@@ -41,7 +41,7 @@
 `node <kit>/scripts/test-changed.mjs`, then `{{lint, types, tests it cannot find}}`
 
 ## Gate command
-<!-- The app's full suite, for the checker. -->
+<!-- The app's full suite, for the one run after all units are merged. -->
 `{{command}}`
 
 ## Dupcheck intended (optional)
