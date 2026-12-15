@@ -435,3 +435,8 @@ Wrap it in Promise.resolve(frappe.call(...)) before chaining .finally. Frappe.ca
 Give the scratch bench its own sites/assets: per-app public symlinks plus an assets.json built from the dist files, then restart serve. A scratch bench symlinked to frappe16 serves 404 desk bundles when it reuses the shared sites/assets and its stale assets.json.
 - source: framith_itemsorter
 - added: 2026-12-13
+
+## FG88
+Keep web processes stopped during the whole install and migrate window. Adding an app to a live bench: old web processes return 500 after install, even in maintenance mode.
+- source: framith_itemsorter
+- added: 2026-12-15

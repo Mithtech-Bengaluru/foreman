@@ -98,3 +98,4 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 - FG85: Pin every setting a test depends on in setUp, and reset scratch settings after demos. A Single setting left changed on the scratch site after screenshots failed the full test gate.
 - FG86: Wrap it in Promise.resolve(frappe.call(...)) before chaining .finally. Frappe.call returns a jQuery promise: .then works but .finally does not exist.
 - FG87: Give the scratch bench its own sites/assets: per-app public symlinks plus an assets.json built from the dist files, then restart serve. A scratch bench symlinked to frappe16 serves 404 desk bundles when it reuses the shared sites/assets and its stale assets.json.
+- FG88: Keep web processes stopped during the whole install and migrate window. Adding an app to a live bench: old web processes return 500 after install, even in maintenance mode.
