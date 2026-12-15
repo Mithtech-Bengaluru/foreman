@@ -10,6 +10,10 @@
 - Foreman, Clean up: remove skills, plugins and MCP servers that do not come from the kit, with a copy kept (secret values are not copied).
 - Start Foreman without a terminal: the installer adds a shortcut (macOS and Windows Desktop, Linux app menu); `--no-shortcut` skips it.
 - Overlaps settled: `site.mjs` owns the site rules of the guard; `tidy.mjs rules` uses `problems()`; `conflicts.mjs` reads `userFiles()`; review logic is in `lib/approvals.mjs`; `programs.mjs pending` and Work share `lib/programs.mjs`.
+- Foreman, Instructions: Kit, This computer and Projects apart; filters that combine; Fix with a preview, a copy and one undo; problems in hooks and blockers (broken settings or hooks, a hook twice, allow rules that skip a kit check, blocks worked around, asks always answered yes) and a box to try a command; a view per type (lessons, skills, commands, agents, MCP servers, path rules, memories).
+- Foreman, What Claude reads here and Analytics, from local records only; `usage.mjs` reads only what is new. The guard writes a report-only log of asks and blocks, without command text.
+- Foreman navigation: grouped menu with counts, an address per screen, one Go to box (Ctrl or Cmd K), TonalDepth Select.
+- `rules.mjs retire` retires a lesson too; its id stays reserved.
 - Skills: Frappe runs `dev-sync.mjs` after a DocType change and a full migrate only for patches, the gate and production; JS and Medusa run `typecheck.mjs` while building.
 
 ## 2.6.1

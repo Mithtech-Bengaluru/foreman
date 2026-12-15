@@ -19,9 +19,10 @@
 - Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
 - Owner: 88 links inside projects still point to the Mac mini's drive (frappe16 63, Polemarch_app 21, 000-marketing 4). Change nothing until the owner says whether the frappe16 bench runs on this Mac. Idea: show broken links in Foreman Work or Clean up.
 - Owner: version for the Foreman release (3.0 proposed, not confirmed). The Mac mini's untracked `pending_work/instructions-manager.md` is the same request as Foreman and stops `clean-install.py` there.
-- **Foreman**: nine screens work, including Work, and AI and models; removal of skills, plugins and MCP servers from outside the kit; a start shortcut. 10 of 11 overlaps settled. Committed, not pushed; tested on macOS only. Owner: approve the wireframe (`docs/programs/foreman/preview.html`) and answer the open points in `docs/programs/foreman/plan.md`.
+- **Foreman**: built and committed, not pushed: Work, AI and models, Instructions (sources, filters, Fix, hooks and blockers, a view per type), What Claude reads here, Analytics, removal of outside skills, plugins and MCP servers, a start shortcut. Tested on macOS only. Open: the Claude tagging pass (needs the owner's go-ahead), update and release (needs the tag and signing decision). Plan: `docs/programs/foreman/plan.md`.
 
 ## Decided
+- 2026-12-15: owner approved the Foreman wireframes (`preview.html`, `wireframe-instructions.html`) and the recommendations: a synced skill is removed on this computer only; ccusage only for cost; the installer makes a Foreman shortcut; models stay preset per kind of work.
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.
 - 2026-12-08: Forgejo is the main remote; the sync job on the MacBook Air copies every push to the public GitHub repo (owner confirmed 2026-12-15), so nothing private goes in this repo. No npm package without a yes.
 - 2026-12-14: voice stays on VoiceStudio; no MiniMax speech.
