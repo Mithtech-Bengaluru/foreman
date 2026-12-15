@@ -2,7 +2,7 @@
   "name": "@mithtech-medusa/communication",
   "stack": "medusa",
   "repo": "suparikoli/medusa-communication",
-  "purpose": "Outbound customer communication for Medusa v2: SMTP email templates, SMS (MSG91), WhatsApp, phone OTP, ntfy op",
+  "purpose": "Outbound customer communication for Medusa v2: SMTP email templates, SMS (MSG91), WhatsApp (Convers8), phone OTP, ntfy op",
   "main": [
     "communication_brand_config",
     "communication_email_log",
@@ -11,7 +11,6 @@
     "communication_ntfy_event_map",
     "communication_ntfy_log",
     "communication_otp_request",
-    "communication_polygin_config",
     "communication_push_device",
     "communication_sms_log",
     "communication_sms_template",
@@ -19,5 +18,5 @@
   ],
   "domain": "",
   "status": "active",
-  "updated": "2026-11-07"
+  "updated": "2026-12-06"
 }
