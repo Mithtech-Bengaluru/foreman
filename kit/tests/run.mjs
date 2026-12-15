@@ -699,6 +699,7 @@ if (PY) {
   t('devtools: every tool installs on Windows', D.tools.every((x) => x.npm || x.win || x.cargo || x.uv), D.tools.filter((x) => !(x.npm || x.win || x.cargo || x.uv)).map((x) => x.id).join());
   t('devtools: every tool installs on macOS (uv is for Windows only)', D.tools.every((x) => x.npm || x.mac || x.id === 'uv'));
   t('devtools: npm, cargo and uv tools are pinned', D.tools.every((x) => [x.npm, x.cargo, x.uv].filter(Boolean).every((v) => /.@\d+\.\d+\.\d+$/.test(v))));
+  t('devtools: TonalDepth installs from npm.po5.in, not the public registry', /TD_SCOPE = '--@mithtech-bengaluru:registry=https:\/\/npm\.po5\.in\/'/.test(fs.readFileSync(path.join(KIT, 'scripts', 'devtools.mjs'), 'utf8')) && /'--ignore-scripts', TD_SCOPE,/.test(fs.readFileSync(path.join(KIT, 'scripts', 'devtools.mjs'), 'utf8')));
   const off = path.join(tmp, 'toolsoff'); fs.mkdirSync(off); fs.writeFileSync(path.join(off, 'mithtech-kit.local.json'), '{"tools":false}');
   t('devtools: a computer can turn the tools off', /turned off/.test(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'devtools.mjs'), 'setup'], { env: { ...env, CLAUDE_CONFIG_DIR: off }, encoding: 'utf8' }).stdout));
   t('screens and typecheck refuse bad input', spawnSync(process.execPath, [path.join(KIT, 'scripts', 'screens.mjs'), 'x'], { env }).status === 2 && spawnSync(process.execPath, [path.join(KIT, 'scripts', 'typecheck.mjs'), tmp], { env }).status === 2);
