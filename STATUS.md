@@ -1,11 +1,11 @@
 # mithtech-kit: status
 
 ## Now
-- 2.3.0 (kit rules review) is complete on `main`, gate green. Not pushed, not installed on any computer.
+- 2.3.0 (kit rules review) is on Forgejo `main` (pushed 2026-12-15), gate green. Not installed on any computer yet.
 
 ## Next
 - Owner: review a second cut of the rules in `docs/programs/kit-rules-review/sorting.md` (draft from another session; global rules at about 680 words).
-- Owner: push `main` to Forgejo and the private GitHub copy; reinstall on both Macs (this Mac runs 1.6.6).
+- Owner: push `main` to the private GitHub copy if wanted; reinstall on both Macs (the Air runs 1.6.6).
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
 - Guard: command text that mentions a forbidden push next to words like "parallel" is blocked by mistake; `(a|env)` in a search pattern is read as an environment dump.
