@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{module}} wireframes</title>
+<style>
+  /* Low-fidelity, greyscale only. One <section class="page"> per page. */
+  body { font: 14px/1.4 system-ui, sans-serif; color: #222; background: #f4f4f4; margin: 0; padding: 16px; }
+  .page { background: #fff; border: 1px solid #999; margin: 0 auto 24px; max-width: 1000px; padding: 16px; }
+  .page h2 { margin: 0 0 8px; font-size: 16px; }
+  .frame { border: 2px dashed #888; padding: 12px; display: grid; gap: 8px; }
+  .bar, .field, .btn, .table, .box { border: 1px solid #777; background: #e6e6e6; padding: 6px 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { background: #ccc; display: inline-block; }
+  table.spec { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  table.spec th, table.spec td { border: 1px solid #999; padding: 4px 6px; text-align: left; vertical-align: top; }
+  table.spec th { background: #ddd; }
+</style>
+</head>
+<body>
+<section class="page" id="first-run">
+  <h2>First run <small>(window, shown once (KA-04, KA-05))</small></h2>
+  <div class="frame">
+    <div class="bar">Mithtech Kit: set up this computer</div>
+    <div class="box">Kit found: ~/mithtech-kit (git clone, v2.6.1) <em>or</em> No kit found: the app installs its own copy in ~/.mithtech/kit</div>
+    <div class="row"><div class="field">Coding folder: [ ~/Coding ] Change</div><div class="field">Developer tools: [x] set up</div></div>
+    <div class="box">Steps: plugin · permission rules · rules file · skills · developer tools (each with done / failed)</div>
+    <div class="box">Node for Claude Code hooks: found / not found (hooks need it until route B)</div>
+    <div class="row"><span class="btn">Install</span><span class="btn">Quit</span></div>
+  </div>
+  <table class="spec">
+    <tr><th>Functions</th><td>Detect kit folder (ADR-001), run install.mjs --from-app with bundled Node, show each step, show the ONE STEP FOR YOU lines with a Copy button</td></tr>
+    <tr><th>Fields (reused / new)</th><td>coding root: local config (reused); developer tools on or off: install.mjs --no-tools (reused); kit path: app settings (new)</td></tr>
+    <tr><th>Roles</th><td>User of this computer</td></tr>
+    <tr><th>Permissions</th><td>Writes ~/.claude and ~/.mithtech only; no admin rights</td></tr>
+    <tr><th>Steps</th><td>1 open app 2 check folders 3 Install 4 copy the account-instructions lines 5 Open Foreman</td></tr>
+    <tr><th>States</th><td>Running: step list with spinner. Error: failed step, its first output line, Retry. Done: Open Foreman</td></tr>
+  </table>
+</section>
+<section class="page" id="main">
+  <h2>Main window <small>(window (KA-02))</small></h2>
+  <div class="frame">
+    <div class="bar">Mithtech Kit · v2.7.0 · Kit v2.6.1</div>
+    <div class="box">Foreman page, unchanged (Work, Instructions, AI and models, Analytics, Clean up)</div>
+  </div>
+  <table class="spec">
+    <tr><th>Functions</th><td>Start foreman.mjs --no-open --port 0 on bundled Node (port 0 = a free port: a small foreman.mjs change), load its address with the key, stop it when the window quits</td></tr>
+    <tr><th>Fields (reused / new)</th><td>All Foreman fields: kit (reused). Window size: app settings (new)</td></tr>
+    <tr><th>Roles</th><td>User of this computer</td></tr>
+    <tr><th>Permissions</th><td>As Foreman today: this computer only, key per start</td></tr>
+    <tr><th>Steps</th><td>Open the app; Foreman shows</td></tr>
+    <tr><th>States</th><td>Loading: "Starting Foreman". Error: Node failed or port busy: message, Retry, Show log</td></tr>
+  </table>
+</section>
+<section class="page" id="tray">
+  <h2>Tray menu <small>(system tray / menu bar (KA-03))</small></h2>
+  <div class="frame">
+    <div class="box">Icon with a number badge (waiting items)</div>
+    <div class="table">Waiting: 2 approvals (kit-app, tonaldepth) · 1 failed gate</div>
+    <div class="row"><span class="btn">Open Foreman</span><span class="btn">Check for updates</span><span class="btn">Quit</span></div>
+  </div>
+  <table class="spec">
+    <tr><th>Functions</th><td>Every 60 s run programs.mjs pending --json (new flag) and the gate status; show counts; click an item opens Foreman at Work</td></tr>
+    <tr><th>Fields (reused / new)</th><td>pending approvals and questions: kit/lib/programs.mjs (reused); tray on or off: app settings (new)</td></tr>
+    <tr><th>Roles</th><td>User of this computer</td></tr>
+    <tr><th>Permissions</th><td>Read only</td></tr>
+    <tr><th>Steps</th><td>Click icon, read counts, click an item or Open Foreman</td></tr>
+    <tr><th>States</th><td>Empty: "Nothing waits for you". Error: "Could not read programs" with Open log</td></tr>
+  </table>
+</section>
+<section class="page" id="update">
+  <h2>Update prompt <small>(dialog (KA-06))</small></h2>
+  <div class="frame">
+    <div class="bar">Update available: 2.7.1</div>
+    <div class="box">What changed (from the changelog)</div>
+    <div class="row"><span class="btn">Install and restart</span><span class="btn">Later</span></div>
+  </div>
+  <table class="spec">
+    <tr><th>Functions</th><td>Check signed latest.json at start and from the tray; download, verify signature, replace ~/.mithtech/kit (never a git clone), re-run install.mjs --update</td></tr>
+    <tr><th>Fields (reused / new)</th><td>version: app (new); changelog: CHANGELOG.md (reused)</td></tr>
+    <tr><th>Roles</th><td>User of this computer</td></tr>
+    <tr><th>Permissions</th><td>Installs only updates signed with the kit update key</td></tr>
+    <tr><th>Steps</th><td>Prompt shows, user picks Install or Later</td></tr>
+    <tr><th>States</th><td>Downloading: progress. Error: bad signature or no network: message, nothing changes</td></tr>
+  </table>
+</section>
+</body>
+</html>
