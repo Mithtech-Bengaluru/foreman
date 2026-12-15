@@ -1,20 +1,20 @@
 # mithtech-kit: status
 
 ## Now
-- 2.5.0 is on Forgejo and installed on the MacBook Air (clone `~/mithtech-kit`). 2.6.0 (developer tools steps 2 and 3) is on local `main`; no push, release or install until step 4 is finished too (owner, 2026-12-15).
+- 2.6.0 is on Forgejo and the public GitHub repo, and installed on the MacBook Air (2026-12-15). The Mac mini still has to update.
 
 ## Next
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
 - Developer tools: measure again on 2026-12-29; run the 2.6.0 install once on a Windows computer (tool setup is untested there); restic is installed but has no backup target yet; GlitchTip and Uptime Kuma need hosting choices: `docs/programs/dev-tools/plan.md`.
-- Guard tests: add the here-doc and `ssh`/`eval`/`xargs` force-push cases to `kit/tests/run.mjs` once 2.6.0 is installed (the 2.5.0 guard blocks writing them).
+- Guard tests: add the here-doc and `ssh`/`eval`/`xargs` force-push cases to `kit/tests/run.mjs` in a session that started with 2.6.0.
 - Frappe apps get no worked-out gate until `devSites` names one dev site in the local config.
-- TonalDepth screen generator: plan approved 2026-12-15 (branch `air/screen-generator-plan-df2108` in the `tonaldepth` repo); building runs on the Mac mini; no code pushed yet. This release waits for waves 1 and 2. When its page templates exist, change U01: approve each template once, then only a screenshot check, no wireframe.
-- Owner: push `main` to the private GitHub copy if wanted; install the newest release on the Mac mini.
+- TonalDepth screen generator: plan approved 2026-12-15 (branch `air/screen-generator-plan-df2108` in the `tonaldepth` repo); building runs on the Mac mini; no code pushed yet. When its page templates exist, change U01: approve each template once, then only a screenshot check, no wireframe.
+- Owner: push `main` to the private GitHub copy if wanted; install 2.6.0 on the Mac mini.
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
 - Guard: a package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
-- After the 2.6.0 install: set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
+- Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.
