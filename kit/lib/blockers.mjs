@@ -82,7 +82,7 @@ export async function blockerProblems({ cfg = localConfig(), projectDirs = [], d
     const key = `${h.event}|${h.matcher}|${(m ? path.basename(m[2]) : h.command).trim()}`;
     if (seen.has(key) && seen.get(key) !== h.from) out.push({ kind: 'Same hook twice', title: `${h.event} ${path.basename(m ? m[2] : h.command)} runs twice`, text: `Registered in ${seen.get(key)} and in ${h.from}.`, where: h.from, n: 2 }); else seen.set(key, h.from);
   }
-  for (const c of scanConflicts(cfg, { dry: true }).filter((x) => x.scope === 'settings')) out.push({ kind: 'Skips a kit check', title: c.old, text: c.new.replace(/^\(report only: |\)$/g, ''), where: show(c.file), n: 1 });
+  for (const c of scanConflicts(cfg).filter((x) => x.scope === 'settings')) out.push({ kind: 'Skips a kit check', title: c.old, text: c.new.replace(/^\(report only: |\)$/g, ''), where: show(c.file), n: 1 });
   // from the guard's log: blocks worked around right after, and asks that always got a yes
   const since = Date.now() - days * 864e5, log = readText(GUARD_LOG()).split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && Date.parse(x.t) >= since);
   if (log.length) {

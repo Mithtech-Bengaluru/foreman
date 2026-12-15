@@ -1,5 +1,5 @@
 {
-  "_doc": "Rules or preferences that contradict the kit. Report-only: the installer lists matches and changes nothing. With `install.mjs --apply-conflicts` a matching line in the user's own CLAUDE.md, output style, skill or agent file is replaced with the kit rule (`rule`: its id in kit/rules/). Memories, settings.json and other plugins' files are never changed. Scopes: claude_md, memory, output_style, skill, agent. Patterns are case-insensitive; keep them specific.",
+  "_doc": "Rules or preferences that contradict the kit. Report only: the doctor lists matches and changes nothing. Foreman's Fix replaces a matching line with the kit rule (`rule`: its id in kit/rules/), with a preview and an undo. Scopes: claude_md, memory, output_style, skill, agent. Patterns are case-insensitive; keep them specific.",
   "rules": [
     {
       "id": "prod-without-yes",

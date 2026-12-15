@@ -5,7 +5,6 @@
 //   node kit/install.mjs --doctor [--probe-models]   checks and fixes new conflicts
 //   node kit/install.mjs --uninstall    remove the kit and restore backups
 //   node kit/install.mjs --rollback     go back to the previous release tag and re-install it
-//   --apply-conflicts                   apply the conflict scan's line rewrites (default: report only)
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
 // Options: --no-tools (skip the developer tools), --no-shortcut (no Foreman shortcut), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
@@ -15,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  KIT, REPO, HOME, CLAUDE_DIR, LOCAL_CFG, MANIFEST, CONFLICT_LOG, IS_WIN, readJSON, writeJSON, readText, exists,
+  KIT, REPO, HOME, CLAUDE_DIR, LOCAL_CFG, MANIFEST, IS_WIN, readJSON, writeJSON, readText, exists,
   backup, recordCreated, run, git, localConfig, saveLocalConfig, kitVersion, semverCmp, today,
 } from './lib/common.mjs';
 import { scanConflicts } from './lib/conflicts.mjs';
@@ -197,9 +196,8 @@ function updateProjects() {
 
 // ---------- conflicts ----------
 function conflicts() {
-  const apply = has('--apply-conflicts') && !dry;
-  const ch = scanConflicts(localConfig(), { dry: !apply });
-  const out = [`conflicts: ${ch.length} ${apply ? `handled (log: ${CONFLICT_LOG})` : 'found (report only; nothing changed)'}`];
+  const ch = scanConflicts(localConfig());
+  const out = [`conflicts: ${ch.length} found (report only; fix them in Foreman, Instructions)`];
   // the same count Foreman shows: every kind of problem, not only conflicts
   try { const P = problems(inventory()), n = {}; for (const x of P) n[x.kind] = (n[x.kind] || 0) + 1; out.unshift(`instructions: ${P.length} problems${P.length ? ` (${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')}); see Foreman, Instructions` : ''}`); } catch { /* report only */ }
   for (const c of ch.slice(0, 4)) out.push(`  ${c.scope} ${path.basename(path.dirname(c.file)) === 'memory' ? path.basename(path.dirname(path.dirname(c.file))) + '/' : ''}${path.basename(c.file)}: "${c.old.slice(0, 70)}" -> ${c.new.slice(0, 50)}`);

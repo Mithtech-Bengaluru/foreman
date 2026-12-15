@@ -1,10 +1,7 @@
-// Finds rules, preferences and memories that contradict the kit. Report-only by default: the installer lists
-// them. With apply (install.mjs --apply-conflicts, the user's own decision) it rewrites lines in the user's own
-// CLAUDE.md, output style, skill and agent files, with a backup and a log line. It never deletes a memory,
-// never changes settings.json and never touches another plugin's files: those are always report-only.
-import fs from 'node:fs';
+// Finds rules, preferences and memories that contradict the kit. Report only: the doctor lists them and
+// blockers.mjs shows the settings ones. Foreman's Fix (with a preview and an undo) is the one way to change a line.
 import path from 'node:path';
-import { KIT, CLAUDE_DIR, CONFLICT_LOG, readJSON, readText, writeJSON, backup, exists } from './common.mjs';
+import { KIT, CLAUDE_DIR, readJSON, readText } from './common.mjs';
 import { loadRules } from './rulesrc.mjs';
 import { userFiles } from './inventory.mjs';
 
@@ -13,13 +10,12 @@ const C = readJSON(path.join(KIT, 'conflicts.json'), { rules: [], settings: {} }
 const RULES = Object.fromEntries((() => { try { return loadRules(); } catch { return { groups: [] }; } })().groups.flatMap((g) => g.rules.map((r) => [r.id, r.text])));
 const kitLine = (r) => (RULES[r.rule] ? `${r.rule} ${RULES[r.rule]}` : `kit rule ${r.rule}`);
 const KIT_START = '<!-- mithtech-kit:start -->', KIT_END = '<!-- mithtech-kit:end -->';
-const logLine = (o) => fs.appendFileSync(CONFLICT_LOG, JSON.stringify({ date: new Date().toISOString(), ...o }) + '\n');
 
 // the files to check come from the inventory's one list; a memory index is never a target
 const targets = (cfg) => userFiles(cfg).filter((x) => !x.index);
 
-// Returns a list of changes; applies them unless dry.
-export function scanConflicts(cfg, { dry = false } = {}) {
+// Returns the lines that contradict the kit, with the kit line that would replace each. Changes nothing.
+export function scanConflicts(cfg) {
   const changes = [];
   for (const { file, scope } of targets(cfg)) {
     const text = readText(file);
@@ -31,35 +27,16 @@ export function scanConflicts(cfg, { dry = false } = {}) {
     const hits = C.rules.filter((r) => r.scopes.includes(scope) && new RegExp(r.re, 'i').test(outside));
     if (!hits.length) continue;
     if (scope === 'memory') {
-      const idx = path.join(path.dirname(file), 'MEMORY.md');
-      const base = path.basename(file);
       changes.push({ file, scope, rule: hits[0].id, old: firstMatch(outside, hits[0]), new: '(report only: review this memory)' });
       continue; // a memory is never deleted by the kit
-      const b = backup(file);
-      const bi = exists(idx) ? backup(idx) : null;
-      fs.rmSync(file);
-      if (exists(idx)) fs.writeFileSync(idx, readText(idx).split('\n').filter((l) => !l.includes(`(${base})`)).join('\n'));
-      logLine({ file, old: firstMatch(outside, hits[0]), new: '(memory deleted)', backup: b, indexBackup: bi, rule: hits[0].id });
-      continue;
     }
-    let lines = text.split('\n'), changed = false, inKit = false;
-    lines = lines.map((l) => {
+    let inKit = false;
+    for (const l of text.split('\n')) {
       if (l.includes(KIT_START)) inKit = true;
-      if (l.includes(KIT_END)) { inKit = false; return l; }
-      if (inKit) return l;
+      if (l.includes(KIT_END)) { inKit = false; continue; }
+      if (inKit) continue;
       const r = hits.find((h) => new RegExp(h.re, 'i').test(clean(l)));
-      if (!r) return l;
-      const nl = `${(l.match(/^\s*([-*]\s+)?/) || [''])[0]}[kit] ${kitLine(r)}`;
-      changes.push({ file, scope, rule: r.id, old: l.trim(), new: nl.trim() });
-      changed = true;
-      return nl;
-    });
-    if (changed && !dry) {
-      const b = backup(file);
-      // drop exact duplicate kit lines created by several replacements
-      const seen = new Set();
-      fs.writeFileSync(file, lines.filter((l) => !/\[kit\] /.test(l) || (!seen.has(l.trim()) && seen.add(l.trim()))).join('\n'));
-      for (const c of changes.filter((x) => x.file === file)) logLine({ file, old: c.old, new: c.new, backup: b, rule: c.rule });
+      if (r) changes.push({ file, scope, rule: r.id, old: l.trim(), new: `[kit] ${kitLine(r)}` });
     }
   }
   // settings: output style that contradicts the kit's communication rules
@@ -67,7 +44,6 @@ export function scanConflicts(cfg, { dry = false } = {}) {
   const s = readJSON(sf, {});
   if ((C.settings.outputStyleConflicts || []).includes(s.outputStyle)) {
     changes.push({ file: sf, scope: 'settings', rule: 'output-style', old: `outputStyle: ${s.outputStyle}`, new: '(report only: this output style conflicts with the kit communication rules)' });
-    if (false) { const old = s.outputStyle; const b = backup(sf); delete s.outputStyle; writeJSON(sf, s); logLine({ file: sf, old: `outputStyle ${old}`, new: '(removed)', backup: b, rule: 'output-style' }); }
   }
   // settings: allow rules that skip a kit "ask" or "deny" (for example `cd * && git push:*`, `npm publish:*`)
   const PC = (C.settings.permissionConflicts || []).map((p) => new RegExp(p, 'i'));
@@ -75,12 +51,6 @@ export function scanConflicts(cfg, { dry = false } = {}) {
   const bad = (s.permissions?.allow || []).filter((r) => !kitAllow.has(r) && PC.some((p) => p.test(normRule(r))));
   if (bad.length) {
     for (const r of bad) changes.push({ file: sf, scope: 'settings', rule: 'permission-skips-kit', old: r, new: '(report only: this allow rule skips a kit ask)' });
-    if (false) {
-      const b = backup(sf);
-      s.permissions.allow = s.permissions.allow.filter((r) => !bad.includes(r));
-      writeJSON(sf, s);
-      for (const r of bad) logLine({ file: sf, old: r, new: '(removed)', backup: b, rule: 'permission-skips-kit' });
-    }
   }
   return changes;
 }

@@ -257,14 +257,14 @@ fs.writeFileSync(path.join(memDir, 'good.md'), '---\nname: good\n---\nVerify aga
 fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '- [Bad](bad.md) - x\n- [Good](good.md) - y\n');
 const savedDir = process.env.CLAUDE_CONFIG_DIR;
 t('conflict rules compile', C.rules.every((r) => { try { new RegExp(r.re, 'i'); return true; } catch { return false; } }));
-const scanOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'conflicts.mjs')).href)}).then(m=>console.log(JSON.stringify(m.scanConflicts({},{dry:true}).map(c=>c.file))))`], { env, encoding: 'utf8' });
+const scanOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'conflicts.mjs')).href)}).then(m=>console.log(JSON.stringify(m.scanConflicts({}).map(c=>c.file))))`], { env, encoding: 'utf8' });
 const hitFiles = (() => { try { return JSON.parse(scanOut.stdout); } catch { return []; } })();
 t('conflict scan finds the contradicting memory', hitFiles.some((f) => f.endsWith('bad.md')));
 t('conflict scan ignores memory links', !hitFiles.some((f) => f.endsWith('good.md')), scanOut.stderr.trim());
 void scanConflicts; void savedDir;
 // permission rules that skip a kit ask/deny are found; harmless ones are kept
 fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(cd * && git push:*)', 'Bash(git -C * push:*)', 'Bash(cd * && npm publish:*)', 'Bash(git -C * worktree remove:*)', 'Bash(ls *)'] } }));
-const permOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'conflicts.mjs')).href)}).then(m=>console.log(JSON.stringify(m.scanConflicts({},{dry:true}).filter(c=>c.rule==='permission-skips-kit').map(c=>c.old))))`], { env, encoding: 'utf8' });
+const permOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'conflicts.mjs')).href)}).then(m=>console.log(JSON.stringify(m.scanConflicts({}).filter(c=>c.rule==='permission-skips-kit').map(c=>c.old))))`], { env, encoding: 'utf8' });
 const permHits = (() => { try { return JSON.parse(permOut.stdout); } catch { return []; } })();
 t('conflict scan finds allow rules that skip asks', permHits.length === 3 && permHits.includes('Bash(cd * && npm publish:*)'), permOut.stderr.trim() || JSON.stringify(permHits));
 t('conflict scan keeps harmless allow rules', !permHits.includes('Bash(ls *)') && !permHits.includes('Bash(git -C * worktree remove:*)'));
