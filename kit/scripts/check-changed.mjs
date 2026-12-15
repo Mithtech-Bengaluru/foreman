@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Quick checks on the lines you changed: secrets (gitleaks), Python (Ruff), Frappe rules (Semgrep), PostgreSQL migrations (Squawk).
+// Quick checks on the lines you changed: secrets (gitleaks), Python (Ruff), Frappe rules (Semgrep).
 //   node kit/scripts/check-changed.mjs [--base <ref>]
 // It only reports and always exits 0 (2 when it cannot run). gate.mjs runs it after a pass.
 import { git } from '../lib/common.mjs';

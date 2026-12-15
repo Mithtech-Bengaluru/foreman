@@ -5,7 +5,7 @@
 
 ## Next
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
-- Developer tools: measure again on 2026-12-29; run `devtools.mjs setup` on the Mac mini; step 4 (GlitchTip, Uptime Kuma, restic) needs hosting choices: `docs/programs/dev-tools/plan.md`.
+- Developer tools: measure again on 2026-12-29; run the 2.6.0 install once on a Windows computer (tool setup is untested there); restic is installed but has no backup target yet; GlitchTip and Uptime Kuma need hosting choices: `docs/programs/dev-tools/plan.md`.
 - Guard tests: add the here-doc and `ssh`/`eval`/`xargs` force-push cases to `kit/tests/run.mjs` once 2.6.0 is installed (the 2.5.0 guard blocks writing them).
 - Frappe apps get no worked-out gate until `devSites` names one dev site in the local config.
 - TonalDepth screen generator: planning session started 2026-12-15 in the `tonaldepth` repo (program `screen-generator`, branch cut from `main`); approvals belong in that session. When its page templates exist, change U01: approve each template once, then only a screenshot check.

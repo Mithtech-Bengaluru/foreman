@@ -133,7 +133,7 @@ node ~/mithtech-kit/kit/scripts/test-changed.mjs
 
 It lists files that have no test. It does not replace the gate.
 
-**Findings.** After a pass, the gate lists things to look at on the lines you changed: possible secrets, Python errors, Frappe mistakes and risky PostgreSQL migrations. They never fail the gate. To see them alone, run `node <kit>/scripts/check-changed.mjs`.
+**Findings.** After a pass, the gate lists things to look at on the lines you changed: possible secrets, Python errors and Frappe mistakes. They never fail the gate. To see them alone, run `node <kit>/scripts/check-changed.mjs`.
 
 Add `--reuse` to the gate to skip the run when the same command passed on this commit in the last 2 hours and nothing has changed. `git ship` does this by itself.
 
@@ -198,7 +198,11 @@ Run these in the project folder.
 | List Frappe changes that live in no app | `node <kit>/driftcheck.mjs <site>` |
 | Search current Frappe docs | `node <kit>/scripts/frappe-docs.mjs search <term>` |
 | See the model chosen for a task | `node <kit>/scripts/route.mjs "describe:<work>" --no-log` |
-| Show or set up the developer tools on this Mac | `node <kit>/scripts/devtools.mjs [setup]` |
+| Show or set up the developer tools (the kit install does this) | `node <kit>/scripts/devtools.mjs [setup]` |
+| Quick type check | `node <kit>/scripts/typecheck.mjs` |
+| See which screens changed | `node <kit>/scripts/screens.mjs <name>=<url>` (add `--approve` to accept the new look) |
+| See Claude usage per day | `ccusage` |
+| Delete Rust build files older than 30 days | `cargo sweep --time 30` |
 | Check memory, swap, load and disk | `node <kit>/scripts/health.mjs` |
 | See running heavy jobs | `node <kit>/scripts/slot.mjs status` |
 | Link a repo's secrets from the shared folder | `node <kit>/scripts/secrets.mjs link` |
@@ -213,6 +217,8 @@ Edit `~/.claude/mithtech-kit.local.json`. Keep machine, site and customer names 
 | `heavySlots` | Full test runs allowed at once | 2 |
 | `minFreeGB` | No new worker starts below this free space | 60 |
 | `maxParallel` | Headless workers at once; 0 means no limit | 0 |
+| `tools` | `false` leaves out all developer tools | On |
+| `toolsExclude` | Tool ids to leave out, from `kit/devtools.json` | None |
 | `devSites` | Extra site names to treat as dev sites | None |
 | `protectedSites` | Extra sites with real data | None |
 | `prodPatterns` | Text that marks a production target; matching commands ask | None |

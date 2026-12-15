@@ -3,9 +3,10 @@
 ## 2.6.0
 Developer tools, steps 2 and 3. The kit does the work, so no other repo is edited and nothing new blocks.
 - `gate.mjs` works out a gate when a repo declares none: lint, types and tests from `package.json`, Cargo, pytest, or a Frappe app when one dev site is set. `--init` saves it. Such a pass does not unlock a deploy.
-- `check-changed.mjs`, also after each gate pass: secrets (gitleaks), Python errors (Ruff), Frappe rules (Semgrep) and PostgreSQL migrations (Squawk), on changed lines only. It reports and never fails the gate.
+- `check-changed.mjs`, also after each gate pass: secrets (gitleaks), Python errors (Ruff) and Frappe rules (Semgrep), on changed lines only. It reports and never fails the gate.
 - `test-changed.mjs` uses cargo-nextest when it is installed.
-- `devtools.mjs [setup]`: shows or sets up the tools on a Mac.
+- The kit install sets up the owner's chosen tools (`kit/devtools.json`) on macOS (Homebrew) and Windows (winget), with npm, cargo and uv for the rest. A failed tool never stops the install. Off with `--no-tools`, `tools: false` or `toolsExclude`. `devtools.mjs [setup]` does it alone.
+- `typecheck.mjs`: quick type check with TypeScript 7. `screens.mjs`: compares screens with approved images (light, dark, phone) and lists only the changes.
 - Fewer false blocks: here-docs, quoted text and file names no longer count as nested shell commands; a search pattern that holds `env` is no environment dump. Swap alone no longer holds back workers; it counts only with under 30 percent memory free.
 - N03 and O01 shortened: the gate does that part.
 - Fixed: `install.mjs --dry-run` updated the plugin for real. It now calls no plugin command.

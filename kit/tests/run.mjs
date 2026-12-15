@@ -479,6 +479,17 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// developer tools: every tool has a way to install on macOS and Windows, with a pinned version where the kit picks it
+{
+  const D = JSON.parse(fs.readFileSync(path.join(KIT, 'devtools.json'), 'utf8'));
+  t('devtools: every tool installs on Windows', D.tools.every((x) => x.npm || x.win || x.cargo || x.uv), D.tools.filter((x) => !(x.npm || x.win || x.cargo || x.uv)).map((x) => x.id).join());
+  t('devtools: every tool installs on macOS (uv is for Windows only)', D.tools.every((x) => x.npm || x.mac || x.id === 'uv'));
+  t('devtools: npm, cargo and uv tools are pinned', D.tools.every((x) => [x.npm, x.cargo, x.uv].filter(Boolean).every((v) => /.@\d+\.\d+\.\d+$/.test(v))));
+  const off = path.join(tmp, 'toolsoff'); fs.mkdirSync(off); fs.writeFileSync(path.join(off, 'mithtech-kit.local.json'), '{"tools":false}');
+  t('devtools: a computer can turn the tools off', /turned off/.test(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'devtools.mjs'), 'setup'], { env: { ...env, CLAUDE_CONFIG_DIR: off }, encoding: 'utf8' }).stdout));
+  t('screens and typecheck refuse bad input', spawnSync(process.execPath, [path.join(KIT, 'scripts', 'screens.mjs'), 'x'], { env }).status === 2 && spawnSync(process.execPath, [path.join(KIT, 'scripts', 'typecheck.mjs'), tmp], { env }).status === 2);
+}
+
 // worked-out gate, and checks on changed lines only
 {
   const D = await import(pathToFileURL(path.join(KIT, 'lib', 'derive.mjs')).href), C = await import(pathToFileURL(path.join(KIT, 'lib', 'checks.mjs')).href);

@@ -34,8 +34,6 @@ export function checkChanged(top, given, { sh = run } = {}) {
     if (!exists(SEMGREP_RULES)) skipped.push('semgrep (no Frappe rules; run devtools.mjs setup)');
     else tool('semgrep', ['scan', '--metrics=off', '--disable-version-check', '--quiet', '--json', '--config', SEMGREP_RULES, ...fr], (d) => d.results.filter((x) => isNew(rel(x.path), x.start.line)).map((x) => ({ where: `${rel(x.path)}:${x.start.line}`, what: `${x.check_id.split('.').pop()}: ${x.extra.message.replace(/\s+/g, ' ').slice(0, 140)}` })));
   }
-  const sql = here.filter((f) => /migrations?\/.*\.sql$/.test(f) && !added.has(f) || /migrations?\/.*up\.sql$/.test(f));
-  if (sql.length && /postgres/i.test(['Cargo.toml', 'package.json', 'pyproject.toml'].map((f) => readText(path.join(top, f))).join(''))) tool('squawk', ['--reporter', 'Json', ...sql], (d) => d.map((x) => ({ where: `${rel(x.file)}:${x.line + 1}`, what: `${x.rule_name}: ${x.message}` })));
   const seen = new Set();
   return { ref, files: here, skipped: [...new Set(skipped)], found: found.filter((x) => { const k = `${x.tool}${x.where}${x.what}`; return seen.has(k) ? false : seen.add(k); }) };
 }

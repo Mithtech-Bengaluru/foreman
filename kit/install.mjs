@@ -8,9 +8,10 @@
 //   --apply-conflicts                   apply the conflict scan's line rewrites (default: report only)
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
-// Options: --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
+// Options: --no-tools (skip the developer tools), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
 //   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -49,7 +50,7 @@ function ensureLocalConfig() {
     benchPath: cfg.benchPath || null, allowFable: cfg.allowFable ?? false,
     // --shared-root auto (or no value ever set): use <Syncthing "default" folder>/0000.codesync
     sharedRoot: val('--shared-root') === 'auto' ? undefined : val('--shared-root') || cfg.sharedRoot || undefined,
-    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'health', 'minimax']),
+    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'tools', 'toolsExclude', 'health', 'minimax']),
   };
   if (!dry) { if (!exists(LOCAL_CFG)) recordCreated(LOCAL_CFG); saveLocalConfig(next); }
   return next;
@@ -357,6 +358,16 @@ function rollback() {
   return [inst.code === 0 ? `rolled back ${cur} -> ${prev}. Restart Claude Code. Return to the newest release with: node kit/scripts/update.mjs --apply` : `FAIL files are at ${prev}, but its installer failed: run node kit/install.mjs --update`];
 }
 
+// ---------- developer tools (kit/devtools.json), macOS and Windows ----------
+// A failed tool never fails the kit install. Off: --no-tools, or tools: false in the local config. The tests set MITHTECH_NO_BACKGROUND.
+function devTools() {
+  if (dry) return 'developer tools: dry run';
+  if (has('--no-tools') || process.env.MITHTECH_NO_BACKGROUND) return 'developer tools: not set up (--no-tools)';
+  if (!quiet) console.log('Setting up developer tools. The first time can take several minutes.');
+  const r = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'devtools.mjs'), 'setup'], { encoding: 'utf8', stdio: ['ignore', 'pipe', quiet ? 'ignore' : 'inherit'], maxBuffer: 64 << 20 });
+  return (r.stdout || '').split('\n').filter((l) => /^(FAILED|later|skipped|developer tools)/.test(l)).join('\n') || 'developer tools: did not run';
+}
+
 // ---------- main ----------
 const nodeMajor = Number(process.versions.node.split('.')[0]);
 if (nodeMajor < 20) { console.error(`Node ${process.versions.node} is too old; install Node 20 or newer.`); process.exit(1); }
@@ -374,6 +385,7 @@ else {
   out.push(...conflicts());
   out.push(machineSetup(cfg));
   out.push(skillSync());
+  out.push(devTools());
 }
 if (!quiet || out.some((l) => l.startsWith('FAIL'))) console.log(out.join('\n'));
 if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--update-projects') && !quiet) {
