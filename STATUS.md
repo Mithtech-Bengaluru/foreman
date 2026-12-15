@@ -16,6 +16,8 @@
 - Guard: a package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
+- Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
+- Owner: which project names in `kit/lessons`, the tests and `guard-rules.json` are customers? The repo is public; they can be replaced, but stay in its history.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.

@@ -29,7 +29,7 @@ One approval for the whole program, on the review page ("Approve everything"). A
 | D Technology | stack, hosting, integrations | L |
 | E Opportunities and Solutions | G0 reuse or build per requirement | M, L |
 | F Migration Planning | G3 waves, data migration, cut-over plan | L |
-| G Implementation Governance | checker compares the build with the approved pack | M, L |
+| G Implementation Governance | the orchestrator, or the checker where P09 asks for one, compares the build with the approved pack | M, L |
 | H Change Management | change requests and lessons | L |
 | Requirements Management | requirement IDs tracked from G0 to tests | all |
 

@@ -479,9 +479,11 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const tr = path.join(tmp, 'tidyapply'), home = path.join(tmp, 'tidyhome'); fs.mkdirSync(tr); fs.mkdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech', '1.0.0'), { recursive: true });
   const gg = (...a) => spawnSync('git', ['-C', tr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
   gg('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(tr, '.gitignore'), '.env\n'); gg('add', '-A'); gg('commit', '-qm', 'x');
-  gg('branch', 'merged'); gg('checkout', '-q', '-b', 'open'); fs.writeFileSync(path.join(tr, 'n'), '1'); gg('add', '-A'); gg('commit', '-qm', 'n'); gg('checkout', '-q', 'main');
+  // a branch with one commit of its own, merged
+  const done = (n) => { gg('checkout', '-q', '-b', n); gg('commit', '-q', '--allow-empty', '-m', n); gg('checkout', '-q', 'main'); gg('merge', '-q', '--no-ff', '-m', `m ${n}`, n); };
+  done('merged'); gg('checkout', '-q', '-b', 'open'); fs.writeFileSync(path.join(tr, 'n'), '1'); gg('add', '-A'); gg('commit', '-qm', 'n'); gg('checkout', '-q', 'main');
   const wt = (n) => path.join(tmp, `tidywt-${n}`);
-  for (const n of ['clean', 'dirty', 'secret']) gg('worktree', 'add', '-q', wt(n), '-b', n);
+  for (const n of ['clean', 'dirty', 'secret']) { done(n); gg('worktree', 'add', '-q', wt(n), n); }
   fs.writeFileSync(path.join(wt('dirty'), 'work'), '1'); fs.writeFileSync(path.join(wt('secret'), '.env'), 'x');
   for (let d = 1; d < 6; d++) fs.writeFileSync(path.join(home, `settings.json.bak-2026-01-0${d}`), '');
   fs.writeFileSync(path.join(home, 'settings.json.bak-mine'), '');
@@ -491,16 +493,17 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const branches = () => gg('branch', '--format=%(refname:short)').stdout.split('\n').filter(Boolean).sort().join(), baks = () => fs.readdirSync(home).filter((f) => /bak/.test(f)).length;
   t('tidy --apply refuses without a terminal', go('y\ny\ny\n', false).status === 2 && branches() === 'clean,dirty,main,merged,open,secret');
   // --merged, for consolidate: no questions; a folder in use stays
-  gg('branch', 'm1'); gg('worktree', 'add', '-q', wt('free'), '-b', 'free'); gg('worktree', 'add', '-q', wt('busy'), '-b', 'busy');
+  done('m1'); for (const n of ['free', 'busy']) { done(n); gg('worktree', 'add', '-q', wt(n), n); }
+  gg('worktree', 'add', '-q', wt('fresh'), '-b', 'fresh'); gg('branch', 'fresh2'); // new work, not started: both must stay
   if (process.platform !== 'win32') {
     const { spawn } = await import('node:child_process'), hold = spawn('sleep', ['30'], { cwd: wt('busy') });
     const m = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--merged', '--dir', tr], { env, encoding: 'utf8' }); hold.kill();
-    t('tidy --merged removes merged work, keeps what is in use, unsaved or secret', branches() === 'busy,dirty,main,open,secret' && /in use, kept: busy/.test(m.stdout) && m.stdout.trim().split('\n').length === 1, branches() + m.stdout + m.stderr);
-    gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'busy'); gg('branch', 'merged'); gg('worktree', 'add', '-q', wt('clean'), '-b', 'clean');
+    t('tidy --merged removes merged work, keeps what is in use, unsaved or secret', branches() === 'busy,dirty,fresh,fresh2,main,open,secret' && fs.existsSync(wt('fresh')) && /in use, kept: busy/.test(m.stdout) && m.stdout.trim().split('\n').length === 1, branches() + m.stdout + m.stderr);
+    gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'busy'); done('merged'); done('clean'); gg('worktree', 'add', '-q', wt('clean'), 'clean');
   } else { gg('worktree', 'remove', wt('free')); gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'm1', 'free', 'busy'); }
-  go('n\n\n\n'); t('tidy --apply removes nothing without a yes', branches() === 'clean,dirty,main,merged,open,secret' && baks() === 6);
+  go('n\n\n\n'); t('tidy --apply removes nothing without a yes', branches() === 'clean,dirty,fresh,fresh2,main,merged,open,secret' && baks() === 6);
   const o = go('y\ny\ny\n');
-  t('tidy --apply removes merged work and keeps the rest', branches() === 'dirty,main,open,secret' && !fs.existsSync(wt('clean')) && fs.existsSync(path.join(wt('dirty'), 'work')) && fs.existsSync(path.join(wt('secret'), '.env')), branches() + o.stdout + o.stderr);
+  t('tidy --apply removes merged work and keeps the rest', branches() === 'dirty,fresh,fresh2,main,open,secret' && !fs.existsSync(wt('clean')) && fs.existsSync(path.join(wt('dirty'), 'work')) && fs.existsSync(path.join(wt('secret'), '.env')), branches() + o.stdout + o.stderr);
   t('tidy --apply keeps the newest three copies, your own files and the plugin in use', fs.readdirSync(home).filter((f) => /bak/.test(f)).sort().join() === 'settings.json.bak-2026-01-03,settings.json.bak-2026-01-04,settings.json.bak-2026-01-05,settings.json.bak-mine' && fs.readdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech')).join() === '2.0.0', o.stdout);
 }
 
@@ -687,7 +690,7 @@ if (PY) {
   fs.writeFileSync(path.join(tr, 'HANDOFF.md'), 'old\n');
   fs.writeFileSync(path.join(tr, 'package.json'), JSON.stringify({ dependencies: { 'used-pkg': '1', 'unused-pkg': '1' } }));
   fs.writeFileSync(path.join(tr, 'a.js'), "import 'used-pkg';\n");
-  gg('add', '-A'); gg('commit', '-qm', 'x'); gg('branch', 'done-branch');
+  gg('add', '-A'); gg('commit', '-qm', 'x'); gg('checkout', '-q', '-b', 'done-branch'); gg('commit', '-q', '--allow-empty', '-m', 'd'); gg('checkout', '-q', 'main'); gg('merge', '-q', '--ff-only', 'done-branch');
   const tidy = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), ...a, '--dir', tr], { env: { ...env, MITHTECH_NO_KNIP: '1' }, encoding: 'utf8' });
   const o = tidy().stdout;
   t('tidy finds a merged branch and the old state file', /merged branch: done-branch/.test(o) && /old state file: HANDOFF\.md/.test(o), o);

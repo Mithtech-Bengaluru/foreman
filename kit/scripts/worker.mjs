@@ -66,7 +66,7 @@ const live = fs.readdirSync(running).filter((f) => { try { process.kill(Number(r
 const wtRoot = cfg.worktreeRoot ? path.join(cfg.worktreeRoot, path.basename(root)) : `${root}-worktrees`;
 const wt = path.join(wtRoot, u.unit);
 if (flag('--merged')) {
-  // delete the unit's own build output (Rust target folders hold a CACHEDIR.TAG); keep the worktree for the cleanup agent
+  // delete the unit's own build output (Rust target folders hold a CACHEDIR.TAG); tidy.mjs removes the worktree later
   const gone = [];
   const walk = (d, depth) => { if (depth > 3 || !exists(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (!e.isDirectory() || e.name === '.git' || e.name === 'node_modules') continue; const p = path.join(d, e.name); if (e.name === 'target' && exists(path.join(p, 'CACHEDIR.TAG'))) { fs.rmSync(p, { recursive: true, force: true }); gone.push(path.relative(wt, p).split(path.sep).join('/')); } else walk(p, depth + 1); } };
   walk(wt, 0);

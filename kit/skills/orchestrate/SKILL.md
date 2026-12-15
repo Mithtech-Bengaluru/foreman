@@ -47,9 +47,9 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - A UI unit follows its approved wireframe. Show the user only screens that differ from it.
 - Only you run tests on a shared bench site or test database. Give drift fixes to the unit that changed the behaviour.
 - After the last unit: run the full gate once and report in at most 3 lines what merged and what is left.
-- Ask once, at the end: "Remove the merged units' worktrees, branches and sessions?" After a yes, the cleanup agent (route `light`) cleans each unit that is merged and checked, and keeps the rest.
+- Ask once, at the end: "Remove the merged units' worktrees, branches and sessions?" After a yes, delete the idle sessions whose only work was a merged unit, then run `node <kit>/scripts/tidy.mjs --merged --into feat/<slug>`. Skip this when consolidate follows: it does the same.
 - Ship: merge the remote main into `feat/<slug>` first (keep the approved version), run `gate.mjs --reuse`, then ask for the push yes (E07). Push `feat/<slug>` and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.
-- At program end the checker records lessons. Then run the consolidate skill; if the user did not ask to close the program, offer it.
+- At program end, record the lessons yourself, as the checker agent's file describes. Then run the consolidate skill; if the user did not ask to close the program, offer it.
 - Add tokens used against the budget (sum of `tokens.log`) to the final report.
 
 ## Rules for parallel work

@@ -2,9 +2,10 @@
 // Tidy one repo and this computer's old kit files. A person runs it in a terminal, so it uses no tokens.
 //   node kit/scripts/tidy.mjs [work|rules|deps|disk|lessons|kit] [--dir <repo>]           findings only, changes nothing
 //   node kit/scripts/tidy.mjs --apply [work|disk|kit] [--dir <repo>]   asks y/n per area, then cleans what is safe
-//   node kit/scripts/tidy.mjs --merged [--dir <repo>]      last step of consolidate: no questions, one line of output
-// --merged removes only merged branches and clean worktrees of merged work that no program uses. The user's request to
-// consolidate is the yes for that; nothing else may call it.
+//   node kit/scripts/tidy.mjs --merged [--into <branch>] [--dir <repo>]      after orchestrate and consolidate: no questions, one line of output
+// --merged removes only merged branches and clean worktrees of merged work that no program uses. A branch without
+// a commit of its own is kept: it may be new work that has not started. The user's request to consolidate, or their
+// yes at the end of a program, is the yes for this; nothing else may call it.
 // --apply removes only: merged branches, clean worktrees of merged branches, ignored build folders, Rust builds older
 // than 30 days, and old kit copies (the newest three stay). It never touches stashes, unmerged or uncommitted work,
 // packages or instruction text: those are findings for you, or for /mithtech:tidy. It needs a real terminal.
@@ -17,7 +18,7 @@ import { similar } from '../lib/inbox.mjs';
 
 const AREAS = ['work', 'rules', 'deps', 'disk', 'lessons', 'kit'];
 const args = process.argv.slice(2), di = args.indexOf('--dir');
-const pick = args.filter((a, i) => !a.startsWith('--') && (di < 0 || i !== di + 1));
+const pick = args.filter((a, i) => !a.startsWith('--') && !['--dir', '--into'].includes(args[i - 1]));
 const bad = pick.find((a) => !AREAS.includes(a));
 if (bad) { console.error(`unknown area ${bad}; areas: ${AREAS.join(' ')}`); process.exit(2); }
 const start = path.resolve(di >= 0 ? args[di + 1] || '.' : '.');
@@ -26,7 +27,8 @@ if (!top) { console.error(`tidy: ${start} is not inside a git repo`); process.ex
 const lines = (s) => s.split('\n').filter(Boolean);
 const tracked = lines(git(top, 'ls-files').out);
 
-const mainBranch = () => git(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').out.replace(/^origin\//, '') || 'main';
+const into = args.includes('--into') ? args[args.indexOf('--into') + 1] : null;
+const mainBranch = () => into || git(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').out.replace(/^origin\//, '') || 'main';
 // ignored, rebuildable folders over 50 MB: [bytes, path in the repo]
 function folders() {
     const NAMES = new Set(['node_modules', 'target', 'dist', 'build', '.next', '.turbo', 'coverage', '.venv', '__pycache__']);
@@ -48,10 +50,16 @@ function oldKit() {
   const used = (readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins?.['mithtech@mithtech-kit'] || []).map((x) => x.version);
   return { copies: Object.values(kinds).flatMap((l) => l.sort().slice(0, -3)), plugins: used.length ? ls(cache).filter((v) => /^\d+\.\d+\.\d+$/.test(v) && !used.includes(v)).map((v) => path.join(cache, v)) : [] };
 }
+// git calls a new branch merged too. It has no work of its own while its tip is still the commit it was created on.
+function notStarted(b) {
+  const tip = git(top, 'rev-parse', `refs/heads/${b}`).out, log = lines(git(top, 'reflog', 'show', '--format=%H', `refs/heads/${b}`).out);
+  if (log.length) return log.at(-1) === tip;
+  return lines(git(top, 'rev-list', '--first-parent', '--max-count=5000', mainBranch()).out).includes(tip); // no history kept: on the main line means nothing of its own
+}
 // merged branches, and worktrees that hold nothing unsaved and whose branch is merged
 function mergedWork() {
   const main = mainBranch(), cur = git(top, 'rev-parse', '--abbrev-ref', 'HEAD').out;
-  const merged = new Set(lines(git(top, 'branch', '--format=%(refname:short)', '--merged', main).out).filter((b) => b !== main && b !== cur && !b.startsWith('(')));
+  const merged = new Set(lines(git(top, 'branch', '--format=%(refname:short)', '--merged', main).out).filter((b) => b !== main && b !== cur && !b.startsWith('(') && !notStarted(b)));
   const trees = [], held = new Set();
   for (const b of git(top, 'worktree', 'list', '--porcelain').out.split('\n\n').slice(1)) {
     const dir = (b.match(/^worktree (.+)$/m) || [])[1], br = (b.match(/^branch refs\/heads\/(.+)$/m) || [])[1];
@@ -68,7 +76,20 @@ function mergedWork() {
 function busyFolders() {
   if (process.platform === 'linux') { const out = []; for (const p of fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x))) try { out.push(fs.readlinkSync(`/proc/${p}/cwd`)); } catch { /* not ours */ } return out; }
   if (process.platform === 'darwin') return run('lsof', ['-a', '-d', 'cwd', '-F', 'n']).out.split('\n').filter((l) => l[0] === 'n').map((l) => l.slice(1));
-  return []; // Windows refuses to remove a folder that a program uses
+  return [];
+}
+const real = (d) => { try { return fs.realpathSync(d); } catch { return d; } };
+function inUse(d, busy) {
+  if (process.platform !== 'win32') return busy.some((b) => b === real(d) || b.startsWith(real(d) + path.sep));
+  // Windows does not let a folder be renamed while a program uses it: try, and put the name back
+  const t = `${d}.tidy-check`;
+  try { fs.renameSync(d, t); } catch { return true; }
+  fs.renameSync(t, d); return false;
+}
+// merged work without the folders in use: { trees, branches, held }
+function freeWork() {
+  const busy = busyFolders(), w = mergedWork(), used = w.trees.filter(([d]) => inUse(d, busy)), held = used.map(([, b]) => b);
+  return { trees: w.trees.filter((x) => !used.includes(x)), branches: w.branches.filter((b) => !held.includes(b)), held };
 }
 function removeMerged({ trees, branches }) {
   let n = 0; const kept = [];
@@ -77,12 +98,9 @@ function removeMerged({ trees, branches }) {
   return { n, kept };
 }
 function merged() {
-  const busy = busyFolders(), real = (d) => { try { return fs.realpathSync(d); } catch { return d; } };
-  const w = mergedWork(), used = w.trees.filter(([d]) => busy.some((b) => b === real(d) || b.startsWith(real(d) + path.sep)));
-  const held = new Set(used.map(([, b]) => b));
-  const { n, kept } = removeMerged({ trees: w.trees.filter((x) => !used.includes(x)), branches: w.branches.filter((b) => !held.has(b)) });
+  const w = freeWork(), { n, kept } = removeMerged(w);
   const left = scan.work().filter((l) => !/^merged branch/.test(l)).length;
-  console.log(`tidy: ${n} merged branch(es) and worktree(s) removed${held.size ? `; in use, kept: ${[...held].join(', ')}` : ''}${kept.length ? `; kept: ${kept.join('; ')}` : ''}${left ? `; ${left} left to look at: node ${KIT}/scripts/tidy.mjs work` : ''}`);
+  console.log(`tidy: ${n} merged branch(es) and worktree(s) removed${w.held.length ? `; in use, kept: ${w.held.join(', ')}` : ''}${kept.length ? `; kept: ${kept.join('; ')}` : ''}${left ? `; ${left} left to look at: node ${KIT}/scripts/tidy.mjs work` : ''}`);
 }
 
 async function apply(areas) {
@@ -97,7 +115,8 @@ async function apply(areas) {
   let n = 0;
   const rm = (p) => { try { fs.rmSync(p, { recursive: true, force: true }); n++; } catch (e) { console.log(`could not remove ${p}: ${e.message}`); } };
   if (areas.includes('work')) {
-    const { trees, branches } = mergedWork();
+    const { trees, branches, held } = freeWork();
+    if (held.length) console.log(`in use, kept: ${held.join(', ')}`);
     if (trees.length || branches.length) {
       if (await yes('Merged work', [...trees.map(([d, b]) => `worktree ${d} (${b})`), ...branches.map((b) => `branch ${b}`)])) {
         const r = removeMerged({ trees, branches }); n += r.n; for (const k of r.kept) console.log(`kept ${k}`);
@@ -123,7 +142,7 @@ const scan = {
     const out = [];
     const main = mainBranch();
     const cur = git(top, 'rev-parse', '--abbrev-ref', 'HEAD').out;
-    for (const b of lines(git(top, 'branch', '--format=%(refname:short)', '--merged', main).out)) if (b !== main && b !== cur && !b.startsWith('(')) out.push(`merged branch: ${b}`);
+    for (const b of lines(git(top, 'branch', '--format=%(refname:short)', '--merged', main).out)) if (b !== main && b !== cur && !b.startsWith('(')) out.push(notStarted(b) ? `branch without commits of its own: ${b}` : `merged branch: ${b}`);
     for (const b of lines(git(top, 'branch', '--format=%(refname:short)', '--no-merged', main).out)) if (b !== cur && !b.startsWith('(')) out.push(`unmerged branch: ${b}`);
     for (const w of lines(git(top, 'worktree', 'list', '--porcelain').out).filter((l) => l.startsWith('worktree ')).slice(1)) out.push(`worktree: ${w.slice(9)}`);
     for (const s of lines(git(top, 'stash', 'list').out)) out.push(`stash: ${s}`);
