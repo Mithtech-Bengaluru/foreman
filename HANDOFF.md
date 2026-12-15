@@ -3,10 +3,10 @@
 Updated 2026-12-15.
 
 ## Kit rules review (in progress, owner session 2026-12-15)
-- Plan approved in chat: lifecycle categories (SS, RU, SZ, UI, BP, TG, RL, DS, CM, PO; stack FR, MD, JS, RS, OT, EN, CR), R1-R7, test-run cuts TG06-TG10, ships as 2.3.0.
+- Plan: `docs/programs/kit-rules-review/plan.md`. It separates owner decisions from proposals; the rule texts and new ids are not approved yet.
 - Done: Markdown rule sources, `rules.mjs` editing commands, `--strict` label check, pre-commit hook. Gate passes.
-- Next: fix issues one `kit/rules/*.md` file at a time, each with the owner's yes; then code and prose id updates, 2.3.0, push after a yes typed in chat.
-- Open: the global-rule limit (20) and the RULES.md limit (150 lines) in `rules.mjs` block the planned split into ~50 global rules; decide when reviewing the first file.
+- Next: propose the remaining changes in one go, then apply them after the owner's yes. Push only after a yes typed in chat.
+- Decided: keep the limit of 20 global rules.
 - Program kit-rules-v2.2 is replaced by this review.
 
 ## Status: v2.2.7
