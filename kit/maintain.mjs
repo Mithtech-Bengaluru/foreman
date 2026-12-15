@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // COLLECT (maintainer only, manual, zero tokens). Reads inbox/*.json on main (one branch only), validates each
 // entry, shows a summary of 10 lines or fewer and accepts nothing without your yes. On yes:
-// writes lessons into kit/rules.json (`lessons`), catalogue entries into catalog/,
+// writes lessons into kit/lessons/<stack>.md, catalogue entries into catalog/,
 // regenerates RULES.md and the skill rule blocks, bumps the version, tags a release, pushes
 // main and the tag, and removes the processed inbox files.
 //   node kit/maintain.mjs [--dry-run]
@@ -10,6 +10,7 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { KIT, REPO, readJSON, writeJSON, readText, git, run, semverCmp } from './lib/common.mjs';
 import { validate, similar, norm } from './lib/inbox.mjs';
+import { loadRules, saveLessons } from './lib/rulesrc.mjs';
 
 const dry = process.argv.includes('--dry-run');
 const die = (m) => { console.error(m); process.exit(1); };
@@ -22,7 +23,7 @@ if (git(REPO, 'merge', '--ff-only', '--quiet', 'origin/main').code !== 0) die('l
 const hasInbox = git(REPO, 'fetch', '--quiet', 'origin', '+refs/heads/inbox:refs/remotes/origin/inbox').code === 0;
 if (hasInbox && git(REPO, 'merge-base', '--is-ancestor', 'origin/inbox', 'HEAD').code !== 0 && git(REPO, 'merge', '--quiet', '--no-edit', 'origin/inbox').code !== 0) die('could not merge the inbox branch into main; merge it by hand first');
 const inboxFiles = fs.existsSync(path.join(REPO, 'inbox')) ? fs.readdirSync(path.join(REPO, 'inbox')).filter((f) => /^[\w.-]+\.json$/.test(f)).map((f) => `inbox/${f}`) : [];
-const rules = readJSON(path.join(KIT, 'rules.json'));
+const rules = loadRules();
 rules.lessons ||= [];
 const allRules = [...rules.groups.flatMap((g) => g.rules.map((r) => r.text)), ...rules.lessons.map((l) => l.text)];
 const accepted = { lesson: [], catalog: [] }, rejected = [];
@@ -67,7 +68,7 @@ for (const l of accepted.lesson) {
   const why = l.lesson.replace(/[.\s]+$/, '');
   rules.lessons.push({ id: `${PFX[stack]}G${String(n).padStart(2, '0')}`, stack, text: `${fix}. ${why.charAt(0).toUpperCase()}${why.slice(1)}.`, source: l.project, added: l.created.slice(0, 10) });
 }
-writeJSON(path.join(KIT, 'rules.json'), rules);
+saveLessons(rules.lessons);
 for (const c of accepted.catalog) {
   const file = path.join(REPO, 'catalog', c.entry.name.replace(/^@/, '').replace(/\//g, '__') + '.json');
   writeJSON(file, { ...readJSON(file, {}), ...c.entry, updated: c.created.slice(0, 10) });

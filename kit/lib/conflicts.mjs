@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, CLAUDE_DIR, CONFLICT_LOG, readJSON, readText, writeJSON, backup, exists } from './common.mjs';
+import { loadRules } from './rulesrc.mjs';
 
 const C = readJSON(path.join(KIT, 'conflicts.json'), { rules: [], settings: {} });
-// the replacement line is the kit rule itself, read from its one home in kit/rules.json
-const RULES = Object.fromEntries(readJSON(path.join(KIT, 'rules.json'), { groups: [] }).groups.flatMap((g) => g.rules.map((r) => [r.id, r.text])));
+// the replacement line is the kit rule itself, read from its one home in kit/rules/
+const RULES = Object.fromEntries((() => { try { return loadRules(); } catch { return { groups: [] }; } })().groups.flatMap((g) => g.rules.map((r) => [r.id, r.text])));
 const kitLine = (r) => (RULES[r.rule] ? `${r.rule} ${RULES[r.rule]}` : `kit rule ${r.rule}`);
 const KIT_START = '<!-- mithtech-kit:start -->', KIT_END = '<!-- mithtech-kit:end -->';
 const logLine = (o) => fs.appendFileSync(CONFLICT_LOG, JSON.stringify({ date: new Date().toISOString(), ...o }) + '\n');

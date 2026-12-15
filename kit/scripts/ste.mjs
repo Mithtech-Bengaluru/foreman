@@ -2,10 +2,11 @@
 // Optional ASD-STE100 check for bullets (rule C02). Not part of the gate; run it by hand on a file.
 // It lists bullet sentences that break a rule: more than 20 words for an instruction or 25 for a
 // description, passive voice, or a word from a short banned list. It is a heuristic, not the STE dictionary.
-//   node kit/scripts/ste.mjs [files...]     (default: kit/rules.json rules and every skill's SKILL.md)
+//   node kit/scripts/ste.mjs [files...]     (default: kit/rules/ rules and every skill's SKILL.md)
 import fs from 'node:fs';
 import path from 'node:path';
-import { KIT, readJSON, readText } from '../lib/common.mjs';
+import { KIT, readText } from '../lib/common.mjs';
+import { loadRules } from '../lib/rulesrc.mjs';
 
 export const MAX_INSTRUCTION = 20, MAX_DESCRIPTION = 25;
 const BANNED = ['utilize', 'utilise', 'leverage', 'facilitate', 'in order to', 'via', 'e.g.', 'i.e.', 'etc.', 'please', 'basically', 'simply', 'obviously'];
@@ -40,7 +41,7 @@ export function bulletsOf(md) {
   for (const [i, raw] of md.split('\n').entries()) {
     const l = raw.trim();
     if (front) { if (i > 0 && l === '---') front = false; continue; }
-    // generated rule and lesson blocks are checked at their source, kit/rules.json
+    // generated rule and lesson blocks are checked at their source, kit/rules/
     if (/^<!-- kit-(rules|lessons):[\w-]+:start -->$/.test(l)) { gen = true; continue; }
     if (/^<!-- kit-(rules|lessons):[\w-]+:end -->$/.test(l)) { gen = false; continue; }
     if (gen) continue;
@@ -61,11 +62,11 @@ export function findings(bullets) {
 }
 
 function defaults() {
-  const rules = readJSON(path.join(KIT, 'rules.json'));
+  const rules = loadRules();
   const skillDir = path.join(KIT, 'skills');
   const md = fs.readdirSync(skillDir).map((d) => path.join(skillDir, d, 'SKILL.md')).filter((f) => fs.existsSync(f));
   return [
-    { name: 'kit/rules.json', bullets: rules.groups.flatMap((g) => g.rules.map((r) => r.text)) },
+    { name: 'kit/rules/', bullets: rules.groups.flatMap((g) => g.rules.map((r) => r.text)) },
     ...md.map((f) => ({ name: path.relative(path.dirname(KIT), f), bullets: bulletsOf(readText(f)) })),
   ];
 }

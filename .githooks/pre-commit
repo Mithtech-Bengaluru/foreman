@@ -1,0 +1,6 @@
+#!/bin/sh
+# Kit repo pre-commit: refuse a commit whose rule sources and generated files disagree.
+# Enable once per clone: git config core.hooksPath .githooks
+if git diff --cached --name-only | grep -qE '^(kit/rules/|kit/lessons/|kit/scripts/rules\.mjs|kit/lib/rulesrc\.mjs|kit/templates/global-CLAUDE\.md|kit/skills/.*/(SKILL|reference)\.md|RULES\.md)'; then
+  node kit/scripts/rules.mjs --check || { echo "pre-commit: run node kit/scripts/rules.mjs, then git add the generated files"; exit 1; }
+fi

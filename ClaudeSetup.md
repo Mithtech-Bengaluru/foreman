@@ -11,7 +11,7 @@ Goals, in order: 1) quality work that reuses what exists, keeps a single source 
 - No secrets in any file; name env variables only. Never read credentials folders or .env files.
 - PHASE A (read-only): discover, then show me one short plan: files to create or change, and backups. Wait for my yes. PHASE B: write.
 - During setup do not build, install project deps, migrate, start servers or run project tests.
-- Talk to me in the kit's style: rules C01 to C08 in `kit/rules.json`.
+- Talk to me in the kit's style: rules C01 to C08 in `kit/rules/`.
 
 # 1. DISTRIBUTION AND SELF-UPDATE
 - The folder holding this prompt is the git repo Mithtech-Bengaluru/mithtech-claude-kit (public, the only copy). Build the kit into `kit/` inside it. People install from a shared copy of the folder or a clone.
@@ -47,12 +47,12 @@ Goals, in order: 1) quality work that reuses what exists, keeps a single source 
 # 3. KIT CONTENTS
 
 ## 3.0 Mithtech naming and app layering (applies to every project)
-- Naming and layering are rules E16, E03, E23, F01, F03, F10 to F12, F24, F25, M01, M02 and M11 in `kit/rules.json`.
+- Naming and layering are rules E16, E03, E23, F01, F03, F10 to F12, F24, F25, M01, M02 and M11 in `kit/rules/`.
 - OTHER STACKS: no prefix rule yet; keep repo names. New rules are added here through the kit repo.
 - NAMING AUDIT (report only): list every Mithtech-owned Frappe app and Medusa plugin that breaks these rules, with the proposed name, what a rename touches (Frappe: app and module names, DocType module fields, hooks, imports, fixtures, patches, installed apps on every site, repo name; Medusa: package name, imports, medusa-config, registry, dependants), the risk on live sites, and a suggested order. Write it to `docs/naming-audit.md` in the kit repo. Rename nothing; each rename is its own size-L program with gates and my approval.
 
 ## 3.1 Global CLAUDE.md (under 60 lines; loads in every session, so every line must earn its tokens)
-`node kit/scripts/rules.mjs` generates the template `kit/templates/global-CLAUDE.md` from the `kit/rules.json` groups with `skill: null`: the rules for every session, one line per concept, with their ids. Edit `kit/rules.json`, never the template.
+`node kit/scripts/rules.mjs` generates the template `kit/templates/global-CLAUDE.md` from the `kit/rules/` groups with `skill: null`: the rules for every session, one line per concept, with their ids. Edit `kit/rules/`, never the template.
 
 ## 3.2 Task sizes and approval gates (the orchestrate skill owns these)
 - S and M: rule E04.
@@ -124,7 +124,7 @@ Verify the current models (Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.1 at the tim
 - CI CHECK PER PROJECT: the same dupcheck plus naming and placement checks run on every pull request (local pre-push hook; no GitHub Actions, we use GitHub Free), so developers who don't use Claude follow the rules too.
 
 ## 3.6 Stack skills (short rules; loaded only when the stack matches)
-Each stack skill (frappe-dev, medusa-dev, nextjs-js, rust-dev, other-stack, enterprise-core) gets its rules from its group in `kit/rules.json` and its lessons from `lessons` there, through `node kit/scripts/rules.mjs`. Never restate a rule in a skill; cite its id.
+Each stack skill (frappe-dev, medusa-dev, nextjs-js, rust-dev, other-stack, enterprise-core) gets its rules from its group in `kit/rules/` and its lessons from `kit/lessons/`, through `node kit/scripts/rules.mjs`. Never restate a rule in a skill; cite its id.
 
 ## 3.7 Patterns (kit `patterns/`, one short recipe each)
 Ready answers for common tasks so they skip planning: package site customisations (driftcheck, suggest the app per item, move only approved items, test on a fresh site, remove database-only copies only on a yes), field on a standard master (Custom Field + fixture in the right framith_ app), customer-specific print format, new setting (Single Settings DocType field), report on existing data (Query/Script Report, no new table), webhook in/out (signature check, idempotency key, background job, integration log), Medusa link to a core model, Medusa admin widget, scheduled job. Recipes grow through the learning loop.

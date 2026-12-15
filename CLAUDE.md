@@ -10,7 +10,8 @@ Purpose: the Mithtech Claude Code kit (rules, hooks, skills, installer). This re
 - `.claude/gate`: `node kit/tests/run.mjs --quiet && node kit/scripts/rules.mjs --check && node kit/scripts/skills.mjs docs --check`
 
 ## Where things live
-- `kit/rules.json`: the one source of every rule. Run `node kit/scripts/rules.mjs` after editing it; never edit `RULES.md`, the global template or skill rule blocks by hand.
+- `kit/rules/*.md` (one group per file) and `kit/lessons/*.md`: the one source of every rule and lesson; format and commands in `kit/rules/README.md`. Use `node kit/scripts/rules.mjs add|move|retire|show`, or edit a file and run `node kit/scripts/rules.mjs`; never edit `RULES.md`, the global template or skill rule blocks by hand.
+- Enable the pre-commit check once per clone: `git config core.hooksPath .githooks`.
 - `kit/hooks/`, `kit/lib/guard.mjs`, `kit/hooks/guard-rules.json`: the guard. Every guard change needs a test in `kit/tests/run.mjs`.
 - `kit/install.mjs`: installer, doctor, uninstall, rollback.
 

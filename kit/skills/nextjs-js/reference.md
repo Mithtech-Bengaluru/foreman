@@ -1,6 +1,6 @@
 # nextjs-js: reference
 
-Rare rules and older lessons. Generated from `kit/rules.json`; edit that file, not this one.
+Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
 
 ## Lessons
 - NG01: Read every statement that Payload migrate:create generates. Strip changes outside your collections, and list that drift in the PR.

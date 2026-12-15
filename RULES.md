@@ -2,7 +2,7 @@
 
 The rules every Mithtech developer follows, with or without Claude, grouped by concept. Each rule has a fixed id.
 The sections up to Communication apply to every session (the global CLAUDE.md); each stack section loads with its skill.
-Generated from `kit/rules.json` by `node kit/scripts/rules.mjs`; edit that file, not this one.
+Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those files (or use its add, move and retire commands), not this one.
 
 ## Session start
 - E17: At session start read the project CLAUDE.md, then HANDOFF.md, then the project's decisions and approvals files and `pending_work/`, then only the docs the task needs. Never re-ask a settled point; finish pending work that belongs to the task. Load the stack skill before changing code; add enterprise-core for money, permissions or data. The repo's own workflow wins over the kit's. A task matching a recipe in `<kit>/patterns/` is size S. *Why: Project facts live in the repo, not in the kit; a second workflow beside the repo's own causes conflicting instructions.*
@@ -141,4 +141,4 @@ Generated from `kit/rules.json` by `node kit/scripts/rules.mjs`; edit that file,
 - V07: Use no expression tags unless the owner asks for one on a line. Keep the first passing take. Never slow a finished clip. Never mute breaths. *Why: Each of these failed an owner listening test.*
 - V08: Add a misread term to `respell-en.json` or `respell-hi.json`, not to a generator. Run `verify.py` before you call a set done, and send the owner a sample before a release. *Why: Automatic gates pass clips that a listener rejects.*
 
-Lessons and gotchas (152): `lessons` in kit/rules.json, shown in each stack skill.
+Lessons and gotchas (152): `kit/lessons/*.md`, shown in each stack skill.

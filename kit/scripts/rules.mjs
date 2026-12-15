@@ -1,34 +1,101 @@
 #!/usr/bin/env node
 // Generates RULES.md (for people, with each rule's reason and check), the global CLAUDE.md template, the rule
 // and lesson blocks in the stack skills and each skill's reference.md (rare rules and older lessons, read on
-// demand) from kit/rules.json, so they never disagree. `--check` exits 1 when anything is stale.
+// demand) from kit/rules/*.md and kit/lessons/*.md, so they never disagree. `--check` exits 1 when anything is
+// stale; `--strict` also fails on a check label that names no known hook or script.
+// Editing commands (each one regenerates everything):
+//   rules.mjs add <group> "<text>" [--why "<reason>"] [--check "<label>"] [--ref]   next free id in that group
+//   rules.mjs move <id> <group>      new id in the target group; the old id goes to `was` and RETIRED.md
+//   rules.mjs retire <id> "<reason>" removes the rule; its id stays reserved in RETIRED.md
+//   rules.mjs show <id>              the rule, by current id, old id (`was`) or retired id
 import fs from 'node:fs';
 import path from 'node:path';
-import { KIT, REPO, readJSON, readText } from '../lib/common.mjs';
+import { KIT, REPO, readText } from '../lib/common.mjs';
+import { loadRules, saveGroup, RULES_DIR } from '../lib/rulesrc.mjs';
 
-const check = process.argv.includes('--check');
-const src = readJSON(path.join(KIT, 'rules.json'));
-let stale = [];
+const argv = process.argv.slice(2);
+const EDIT = ['add', 'move', 'retire', 'show'].includes(argv[0]); // `--check` after add is its label option
+const check = !EDIT && argv.includes('--check'), strict = argv.includes('--strict');
 const die = (m) => { console.error(m); process.exit(1); };
+const opt = (k) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
+let src;
+try { src = loadRules(); } catch (e) { die(e.message); }
+const RETIRED = path.join(RULES_DIR, 'RETIRED.md');
+const retired = () => Object.fromEntries((fs.existsSync(RETIRED) ? readText(RETIRED) : '').split('\n').map((l) => l.match(/^- ([A-Z]+\d+): (.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
+const addRetired = (id, why) => fs.appendFileSync(RETIRED, `- ${id}: ${why}\n`);
+const find = (id) => { for (const g of src.groups) { const r = g.rules.find((x) => x.id === id); if (r) return { g, r }; } return null; };
+const prefixOf = (g) => { const c = {}; for (const r of g.rules) { const p = r.id.replace(/\d+$/, ''); c[p] = (c[p] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
+const nextId = (p) => { const re = new RegExp(`^${p}(\\d+)$`); const used = [...src.groups.flatMap((g) => g.rules.map((r) => r.id)), ...Object.keys(retired())]; const n = Math.max(0, ...used.map((i) => Number((i.match(re) || [])[1] || 0))) + 1; return `${p}${String(n).padStart(2, '0')}`; };
+const cmd = argv[0];
+if (cmd === 'show') {
+  const id = argv[1] || die('usage: rules.mjs show <id>');
+  const hit = find(id) || src.groups.flatMap((g) => g.rules.map((r) => ({ g, r }))).find(({ r }) => (r.was || []).includes(id));
+  if (hit) { const { g, r } = hit; console.log(`${r.id} (${g.title}, kit/rules/${g.file})${r.id !== id ? ` was ${id}` : ''}\n${r.text}${r.why ? `\nwhy: ${r.why}` : ''}${r.check ? `\ncheck: ${r.check}` : ''}`); process.exit(0); }
+  const l = src.lessons.find((x) => x.id === id);
+  if (l) { console.log(`${l.id} (lesson, kit/lessons/${l.stack}.md)\n${l.text}`); process.exit(0); }
+  const rt = retired()[id];
+  die(rt ? `${id} is retired: ${rt}` : `no rule ${id}`);
+}
+if (cmd === 'add' || cmd === 'move' || cmd === 'retire') {
+  if (cmd === 'add') {
+    const [, gid, text] = argv;
+    const g = src.groups.find((x) => x.id === gid) || die(`no group ${gid}; groups: ${src.groups.map((x) => x.id).join(' ')}`);
+    if (!text) die('usage: rules.mjs add <group> "<text>"');
+    const r = { id: nextId(prefixOf(g)), text };
+    for (const k of ['why', 'check']) if (opt(k)) r[k] = opt(k);
+    if (argv.includes('--ref')) r.ref = true;
+    g.rules.push(r); saveGroup(g); console.log(`added ${r.id} to kit/rules/${g.file}`);
+  } else if (cmd === 'move') {
+    const [, id, gid] = argv;
+    const hit = find(id) || die(`no rule ${id}`);
+    const to = src.groups.find((x) => x.id === gid) || die(`no group ${gid}`);
+    if (to === hit.g) die(`${id} is already in ${gid}`);
+    hit.g.rules = hit.g.rules.filter((x) => x !== hit.r);
+    const p = prefixOf(to) || id.replace(/\d+$/, '');
+    if (p !== id.replace(/\d+$/, '')) { const nid = nextId(p); hit.r.was = [...(hit.r.was || []), id]; hit.r.id = nid; addRetired(id, `moved to ${nid}`); }
+    to.rules.push(hit.r); saveGroup(hit.g); saveGroup(to); console.log(`moved ${id} to ${hit.r.id} in kit/rules/${to.file}`);
+  } else {
+    const [, id, why] = argv;
+    if (!why) die('usage: rules.mjs retire <id> "<reason>"');
+    const hit = find(id) || die(`no rule ${id}`);
+    hit.g.rules = hit.g.rules.filter((x) => x !== hit.r); saveGroup(hit.g); addRetired(id, why); console.log(`retired ${id}`);
+  }
+  try { src = loadRules(); } catch (e) { die(e.message); }
+}
+let stale = [];
 const lessons = src.lessons || [];
 const groupOf = Object.fromEntries(src.groups.map((g) => [g.id, g]));
 const ids = [...src.groups.flatMap((g) => g.rules.map((r) => r.id)), ...lessons.map((l) => l.id)];
 const dup = ids.find((id, i) => ids.indexOf(id) !== i);
-if (dup) die(`duplicate id ${dup} in kit/rules.json`);
+if (dup) die(`duplicate id ${dup} in kit/rules or kit/lessons`);
+const reused = ids.find((id) => retired()[id]);
+if (reused) die(`${reused} is retired (kit/rules/RETIRED.md); give the rule a new id`);
+const aliases = src.groups.flatMap((g) => g.rules.flatMap((r) => r.was || []));
+const clash = aliases.find((a) => ids.includes(a) || aliases.indexOf(a) !== aliases.lastIndexOf(a));
+if (clash) die(`old id ${clash} is listed in two places`);
 for (const l of lessons) if (!groupOf[l.stack]?.skill) die(`lesson ${l.id}: stack "${l.stack}" has no skill group`);
+// a check label names who enforces the rule; each part must start with a known hook, script or checker
+const ENFORCERS = { guard: 'hooks/guard.mjs', 'route-guard': 'hooks/route-guard.mjs', 'session-start': 'hooks/session-start.mjs', 'settings deny': 'settings.kit.json', 'git ship': 'scripts/ship.mjs', 'consolidate skill': 'skills/consolidate/SKILL.md', dupcheck: 'dupcheck.mjs', 'review.mjs': 'review.mjs', 'gate.mjs': 'scripts/gate.mjs', 'slot.mjs': 'scripts/slot.mjs', 'health.mjs': 'scripts/health.mjs', 'worker.mjs': 'scripts/worker.mjs', 'programs.mjs': 'scripts/programs.mjs', 'ste.mjs': 'scripts/ste.mjs', 'offload hook': null };
+const unknown = [];
+for (const g of src.groups) for (const r of g.rules) if (r.check) for (const part of r.check.replace(/\([^)]*\)/g, '').split(';')) {
+  const p = part.trim().toLowerCase(); if (!p) continue;
+  const name = Object.keys(ENFORCERS).find((k) => p === k || p.startsWith(k + ' '));
+  if (!name || (ENFORCERS[name] && !fs.existsSync(path.join(KIT, ENFORCERS[name])))) unknown.push(`${r.id}: "${part.trim()}"`);
+}
+if (unknown.length) { const m = `check labels with no known enforcer: ${unknown.join(', ')}`; if (strict) die(m); else if (!cmd || cmd === 'add' || cmd === 'move' || cmd === 'retire') console.error(`warning: ${m}`); }
 
 const md = [
   '# Mithtech development rules',
   '',
   'The rules every Mithtech developer follows, with or without Claude, grouped by concept. Each rule has a fixed id.',
   'The sections up to Communication apply to every session (the global CLAUDE.md); each stack section loads with its skill.',
-  'Generated from `kit/rules.json` by `node kit/scripts/rules.mjs`; edit that file, not this one.',
+  'Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those files (or use its add, move and retire commands), not this one.',
 ];
 const always = src.groups.filter((g) => !g.skill), stacks = src.groups.filter((g) => g.skill);
 const line = (r) => `- ${r.id}: ${r.text}${r.why ? ` *Why: ${r.why}*` : ''}${r.check ? ` *Enforced by: ${r.check}.*` : ''}${r.ref ? ' *(reference)*' : ''}`;
 for (const g of always) { md.push('', `## ${g.title}`); for (const r of g.rules) md.push(line(r)); }
 for (const g of stacks) { md.push('', `## ${g.title} (skill ${g.skill})`); for (const r of g.rules) md.push(line(r)); }
-md.push('', `Lessons and gotchas (${lessons.length}): \`lessons\` in kit/rules.json, shown in each stack skill.`);
+md.push('', `Lessons and gotchas (${lessons.length}): \`kit/lessons/*.md\`, shown in each stack skill.`);
 const rulesMd = md.join('\n') + '\n';
 const lines = rulesMd.split('\n').length;
 if (lines > 150) die(`RULES.md would be ${lines} lines (limit 150). Merge rules first.`);
@@ -56,7 +123,7 @@ for (const g of src.groups.filter((x) => x.skill)) {
   write(f, text);
   const refFile = path.join(KIT, 'skills', g.skill, 'reference.md');
   if (rare.length || older.length) {
-    const out = [`# ${g.skill}: reference`, '', 'Rare rules and older lessons. Generated from `kit/rules.json`; edit that file, not this one.'];
+    const out = [`# ${g.skill}: reference`, '', 'Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.'];
     if (rare.length) out.push('', '## Rules', ...rare.map((r) => `- ${r.id}: ${r.text}`));
     if (older.length) out.push('', '## Lessons', ...older.map((r) => `- ${r.id}: ${r.text}`));
     write(refFile, out.join('\n') + '\n');

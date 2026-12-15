@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (kit rules review, ships as 2.3.0)
+- Rule sources move from `kit/rules.json` to Markdown: `kit/rules/<NN>-<group>.md` (one group per file) and `kit/lessons/<stack>.md`. Format in `kit/rules/README.md`. Generated files are byte-identical apart from the source-path line.
+- `rules.mjs add | move | retire | show`: next free id, old ids kept in `was`, retired ids reserved in `kit/rules/RETIRED.md` and never reused.
+- `rules.mjs --strict` fails on a check label that names no known hook or script (now: E10 "livesync", E25 "tonaldepth check"; fixed in the per-file review).
+- `.githooks/pre-commit` runs `rules.mjs --check` when rule files are staged (`git config core.hooksPath .githooks`).
+- `lib/rulesrc.mjs` is the one loader; `conflicts.mjs`, `ste.mjs` and `maintain.mjs` use it.
+
 ## 2.2.7
 - `worker.mjs` compares every file a unit changed or committed with its owns list after the run; a file outside blocks the unit (owner 2026-12-15). It catches Bash and python writes the edit hook cannot see.
 - Windows support, merged 2026-12-15 (first labelled 2.2.4 on the GitHub copy):

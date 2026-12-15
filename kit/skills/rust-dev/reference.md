@@ -1,6 +1,6 @@
 # rust-dev: reference
 
-Rare rules and older lessons. Generated from `kit/rules.json`; edit that file, not this one.
+Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
 
 ## Lessons
 - RG01: Add the register and remove listener commands to the command list and default permissions of a Tauri 2 mobile plugin. Then test on an emulator. Without them, events never reach the UI.

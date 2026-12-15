@@ -622,6 +622,35 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   t('minimax: server versions are pinned', Object.values(MM.SERVERS).every((x) => /==\d/.test(x.pkg)));
 }
 
+// rule sources: Markdown round trip and the rules.mjs editing commands (on a copy of the kit)
+{
+  const RS = await import(pathToFileURL(path.join(KIT, 'lib', 'rulesrc.mjs')).href);
+  const files = (d) => fs.readdirSync(d).filter((f) => f.endsWith('.md') && !/^[A-Z]/.test(f)).map((f) => path.join(d, f));
+  const rt = [...files(RS.RULES_DIR).map((f) => [f, ['why', 'check', 'ref', 'was']]), ...files(RS.LESSONS_DIR).map((f) => [f, ['source', 'added']])]
+    .filter(([f, keys]) => { const s = fs.readFileSync(f, 'utf8'); return RS.serialize(RS.parse(s, f), keys) !== s; });
+  t('rules: every rule and lesson file round-trips', !rt.length, rt.map(([f]) => path.basename(f)).join(', '));
+  let bad = ''; try { RS.parse('# T\n- group: x\n\n## A01\ntext\n- why: w\nmore text\n', 'x'); } catch (e) { bad = e.message; }
+  t('rules: text after the keys is refused', /text after the keys/.test(bad));
+  const L = RS.loadRules();
+  t('rules: loader reads groups, rules and lessons', L.groups.length > 10 && L.groups.every((g) => g.rules.length) && L.lessons.length > 100);
+  const copy = path.join(tmp, 'kitcopy');
+  fs.cpSync(KIT, path.join(copy, 'kit'), { recursive: true, filter: (s) => !s.includes(`${path.sep}tests${path.sep}`) });
+  fs.copyFileSync(path.join(KIT, '..', 'RULES.md'), path.join(copy, 'RULES.md'));
+  const rules = (...a) => spawnSync(process.execPath, [path.join(copy, 'kit', 'scripts', 'rules.mjs'), ...a], { env, encoding: 'utf8' });
+  const add = rules('add', 'rust', 'Test rule text.', '--why', 'A reason.', '--check', 'gate.mjs');
+  const newId = (add.stdout.match(/added (R\d+)/) || [])[1];
+  t('rules: add gives the next free id and regenerates', add.status === 0 && newId === 'R06' && rules('--check').status === 0, add.stderr);
+  t('rules: show finds an added rule', rules('show', newId).stdout.includes('Test rule text.'));
+  const mv = rules('move', newId, 'other');
+  const movedId = (mv.stdout.match(/to (O\d+)/) || [])[1];
+  t('rules: move to another prefix renumbers and keeps the old id', mv.status === 0 && movedId === 'O04' && rules('show', newId).stdout.startsWith(movedId), mv.stderr);
+  t('rules: retire keeps the id reserved', rules('retire', movedId, 'test').status === 0 && /is retired/.test(rules('show', movedId).stderr));
+  fs.appendFileSync(path.join(copy, 'kit', 'rules', '18-rust.md'), '\n## R90\nProbe rule.\n- check: nosuchtool\n');
+  t('rules: --strict fails on an unknown check label', /no known enforcer/.test(rules('--check', '--strict').stderr));
+  fs.appendFileSync(path.join(copy, 'kit', 'rules', '18-rust.md'), `\n## ${movedId}\nReused id.\n`);
+  t('rules: a retired id cannot come back', /is retired/.test(rules('--check').stderr));
+}
+
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);
 else for (const r of failed) console.log(`FAIL ${r.name}${r.detail ? ` (${r.detail})` : ''}`);

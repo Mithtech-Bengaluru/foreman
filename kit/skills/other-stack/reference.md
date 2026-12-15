@@ -1,6 +1,6 @@
 # other-stack: reference
 
-Rare rules and older lessons. Generated from `kit/rules.json`; edit that file, not this one.
+Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
 
 ## Lessons
 - OG01: Give the hook an off switch (MITHTECH_NO_BACKGROUND) and set it in the test env. Remove the temp folder on every exit path. A test that runs a hook must switch off the detached children the hook starts. They outlive the test and refill its deleted temp folder (about 1 GB a run here).
