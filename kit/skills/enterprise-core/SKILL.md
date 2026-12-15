@@ -16,7 +16,7 @@ Set `Floor: money|permissions|production|contracts` on these tasks, and route le
 - B05: Write the document and its outbox row in one transaction.
 - B06: Put idempotency keys on every command and webhook. Retry with backoff, then send failures to a dead-letter queue.
 - B07: Version offline sync and test its conflict rules.
-- B08: Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data, never on a protected site (E28).
+- B08: Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data; ask before you make the copy (E28). Never rehearse on a protected site.
 - B09: Mask personal data in logs.
 - B10: Never run a database query inside a loop over records. Paginate every list endpoint.
 - B12: Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax.
@@ -25,9 +25,5 @@ Set `Floor: money|permissions|production|contracts` on these tasks, and route le
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:enterprise:start -->
-- EG01: Read a payout balance as of the run date, or block overlapping runs. Test out-of-order periods; mixed dates once paid one balance twice.
-- EG02: Cap the text length before PII regexes, and keep dates out of the phone pattern. Test date-plus-phone strings; long text made the email pattern quadratic.
-- EG04: Start local test servers with an allow-list of env vars, such as the database URL and app secret. A full env file can reach real ERP, push and mail services.
-- EG05: Read how the client resends rows before you refuse or defer, and test one document per push. A server rule tying a synced row to its document must handle the row arriving first, or the row is lost or loops.
-- EG06: Test a parent delete that cascades children and assert the bump on each PostgreSQL major in use. Bump parent versions from child tables in BEFORE row triggers when row security is forced. Cascades write children as the owner, and AFTER triggers miss.
+- Search: before you build and when something fails, search the 5 lessons by topic: `rg -i '<topic>' <kit>/skills/enterprise-core/reference.md`.
 <!-- kit-lessons:enterprise:end -->

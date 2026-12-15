@@ -24,7 +24,7 @@ Put idempotency keys on every command and webhook. Retry with backoff, then send
 Version offline sync and test its conflict rules.
 
 ## B08
-Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data, never on a protected site (E28).
+Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data; ask before you make the copy (E28). Never rehearse on a protected site.
 
 ## B09
 Mask personal data in logs.

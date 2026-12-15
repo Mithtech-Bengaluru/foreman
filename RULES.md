@@ -44,8 +44,8 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - F06: Store no computed value unless a measured query is too slow. Then record why in the PR.
 - F07: Extend before you create: Custom Fields, Property Setters, doc_events, override_doctype_class, hooks, standard reports, Print Designer, Workflows. Create a DocType only when nothing can be extended.
 - F09: Classify every app as OWN or VENDORED in `.claude/vendored.txt`. *(reference)*
-- F10: Make site-only changes (Custom Fields, Property Setters, Server and Client Scripts, Customize Form) freely while you work. Before production, package them in the owning app. Put fields in fixtures (F13) or install and patch code. Put server logic in controllers, hooks and API files, and client logic in doctype_js. Test the packaged changes on a fresh site.
-- F11: When site-only changes exist, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes. *(reference)*
+- F10: Make site-only changes (Custom Fields, Property Setters, Server and Client Scripts, Customize Form) freely while you work. Before production, package the ones this task made in the owning app: fields in fixtures (F13) or install and patch code, server logic in controllers, hooks and API files, client logic in doctype_js. Test them on a fresh site.
+- F11: For site-only changes that existed before the task, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes. *(reference)*
 - F12: Before you change an older app without the `framith_` prefix, report its contents and the risk. Change it only with an approved plan, a backup and a trial on a site copy. *(reference)*
 - F13: Export Custom Fields and Property Setters as fixtures filtered by module. Blanket fixtures overwrite other apps.
 - F14: Put data changes in idempotent patches listed in patches.txt.
@@ -57,8 +57,8 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - F22: Migrate only on dev and test sites, after a backup (E28). The guard enforces both. *Enforced by: guard.*
 - F23: Run `bench build --app <app>` only for the app you changed.
 - F24: Run the drift check (`node <kit>/driftcheck.mjs <site>`) before every production release and weekly on live customer sites. *(reference)*
-- F25: Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested. *(reference)*
-- F26: Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it. *Why: Each extra site costs disk, setup time and a place for stale data.*
+- F25: Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested. This is the exception to E32. *(reference)*
+- F26: Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it, or for a program (P04). *Why: Each extra site costs disk, setup time and a place for stale data.*
 - F27: Before you plan or build on Frappe, ERPNext, HRMS or another Frappe app, read the current official docs for the feature. Never plan a Frappe feature from memory. Run `node <kit>/scripts/frappe-docs.mjs search <term>`: it lists same-name apps and core folders on the bench, then matching docs pages. Read only those pages with `get <url>`, once per session. Name the pages and the installed Frappe version in the plan. If core or an installed app has the feature or the same name, reuse it (rule E01) and say how ours differs. If docs.frappe.io is unreachable, use the bench source and say so. *Why: A session planned its own AI agent layer without knowing that Frappe 16.60 ships Flow, and mixed it up with our own flow engine app.*
 - F28: Never call `frappe.init` or connect by hand. Run probes only under `run-tests`, and count the rows before and after. *Why: Probes outside the test runner left rows on test sites.*
 
@@ -111,14 +111,14 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - B05: Write the document and its outbox row in one transaction.
 - B06: Put idempotency keys on every command and webhook. Retry with backoff, then send failures to a dead-letter queue.
 - B07: Version offline sync and test its conflict rules.
-- B08: Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data, never on a protected site (E28).
+- B08: Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data; ask before you make the copy (E28). Never rehearse on a protected site.
 - B09: Mask personal data in logs.
 - B10: Never run a database query inside a loop over records. Paginate every list endpoint.
 - B12: Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax.
 - B13: Mask secrets and personal data by field where the design allows it, not by patterns over free text. *Why: Pattern masking of free text looped and reopened old leaks.*
 
 ## Creative, marketing and voice (skill creative)
-- E36: Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config). Every voice-over goes to VoiceStudio (voice rules). *Why: Owner decisions 2026-12-14: MiniMax is the creative engine and Claude plans and checks; voice stays on VoiceStudio.*
+- E36: Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config). *Why: Owner decisions 2026-12-14: MiniMax is the creative engine and Claude plans and checks; voice stays on VoiceStudio.*
 - V01: The house voice is Rani in VoiceStudio: profile "Rani · VoxCPM2" `6e2a36bd` (engine VoxCPM2). A series first recorded on OmniVoice keeps "Rani · narration" `26abf497` with `VOICESTUDIO_TTS=omnivoice`. Never use `81a051dc` (unstable). *Why: One voice across products; the owner picked it by ear.*
 - V02: Make every voice-over in VoiceStudio, including marketing videos and ads. Never use MiniMax speech, voice clone or voice design. MiniMax may write the script; VoiceStudio speaks it. *Why: Owner decision 2026-12-14: VoiceStudio is the better voice, runs locally and already holds Rani; one engine keeps one voice.*
 - V03: Save every speech master under `$TTS_OUTPUT/<product>/<lang>/<set>/`. Add a README row there for a new product. Keep masters as FLAC; delete a WAV only after a sample-for-sample check. Keep serving MP3s in the product repo; never commit masters. *Why: Owner rule 2026-11-24: one synced voice folder, no masters in git.*

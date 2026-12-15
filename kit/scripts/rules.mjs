@@ -105,7 +105,7 @@ if (lines > 150) die(`RULES.md would be ${lines} lines (limit 150). Merge rules 
 // Global CLAUDE.md template: only the rules for every session, one line per concept.
 // install.mjs fills {{VERSION}}, {{KIT}} and <coding root>.
 const tpl = ['# Mithtech kit v{{VERSION}}: rules for every session. `<kit>` = {{KIT}}. Reasons and checks: <kit>/../RULES.md.'];
-const MAX_GLOBAL = 20, MAX_GLOBAL_WORDS = 900, MAX_LESSONS = 10;
+const MAX_GLOBAL = 20, MAX_GLOBAL_WORDS = 900;
 const nGlobal = always.reduce((n, g) => n + g.rules.length, 0);
 if (nGlobal > MAX_GLOBAL) die(`${nGlobal} global rules (limit ${MAX_GLOBAL}). Merge rules first.`);
 for (const g of always) tpl.push(`- ${g.title.toUpperCase()}: ${g.rules.map((r) => `${r.id} ${r.text}`).join(' ')}`);
@@ -121,19 +121,19 @@ write(path.join(KIT, 'templates', 'global-CLAUDE.md'), tpl.join('\n') + '\n');
 for (const g of src.groups.filter((x) => x.skill)) {
   const f = path.join(KIT, 'skills', g.skill, 'SKILL.md');
   let text = readText(f);
-  // always-on: core rules and the newest lessons; the rest go to reference.md, read on demand
+  // always-on: core rules; rare rules and all lessons go to reference.md, searched on demand
   const core = g.rules.filter((r) => !r.ref), rare = g.rules.filter((r) => r.ref);
   const ls = lessons.filter((l) => l.stack === g.id);
-  const recent = ls.slice(-MAX_LESSONS), older = ls.slice(0, Math.max(0, ls.length - MAX_LESSONS));
-  const more = (list, what) => (list.length ? [{ id: 'More', text: `${list.length} ${what} in \`reference.md\` in this skill folder (${list.map((r) => r.id).join(', ')}). Read it when the task touches them.` }] : []);
-  text = block(text, `kit-rules:${g.id}`, [...core, ...more(rare, 'rare rules')], f);
-  text = block(text, `kit-lessons:${g.id}`, [...recent, ...more(older, 'older lessons')], f);
+  const more = rare.length ? [{ id: 'More', text: `${rare.length} rare rules in \`reference.md\` in this skill folder (${rare.map((r) => r.id).join(', ')}). Read it when the task touches them.` }] : [];
+  const search = ls.length ? [{ id: 'Search', text: `before you build and when something fails, search the ${ls.length} lessons by topic: \`rg -i '<topic>' <kit>/skills/${g.skill}/reference.md\`.` }] : [];
+  text = block(text, `kit-rules:${g.id}`, [...core, ...more], f);
+  text = block(text, `kit-lessons:${g.id}`, search, f);
   write(f, text);
   const refFile = path.join(KIT, 'skills', g.skill, 'reference.md');
-  if (rare.length || older.length) {
-    const out = [`# ${g.skill}: reference`, '', 'Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.'];
+  if (rare.length || ls.length) {
+    const out = [`# ${g.skill}: reference`, '', 'Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.'];
     if (rare.length) out.push('', '## Rules', ...rare.map((r) => `- ${r.id}: ${r.text}`));
-    if (older.length) out.push('', '## Lessons', ...older.map((r) => `- ${r.id}: ${r.text}`));
+    if (ls.length) out.push('', '## Lessons', ...ls.map((r) => `- ${r.id}: ${r.text}`));
     write(refFile, out.join('\n') + '\n');
   } else if (fs.existsSync(refFile)) { if (check) stale.push(path.relative(REPO, refFile)); else fs.rmSync(refFile); }
 }

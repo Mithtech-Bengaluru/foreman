@@ -1,6 +1,6 @@
 # other-stack: reference
 
-Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
+Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
 
 ## Lessons
 - OG01: Give the hook an off switch (MITHTECH_NO_BACKGROUND) and set it in the test env. Remove the temp folder on every exit path. A test that runs a hook must switch off the detached children the hook starts. They outlive the test and refill its deleted temp folder (about 1 GB a run here).
@@ -16,3 +16,13 @@ Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; ed
 - OG11: Make ship run 'git remote set-head origin -a' and check that the registry main exists on origin before it diffs. A stale local origin/HEAD (or a wrong registry main) made git ship diff against the wrong base and say 'nothing to ship'.
 - OG12: Add registry tombstones: register skips a path marked deleted until a user clears it. A deleted repo came back in repos.json because the other Mac still had the folder and its hourly register re-added it.
 - OG13: Make writeRegistry throw unless the path ends in repos.json. WriteRegistry was called with the shared folder instead of the file and wrote a tmp file in the Syncthing root.
+- OG14: Fixed in kit PR 21: ship now names the origin repository on every pull request call. Ship opened pull requests on the upstream fork when a repo had a second remote named upstream.
+- OG15: Fixed in kit PR 21: ship now matches only real Syncthing conflict copies. Ship refused a repo because an ordinary file name contained the words sync conflict.
+- OG16: Sort branch diffs into junk and real work first. Back up and drop branches that hold only junk before anyone reviews them. Most branches the other Mac pushed after the freeze held only Syncthing temp files, caches and build output.
+- OG17: Verify each upload by hash and store any file that changes in base64 form. Infisical trims trailing newlines from secret values, so whole-file secrets may not round-trip.
+- OG18: Build and run the linter with the same Go version that CI uses. An older Go linter release cannot read packages built by a newer Go release, so lint fails on typecheck.
+- OG19: Derive arc flags from the arc centre in code, and check each glyph change with a silhouette IoU against the source. Hard-coded SVG arc flags can pick the mirror circle when the span nears 180 degrees and silently bloat a shape.
+- OG20: Compare costs with switches flipped on one page, repeated and interleaved, and treat build-to-build timings under load as unproven. On a shared machine, timings taken from separate page loads differed two to three times, which led a bisect to blame the wrong merge.
+- OG21: Pause shadow updates when the camera is beyond the shadow fade. Count shadow draws in each view, since counts stay exact under load. A shadow pass kept drawing never-culled objects in views with no visible shadow, and cost more GPU time than the shadow sampling.
+- OG22: After moving a pixel check, view each patch and compare the smallest added defect that fails it with the old one. A moved pixel check passed with a patch that was mostly sky, so it had become weaker without failing.
+- OG23: When scenery gets colliders, keep its planting off every trigger pad and run the gate line that drives through each trigger. Making scattered scenery solid in a 3D world can block triggers and paths it stands on (trees on a portal pad).

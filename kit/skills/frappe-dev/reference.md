@@ -1,14 +1,14 @@
 # frappe-dev: reference
 
-Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
+Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
 
 ## Rules
 - F09: Classify every app as OWN or VENDORED in `.claude/vendored.txt`.
-- F11: When site-only changes exist, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes.
+- F11: For site-only changes that existed before the task, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes.
 - F12: Before you change an older app without the `framith_` prefix, report its contents and the risk. Change it only with an approved plan, a backup and a trial on a site copy.
 - F20: Make apps distributable: required_apps, a version branch, README, CHANGELOG, semver, and clean after_install and before_uninstall hooks.
 - F24: Run the drift check (`node <kit>/driftcheck.mjs <site>`) before every production release and weekly on live customer sites.
-- F25: Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested.
+- F25: Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested. This is the exception to E32.
 
 ## Lessons
 - FG01: Run deletes in bench console and call frappe.db.commit(). bench execute did not commit a frappe.client.delete.
@@ -71,3 +71,13 @@ Rare rules and older lessons. Generated from `kit/rules/` and `kit/lessons/`; ed
 - FG58: Save a copy of the app list first. Afterwards check that each entry imports, and put back the saved list with the new app added. Creating a new app rewrote the bench app list with folder names that do not import, which breaks every bench command.
 - FG59: Reset cache-backed counters in setUp and restore changed Single values with addCleanup plus clear_cache. Rate-cap counters in Redis and cached Single settings survive Frappe test rollback, so tests leak into each other across runs.
 - FG60: Mark Installed Application is_setup_complete=1 on the test site before serving it for screenshots. A bare test site made with new-site never finishes the setup wizard, so /desk loops on reload during UI gate screenshots.
+- FG61: Set the site host name to the origin the browser uses and restart the serve process, which caches site config. Signed file links built from the site host name pointed at the wrong port behind the preview pane, so the browser sent no session cookie and images failed.
+- FG62: Create custom fields after commit or in a patch/after_migrate, never inside a save. Custom Field creation in a doc's on_update runs DDL, which commits mid-transaction and leaks test rows into the shared site.
+- FG63: Check pages read-only first, copy the system files, then start once read-only with force recovery, dump everything and reload. A torn redo log after the external drive drops mid-write stops InnoDB recovery even when every data page passes its checksum.
+- FG64: Gate on a fresh copy of the prepared test site. Copy scripts must carry the encryption key. Rehearse setups on their own copy. Frappe tests on a site copy that holds setup-rehearsal data or lacks the encryption key give dozens of false failures.
+- FG65: List each app's frontend compile step in its gate. Frappe asset compiling skips Vite frontends that lack a root script. After merging SPA work, compile the frontend and check the page date.
+- FG66: Version Desk assets by content, and let captures wait until the network is idle. A Desk asset version tied only to the app version keeps edited CSS cached, so screenshots show old styles.
+- FG67: Fetch assets.json with cache: no-cache (ETag revalidation) in any custom bundle loader. Frappe nginx serves /assets/assets.json with a one-year Cache-Control, so a client that fetches it gets stale bundle names after a deploy.
+- FG68: Restore the symlink before the merge, re-link it after, and copy the private package folder over from the Mac. A tracked dependency-folder symlink to a Mac path blocks git merge on the server, and private registry packages cannot install there.
+- FG69: Read dict hooks as one merged dict, unwrap list values, and test hook readers with the real Frappe loader over fake apps. Frappe merges dict-shaped app hooks into one dict and wraps each scalar value in a list. Tests that fake the hook reader hide this.
+- FG70: Moved the fields into the fixture and ran the healthcheck locally before redeploying. Ship new Custom Fields in the app fixture and keep schema writes in installer modules, or a site healthcheck can fail after deploy.

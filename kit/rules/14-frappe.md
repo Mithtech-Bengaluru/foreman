@@ -25,10 +25,10 @@ Classify every app as OWN or VENDORED in `.claude/vendored.txt`.
 - ref: true
 
 ## F10
-Make site-only changes (Custom Fields, Property Setters, Server and Client Scripts, Customize Form) freely while you work. Before production, package them in the owning app. Put fields in fixtures (F13) or install and patch code. Put server logic in controllers, hooks and API files, and client logic in doctype_js. Test the packaged changes on a fresh site.
+Make site-only changes (Custom Fields, Property Setters, Server and Client Scripts, Customize Form) freely while you work. Before production, package the ones this task made in the owning app: fields in fixtures (F13) or install and patch code, server logic in controllers, hooks and API files, client logic in doctype_js. Test them on a fresh site.
 
 ## F11
-When site-only changes exist, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes.
+For site-only changes that existed before the task, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes.
 - ref: true
 
 ## F12
@@ -69,11 +69,11 @@ Run the drift check (`node <kit>/driftcheck.mjs <site>`) before every production
 - ref: true
 
 ## F25
-Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested.
+Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested. This is the exception to E32.
 - ref: true
 
 ## F26
-Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it.
+Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it, or for a program (P04).
 - why: Each extra site costs disk, setup time and a place for stale data.
 
 ## F27

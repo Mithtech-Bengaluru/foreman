@@ -14,7 +14,6 @@ description: Rules for Medusa v2 commerce work, mithusa- plugins and modules, wo
 ## Commands (verify against the project's scripts)
 - Migrations: `npx medusa db:generate <module>` then `npx medusa db:migrate` (development only).
 - Plugin dev: `npx medusa plugin:develop`; build: `npx medusa plugin:build`.
-- Run dev servers on Offload (coding root CLAUDE.md; rule E20).
 
 ## Rules
 <!-- kit-rules:medusa:start -->
@@ -31,5 +30,5 @@ description: Rules for Medusa v2 commerce work, mithusa- plugins and modules, wo
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:medusa:start -->
-- MG01: Dry-run the env sync, read the key diff, and add only the new keys by hand when other keys differ. A deploy env-sync from a local env file can silently change access lists when the local copy has drifted from production.
+- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/medusa-dev/reference.md`.
 <!-- kit-lessons:medusa:end -->
