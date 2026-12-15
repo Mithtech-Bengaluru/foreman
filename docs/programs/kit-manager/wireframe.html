@@ -39,6 +39,17 @@ table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid var
   <p>One place to see and manage every instruction, tool and script of the kit, and to run checks and cleanup. It runs on your computer only and uses no tokens. Grey boxes show layout, not the final look.</p>
 
   <section class="page">
+    <h2>Newer draft</h2>
+    <p>A clickable draft replaces this wireframe where they differ: four screens (Home, Instructions, Clean up, Tools and scripts), one project picker and one search. It holds file names from the owner's computer, so it is not in this repo.</p>
+    <table>
+      <tr><th>Kit rules</th><td>Listed and edited by the categories in <code>kit/rules/</code>, one per file: global ones first, then those for one kind of work. In a category: add a rule, rename it. On a rule: edit text, reason and check, move it to another category, retire it.</td></tr>
+      <tr><th>While editing</th><td>Live word count against the limit for global rules. A safety rule needs its number typed before it can be saved. Saving goes through <code>rules.mjs</code>.</td></tr>
+      <tr><th>MCP servers</th><td>Name, the file that sets it up and where it applies. Keys and settings are never shown.</td></tr>
+      <tr><th>Exact place</th><td>Full path and line, and the installed copy where Claude reads that one.</td></tr>
+    </table>
+  </section>
+
+  <section class="page">
     <h2>1. All instructions</h2>
     <p>The start screen. Pick a place on the left, an instruction in the middle, and read it on the right.</p>
     <div class="frame">
@@ -271,8 +282,8 @@ Every push needs the user's yes…</pre></div>
   <section class="page">
     <h2>What you approve</h2>
     <table>
-      <tr><th>Step 1</th><td>Instructions and Problems to look at, Tools, Scripts, and Cleanup. Saves you the most time first.</td></tr>
-      <tr><th>Step 2</th><td>Editing instructions, and the fix buttons in Problems.</td></tr>
+      <tr><th>Step 1</th><td>Home, Instructions with editing of the kit rules by category, Clean up, Tools and scripts.</td></tr>
+      <tr><th>Step 2</th><td>Editing other files (project files, memories, status), and the fix buttons for repeats and conflicts.</td></tr>
       <tr><th>Who can use it</th><td>Only you, on this computer. The page answers only to your own browser.</td></tr>
       <tr><th>Not included</th><td>Editing over the network, the other computer's files, and rewriting text for you. Claude still does that with <code>/mithtech:tidy rules</code>.</td></tr>
     </table>
