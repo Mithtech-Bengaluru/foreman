@@ -17,6 +17,8 @@
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 - Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
 - Owner: 88 links inside projects still point to the Mac mini's drive (frappe16 63, Polemarch_app 21, 000-marketing 4). Change nothing until the owner says whether the frappe16 bench runs on this Mac. Idea: show broken links in Foreman Work or Clean up.
+- Parked by the owner 2026-12-15: MCP servers from the kit (proposal: context7 for all, mlx-whisper and audio-analysis optional, infisical flagged against E10).
+- Owner: kit commits use a Gmail address that the public GitHub copy shows; the doctor fails on it. Choose noreply or drop the check.
 - Owner: version for the Foreman release (3.0 proposed, not confirmed). The Mac mini's untracked `pending_work/instructions-manager.md` is the same request as Foreman and stops `clean-install.py` there.
 - **Foreman**: built; pushed up to 26c8a3c, newer commits local: Work, AI and models, Instructions (sources, filters, Fix, hooks and blockers, a view per type), What Claude reads here, Analytics, removal of outside skills, plugins and MCP servers, a start shortcut, "Out of date" and "Twice" problems. Tested on macOS only. Open: the Claude tagging pass (needs the owner's go-ahead), update and release (needs the tag and signing decision). Plan: `docs/programs/foreman/plan.md`.
 
