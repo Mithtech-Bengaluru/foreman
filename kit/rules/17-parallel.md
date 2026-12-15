@@ -18,7 +18,7 @@ Start no unit when the drive has less than `minFreeGB` free (default 60); free m
 - check: worker.mjs
 
 ## P04
-Give each program its own test site. Run release gates on a fresh private copy, and let tests count only the rows they create. Migrate a shared dev site only from the bench checkout.
+Give each program its own test site. Run release gates on a fresh private copy; the approved plan names that copy, and its approval is the E28 yes. Let tests count only the rows they create. Migrate a shared dev site only from the bench checkout.
 - why: Sessions sharing one site undid each other's rows and failed each other's gates.
 - check: programs.mjs register refuses a site another live program holds
 
@@ -32,21 +32,24 @@ Stop only processes you started, by process id or your own port, never by name p
 - why: Kill patterns stopped sibling sessions' browsers and jobs, and a worker overwrote the coordinator's gate script.
 
 ## P07
-When several programs run at once, one director session starts one coordinator per program and registers it (`node <kit>/scripts/programs.mjs register`). Only the user or the director briefs a coordinator. A coordinator briefs only its own workers; side chats hand over instead of briefing.
+When several programs run at once, one director session starts one coordinator per program and registers it (`node <kit>/scripts/programs.mjs register`). Only the user or the director briefs a coordinator. A coordinator briefs only its own workers.
 - why: A side chat re-tasked a session the coordinator also briefed, and two sessions set up the same production site.
+- ref: true
 
 ## P08
 Give every shared resource (shared site or stack, design system, production site, shared contract) one owning program: `node <kit>/scripts/programs.mjs claim <resource> --program <slug>`. Only the owner's coordinator writes to it or briefs a production writer.
 - why: Parallel programs shipping layers on one shared stack reverted each other.
 - check: programs.mjs claim refuses a resource another live program owns
+- ref: true
 
 ## P09
-Merge one unit at a time, then run the full gate once the whole batch is merged. Checkers read diffs and test in the unit's own worktree, never switching branches in a shared checkout.
-- why: Units that pass their own gates break each other at merge, and a checker switched branches under other sessions.
+Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. A worker runs only the tests for its changed files, plus lint and types. The checker runs the full suite once per unit, before PASS, in the unit's own worktree. After a merge, run the affected tests. After the batch, run the full gate once. Never switch branches in a shared checkout.
+- why: One full run per unit and one per batch find the same breaks as a full run at every step, in a third of the time. A checker once switched branches under other sessions.
+- check: gate.mjs (reuses a fresh pass on the same commit)
 
 ## P10
-Workers commit early, run the final gate in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
-- why: Workers spent up to 1.2M tokens and committed nothing; background gates finished after the worker stopped; fixed start-up context was 58 percent of one program's tokens.
+Workers commit early, run their tests in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
+- why: Workers spent up to 1.2M tokens and committed nothing; background test runs finished after the worker stopped; fixed start-up context was 58 percent of one program's tokens.
 - check: worker.mjs (leanWorkers, default on)
 
 ## P11
@@ -69,3 +72,20 @@ Before a brief goes out, check each "not affected" claim against code, and each 
 ## P15
 A coordinator messages the director only for merges, rulings and user questions. The director sends the user one summary per hour or milestone. It may batch up to 4 program questions, recommended answer first.
 - why: Each report was copied three times, and single questions waited for hours.
+- ref: true
+
+## P16
+Run units in parallel by default: one session per unit, each in its own worktree, side by side when their files do not overlap, within P01, P08 and P12.
+- why: Owner rule from the framith-unify program: units that wait for no reason cost days.
+
+## P17
+Finish a rename before feature work starts. It covers every app that uses the old name: one lead runs it, and each other app makes its own change. First merge or park every unit that overlaps the renamed files; rebuild a parked unit under the new name.
+- why: Owner rule from the framith-unify program: a half-done rename breaks every app that still uses the old name.
+
+## P18
+Finish the apps a target app depends on first, only as far as it needs. Run those units in parallel and pause everything else.
+- why: Owner rule from the framith-unify program: work on an app stalls when the apps under it are not ready.
+
+## P19
+At program start, send the TonalDepth session a table of every part the program needs, so it flags missing parts early.
+- why: Owner rule from the framith-unify program: a missing part found late stops a UI unit.

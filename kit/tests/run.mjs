@@ -477,6 +477,25 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// gate reuse: the same command, commit and a clean tree; anything else runs again
+{
+  const gr = path.join(tmp, 'gate-reuse'), count = path.join(tmp, 'gate-count');
+  fs.mkdirSync(gr); const gg = (...a) => spawnSync('git', ['-C', gr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a]);
+  gg('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(gr, 'a'), '1'); gg('add', 'a'); gg('commit', '-qm', 'a');
+  const cmd = `node -e "require('fs').appendFileSync('${count.replace(/\\/g, '/')}','x')"`;
+  const run = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'gate.mjs'), '--gate', cmd, ...a], { cwd: gr, env, encoding: 'utf8' });
+  const n = () => (fs.existsSync(count) ? fs.readFileSync(count, 'utf8').length : 0);
+  t('gate --status without a pass exits 1', run('--status').status === 1 && n() === 0);
+  run('--reuse'); const first = n(); const again = run('--reuse');
+  t('gate --reuse skips a fresh pass on the same commit', first === 1 && n() === 1 && /PASS reused/.test(again.stdout), again.stdout + again.stderr);
+  t('gate --status names the pass', run('--status').status === 0 && n() === 1);
+  run(); t('gate without --reuse always runs', n() === 2);
+  fs.writeFileSync(path.join(gr, 'b'), '1'); run('--reuse'); t('gate --reuse runs again with an untracked file', n() === 3);
+  gg('add', 'b'); gg('commit', '-qm', 'b'); run('--reuse'); t('gate --reuse runs again on a new commit', n() === 4);
+  const sf = path.join(gr, '.git', 'kit-gate-pass'); const s = JSON.parse(fs.readFileSync(sf, 'utf8')); s.at = new Date(Date.now() - 3 * 3600e3).toISOString(); fs.writeFileSync(sf, JSON.stringify(s));
+  run('--reuse'); t('gate --reuse runs again after 2 hours', n() === 5);
+}
+
 // STATUS.md: printed at session start, cut at 40 lines, not for workers; old files named until a repo moves
 {
   const sr = path.join(tmp, 'status-repo');

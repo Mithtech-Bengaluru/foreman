@@ -11,14 +11,14 @@ TOGAF-lite: business capabilities, application placement (generic framith_/mithu
 ## G2 WIREFRAMES (route `orchestrator`, sonnet/medium; `modules/<m>/G2.html`)
 One low-fidelity greyscale wireframe per page, all pages of a module in one static HTML file. Each page has a table: functions, fields, roles, permissions.
 Then the software flow, in the same file: a Mermaid flow of screens, actions, states, roles, errors, empty and loading states, and the data each step reads or writes (owner per entity from G1).
-Then the UI/UX review against TonalDepth (rule E25), with contrast, keyboard and labels. Approvals and screenshots follow rule E14; any deviation needs a new approval.
+Then the UI/UX review, when the user chose it (rule U01, `ui` skill), with contrast, keyboard and labels. Any deviation needs a new approval.
 Checks: the wireframe build fails on unbalanced tags, unknown requirement IDs, missing spec rows and banned terms; the layout check tests the minimum width of each main area and the grid, in both themes. After each fix pass, sessions that did not write the files run one independent audit. Before a parallel UI wave, review the base and one sample of each frame type in the browser.
 
 ## G3 BUILD PLAN (`modules/<m>/G3.md` + `plan.md` + `tracker.md` + `briefs/`)
 Waves in dependency order (data model and contracts first), one brief per unit with a token estimate, a tracker mapping every requirement ID to a brief, an owner (session or person) and a test.
 
 ## Approval
-The user approves G1, then G2 (wireframes, flow, UI/UX), then G3, per module, in `node <kit>/review.mjs <slug>`. review.mjs refuses out-of-order approvals. Do not build until G3 of the module is approved.
+review.mjs refuses out-of-order approvals. Do not build until G3 of the module is approved.
 
 ## TOGAF ADM mapping
 | ADM phase | Our output | Sizes |

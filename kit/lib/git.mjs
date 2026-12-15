@@ -93,10 +93,23 @@ export const sharedRoot = (cfg = {}, home) => cfg.sharedRoot || defaultSharedRoo
 
 // Gate stamp: written after the project's gate passes; the guard reads it before a deploy (rule E08).
 export const GATE_STAMP = 'kit-gate-pass';
-export function stampGate(dir) {
+export function stampGate(dir, cmd) {
   const info = repoInfo(dir);
   if (!info) return null;
-  const stamp = { head: g(dir, 'rev-parse', 'HEAD').out, at: new Date().toISOString() };
+  const stamp = { head: g(dir, 'rev-parse', 'HEAD').out, at: new Date().toISOString(), ...(cmd ? { cmd } : {}) };
   fs.writeFileSync(path.join(info.gitDir, GATE_STAMP), JSON.stringify(stamp) + '\n');
   return stamp;
+}
+export function readStamp(dir) {
+  const info = repoInfo(dir);
+  try { return JSON.parse(fs.readFileSync(path.join(info.gitDir, GATE_STAMP), 'utf8')); } catch { return null; }
+}
+// Time of a pass that still counts: same command, same commit, under 2 hours old, nothing changed or untracked.
+export function freshGate(dir, cmd, minutes = 120) {
+  const s = readStamp(dir);
+  if (!s?.head || s.cmd !== cmd || s.head !== g(dir, 'rev-parse', 'HEAD').out) return null;
+  const age = Date.now() - Date.parse(s.at);
+  if (!(age >= 0 && age <= minutes * 60e3)) return null;
+  const st = g(dir, 'status', '--porcelain');
+  return st.code === 0 && !st.out ? s.at : null;
 }

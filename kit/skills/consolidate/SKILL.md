@@ -1,14 +1,14 @@
 ---
 name: consolidate
-description: Close out all parallel work on one project. Finishes pending work in every open session, merges every branch and worktree into one branch, deletes the finished sessions, and pushes. Use when the user writes CONSOLIDATE <project>, "consolidate <project>", "close all sessions for <project>", or "wrap up <project>".
+description: Close out all parallel work on one project. Finishes pending work in every open session, merges every branch and worktree into one branch, deletes the finished sessions, and pushes. Use when the user writes CONSOLIDATE <project>, "consolidate <project>", "close all sessions for <project>", or "wrap up <project>". Also use when the user writes TIDY <project>, to clean up its AI instructions.
 when_to_use: The user asks to consolidate or close out a project, or a program with parallel sessions has finished its last wave.
 ---
 
 # Consolidate
 
-Run it as `/mithtech:consolidate <project>` or by writing `CONSOLIDATE <project>`. `<project>` is a repo folder name or path. No name: use the repo of the current folder; if there is none, ask which project.
+Run it as `/mithtech:consolidate <project>` or by writing `CONSOLIDATE <project>`. For `TIDY <project>`, do only the Tidy section. `<project>` is a repo folder name or path. No name: use the repo of the current folder; if there is none, ask which project.
 
-The user's request to consolidate is the yes for the merges, the session deletes and the pushes below. It is not a yes for anything else.
+The user's request to consolidate, typed in this session, is the yes for the merges, the session deletes and the pushes below. It is not a yes for anything else.
 
 ## 1. Take stock (read only)
 - Repo: `git fetch --all --prune`, then list every local and remote branch, every worktree, every stash, and uncommitted files in each worktree.
@@ -26,9 +26,9 @@ The user's request to consolidate is the yes for the merges, the session deletes
 - Commit uncommitted work in each worktree on its own branch. Never discard it.
 
 ## 4. Merge into one branch
-- Merge each branch and worktree branch into the target, one at a time, oldest first. Run the project's gate after each merge that touched code. Fix what breaks before the next merge.
-- A branch that fails its gate and cannot be fixed stays unmerged: report it and leave its session and worktree alone.
-- After a branch is merged and the gate passes: remove its worktree (`git worktree remove`, no `--force`) and delete the branch (`git branch -d`, never `-D`), locally and on the remotes.
+- Merge each branch and worktree branch into the target, one at a time, oldest first. After a merge that touched code, run the affected tests; skip them when the branch's last commit has a full-gate pass (`node <kit>/scripts/gate.mjs --status` in its worktree). Fix what breaks before the next merge.
+- A branch that fails its tests and cannot be fixed stays unmerged: report it and leave its session and worktree alone.
+- After a branch is merged and its tests pass: remove its worktree (`git worktree remove`, no `--force`) and delete the branch (`git branch -d`, never `-D`), locally and on the remotes.
 - Stashes: apply each to a branch and commit it, or list it for the user. Never drop one.
 
 ## 5. Delete finished sessions
@@ -36,9 +36,15 @@ The user's request to consolidate is the yes for the merges, the session deletes
 - Never delete the session you are running in, a session that is still working, or one waiting on the user.
 
 ## 6. Push
-- Run the full gate once on the target branch. Stop and report if it fails.
+- Run the full gate once on the target branch: `node <kit>/scripts/gate.mjs --reuse` (a fresh pass on this commit counts). Stop and report if it fails.
 - Push the target branch to every git remote the repo has (GitHub and the server). Plain push only: never `--force`, `--all` or `--mirror`.
 - "Push" means git remotes. It never means a deploy; production deploys keep their own approval.
+
+## Tidy (only when the user writes TIDY; never offer or start it yourself)
+- Read the project's AI instruction files: CLAUDE.md, HANDOFF.md, `pending_work/`, decision files and `.claude/` notes.
+- Merge live items into one `STATUS.md` (`<kit>/templates/STATUS.md`: Now, Next, Decided; about 30 lines). An L program keeps its `approvals.md`.
+- Cut lines that repeat or contradict a kit rule, name a retired rule id, or describe finished work. Keep project facts. Do not cut a safety, secret, production or approval line; list it.
+- Show one diff per file. Change nothing without a yes for that file.
 
 ## Never
 - Never touch a protected site, drop or restore a database, or edit vendored code.

@@ -31,12 +31,17 @@
 - Never delete data, rows or folders. Report what should be deleted.
 - Do not revert files or remove worktrees in probes. Use a fresh scratch folder and list leftovers.
 - Follow the stack rules for probes (Frappe: rule F28).
+- Work only in your own worktree (first on the Python path for its tests). Use a temp folder named after the unit and free ports per run. Timing tests wait for a calm machine.
 
 ## Done criteria
 - Every requirement ID above has code and a test.
 - {{criteria}}
 
+## Worker tests
+`{{tests for the owned files, lint and types}}`
+
 ## Gate command
+<!-- The app's full suite. The checker runs it once; the worker does not. -->
 `{{command}}`
 
 ## Dupcheck intended (optional)

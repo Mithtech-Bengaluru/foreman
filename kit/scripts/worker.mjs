@@ -93,8 +93,8 @@ const model = esc.model; u.effort = esc.effort;
 if (failures) u.reason = `${u.reason}; ${esc.reason}`;
 const promptFile = path.join(KIT, 'agents', 'worker.md');
 const prompt = `You are the worker for unit "${u.unit}" of program "${slug}". Your brief: .claude/tasks/${slug}/brief.md (copied from docs/programs/${slug}/briefs/${u.unit}.md). `
-  + `Contracts (read-only): ${u.contracts.join(', ') || 'none'}. Gate: ${u.gate || 'see brief'}. Write questions to .claude/tasks/${slug}/questions.md. `
-  + `Commit early: make a first commit within your first few steps, then commit as you go. Run the full gate once, in the foreground, through \`node ${KIT}/scripts/slot.mjs run --label ${u.unit} -- <gate>\`.`
+  + `Contracts (read-only): ${u.contracts.join(', ') || 'none'}. Write questions to .claude/tasks/${slug}/questions.md. `
+  + `Commit early: make a first commit within your first few steps, then commit as you go. Run only the tests for the files you changed, plus lint and types, in the foreground; the checker runs the full suite.`
   + (val('--answer') ? `\nAnswer from the user to your earlier question: ${val('--answer')}\nContinue the unit.` : '');
 // Windows runs claude (a .cmd shim) through cmd.exe, which ends an argument at a newline: pass the
 // multi-line worker prompt as a file there, and keep the one-line prompt on one line.

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readJSON } from '../lib/common.mjs';
-import { g, busy, repoInfo, stampGate } from '../lib/git.mjs';
+import { g, busy, repoInfo, stampGate, freshGate } from '../lib/git.mjs';
 
 // Gate command: --gate flag, then .claude/gate (first non-comment line), then the npm "gate" script.
 export function findGate(top, flag) {
@@ -113,12 +113,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let result = dry ? null : { code: 0, out: '' };
   if (gate) {
     console.log(`ship: gate (${gate.from}): ${gate.cmd}`);
-    if (!dry) {
+    const at = dry ? null : freshGate(top, gate.cmd);
+    if (at) { console.log(`ship: gate PASS reused from ${at} for this commit`); result = { code: 0, out: `PASS reused from ${at} on the same commit` }; }
+    else if (!dry) {
       const r = spawnSync(gate.cmd, { shell: true, cwd: top, encoding: 'utf8', maxBuffer: 64 << 20 });
       result = { code: r.status ?? 1, out: (r.stdout || '') + (r.stderr || '') };
       process.stdout.write(result.out.split('\n').slice(-20).join('\n') + '\n');
       if (result.code !== 0) die(`gate failed (exit ${result.code}); nothing shipped`);
-      stampGate(top);
+      stampGate(top, gate.cmd);
     }
   }
   const subjects = g(top, 'log', '--no-merges', '--format=%s', `origin/${main}..HEAD`).out.split('\n').filter((s) => s && !/^sync\(/.test(s));

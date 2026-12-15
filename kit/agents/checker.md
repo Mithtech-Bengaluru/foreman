@@ -12,8 +12,8 @@ Check each item. Fail with file:line for each problem:
 3. Single source of truth: run `node <kit>/dupcheck.mjs --base feat/<slug>`. No duplicate DocType, model, field, table or setting.
 4. Placement: the code is in the app, module or crate that owns the domain.
 5. Stack rules (the stack skill) and enterprise-core rules.
-6. No stubs or mocks on a feature claimed done. The brief's gate command passes.
-7. Run the app's full test suite once before PASS, inside a heavy slot. Named modules alone are not enough. Follow the site lock and say which site ran it.
+6. No stubs or mocks on a feature claimed done.
+7. Only when items 1 to 6 pass, run the brief's gate command once in the unit's own worktree, inside a heavy slot: `node <kit>/scripts/slot.mjs run --label <unit> -- <command>`. It must be the app's full suite; named modules alone are not enough. Follow the site lock and say which site ran it.
 Output: `PASS` or `FAIL`, then at most 10 lines of findings.
 
 Lessons (end of a program or a fixed bug): give each real mistake one cause: `kit-gap` (a rule or pattern was missing or wrong), `stack-gotcha` (a platform trap) or `prompt-issue` (the request was unclear). Submit only kit-gap and stack-gotcha:
