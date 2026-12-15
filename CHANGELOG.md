@@ -9,6 +9,11 @@ Faster workflow (owner approved 2026-12-15). Blocks for secrets, real data, forc
 - Sessions (P16): one for most work, at most 3 at once (`maxParallel` default 3) and 2 waves. P07: a director only for three or more programs.
 - Guard: starting, restarting or pulling local Docker Compose services no longer asks; `down` and `rm` still do.
 
+Looser checks for local development (owner approved 2026-12-15: the local sites hold no real data):
+- A dev-site migration needs no backup (E28). A Medusa migration runs on a local database (`DATABASE_URL` on this computer, or the repo in `localDatabases`).
+- Unasked now: stopping and removing local containers, `offload down`, Kubernetes writes in your own `devNamespaces`, and development-only packages. Still asked: volumes, images, remote Docker, `offload down --workspace`, cluster-wide objects, volume claims, and packages that ship.
+- A unit with the money or permissions floor gets its own full test run. Disk floor 30 GB (was 60).
+
 Tools and overlaps:
 Developer tools, steps 2 and 3. The kit does the work, so no other repo is edited and nothing new blocks.
 - `gate.mjs` works out a gate when a repo declares none: lint, types and tests from `package.json`, Cargo, pytest, or a Frappe app when one dev site is set. `--init` saves it. Such a pass does not unlock a deploy.

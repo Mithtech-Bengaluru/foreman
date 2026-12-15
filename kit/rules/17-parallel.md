@@ -13,7 +13,7 @@ Give each worktree its own build folder. Delete a unit's build output as soon as
 - check: worker.mjs sets CARGO_TARGET_DIR and CARGO_BUILD_JOBS
 
 ## P03
-Start no unit when the drive has less than `minFreeGB` free (default 60); free merged units' build output first.
+Start no unit when the drive has less than `minFreeGB` free (default 30); free merged units' build output first.
 - why: A full disk stops every gate and session at once.
 - check: worker.mjs
 
@@ -43,7 +43,7 @@ Give every shared resource (shared site or stack, design system, production site
 - ref: true
 
 ## P09
-Merge one unit at a time into the program branch; the program approval covers these merges. Order of test runs: the worker tests its changed files, a merge gets the affected tests, and the whole batch gets one full gate. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
+Merge one unit at a time into the program branch; the program approval covers these merges. Order of test runs: the worker tests its changed files, a merge gets the affected tests, and the whole batch gets one full gate. A unit with the money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
 - why: Owner, 2026-12-15: a full run and a checker per unit were the longest waits. The batch gate still runs before any push.
 - check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
 

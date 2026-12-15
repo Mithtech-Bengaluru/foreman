@@ -39,13 +39,16 @@ function claude(...a) { return run('claude', a, { timeout: 120000 }); }
 // ---------- local config ----------
 function ensureLocalConfig() {
   const cfg = localConfig();
+  // 2.6.0 changed two defaults that older installs wrote into the file; a value the user chose stays
+  if (!cfg.defaults && cfg.minFreeGB === 60) delete cfg.minFreeGB;
+  if (!cfg.defaults && cfg.maxParallel === 0) delete cfg.maxParallel;
   const codingRoot = val('--coding-root') || cfg.codingRoot || path.dirname(REPO);
   const next = {
     _doc: 'Per-machine kit config. Never committed. Holds machine-specific names (dev sites, customer apps, production patterns).',
     codingRoot, machine: val('--machine') || cfg.machine || os.hostname().split('.')[0].replace(/[^\w.-]/g, '-'),
-    maxParallel: cfg.maxParallel ?? 3, heavySlots: cfg.heavySlots ?? 2, minFreeGB: cfg.minFreeGB ?? 60, leanWorkers: cfg.leanWorkers ?? true, modelRemap: cfg.modelRemap || {}, models: cfg.models || {},
-    kitPath: REPO, os: process.platform, claudeDir: CLAUDE_DIR,
-    devSites: cfg.devSites || [], customerApps: cfg.customerApps || {}, prodPatterns: cfg.prodPatterns || [],
+    maxParallel: cfg.maxParallel ?? 3, heavySlots: cfg.heavySlots ?? 2, minFreeGB: cfg.minFreeGB ?? 30, leanWorkers: cfg.leanWorkers ?? true, modelRemap: cfg.modelRemap || {}, models: cfg.models || {},
+    defaults: '2.6.0', kitPath: REPO, os: process.platform, claudeDir: CLAUDE_DIR,
+    devSites: cfg.devSites || [], devNamespaces: cfg.devNamespaces || [], localDatabases: cfg.localDatabases || [], customerApps: cfg.customerApps || {}, prodPatterns: cfg.prodPatterns || [],
     ownGitOwners: cfg.ownGitOwners || [], privateNames: cfg.privateNames || [], projects: cfg.projects || [],
     benchPath: cfg.benchPath || null, allowFable: cfg.allowFable ?? false,
     // --shared-root auto (or no value ever set): use <Syncthing "default" folder>/0000.codesync

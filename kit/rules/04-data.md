@@ -8,9 +8,9 @@ Deploy without asking only when the project's SSH key is in its folder and `gate
 - check: guard (deploy gate; ask)
 
 ## E28
-Back up before every migration. Never touch a protected site (real data). Never copy, drop or restore a database without asking.
+Back up before you migrate anything but a local development database. Never touch a protected site (real data). Never copy, drop or restore a database without asking.
 - why: A migration without a backup, or a test run on real books, cannot be undone.
-- check: guard (protected sites, backup age, drop/restore ask)
+- check: guard (protected sites, dev sites only, drop/restore ask)
 
 ## E10
 Take secrets from environment variables; keep them out of git, images, logs and shared files. Never read .env, key, credential or site config files.

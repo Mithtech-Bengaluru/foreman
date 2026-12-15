@@ -153,12 +153,14 @@ Add `--dry-run` to preview it.
 | Editing vendored code | Blocked |
 | Using a protected site (real data) | Blocked; a backup asks first |
 | Migrating a Frappe site that is not a dev site | Blocked |
-| Migrating a dev site with no backup in the last 30 minutes | Asks |
+| Migrating a local dev site | Runs, no backup needed |
+| Medusa migration | Runs on a local database; else asks |
 | Dropping or restoring a database | Asks |
-| Adding a dependency or creating an app | Asks |
+| Adding a package that ships, or creating an app | Asks; development-only packages run |
 | Publishing a package | Asks |
 | Discarding work, such as `git reset --hard` | Asks |
-| Changing Kubernetes, or stopping or removing Docker containers | Asks |
+| Kubernetes changes | Run in your own dev namespace; else ask |
+| Stopping or removing local Docker containers | Runs; deleting volumes or images asks |
 
 **A normal `git push` is not stopped by a hook.** Claude's rules tell it to get your yes first.
 
@@ -209,7 +211,9 @@ Edit `~/.claude/mithtech-kit.local.json`. Keep machine, site and customer names 
 |---|---|---|
 | `codingRoot` | Folder that holds your projects | Set at install |
 | `heavySlots` | Full test runs allowed at once | 2 |
-| `minFreeGB` | No new worker starts below this free space | 60 |
+| `minFreeGB` | No new worker starts below this free space | 30 |
+| `devNamespaces` | Your own Kubernetes dev namespaces, where changes run without asking | None |
+| `localDatabases` | Repo folders whose database is local, for Medusa migrations without asking | None |
 | `maxParallel` | Headless workers at once; 0 means no limit | 3 |
 | `tools` | `false` leaves out all developer tools | On |
 | `toolsExclude` | Tool ids to leave out, from `kit/devtools.json` | None |

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { CLAUDE_DIR, localConfig, readText } from './common.mjs';
 
 export const SLOT_DIR = () => process.env.MITHTECH_SLOT_DIR || path.join(CLAUDE_DIR, 'mithtech-kit', 'slots');
-export const DEFAULTS = { heavySlots: 2, minFreeGB: 60 };
+export const DEFAULTS = { heavySlots: 2, minFreeGB: 30 };
 export const slotCount = (cfg = localConfig()) => Math.max(1, Number(cfg.heavySlots ?? DEFAULTS.heavySlots));
 
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };

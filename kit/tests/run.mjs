@@ -75,8 +75,8 @@ t('dev-site backup pre-approved', devB.code === 0 && /"permissionDecision":"allo
 t('chained dev-site migrate not pre-approved', !/"allow"/.test(bash('bench --site dev.localhost migrate && rm -rf x').out));
 const pub = bash('npm publish');
 t('npm publish asks', pub.code === 0 && /"permissionDecision":"ask"/.test(pub.out));
-t('offload down asks', /"ask"/.test(bash('offload down myapp').out));
-for (const c of ['npm install lodash', 'pnpm add -D vitest', 'yarn add react', 'cargo add serde', 'pip install requests', 'uv add httpx', 'bench get-app hrms', 'go get example.com/x'])
+t('offload down runs, deleting the workspace asks', !/"ask"/.test(bash('offload down myapp').out) && /"ask"/.test(bash('offload down myapp --workspace').out));
+for (const c of ['npm install lodash', 'npm i -g -D x', 'pnpm add -D vitest && npm i lodash', 'yarn add react', 'cargo add serde', 'pip install requests', 'uv add httpx', 'bench get-app hrms', 'go get example.com/x'])
   t(`new dependency asks: ${c}`, /"ask"/.test(bash(c).out));
 for (const c of ['npm install', 'pnpm install --frozen-lockfile', 'npm ci', 'npm install 2>&1', 'pip install -r requirements.txt', 'pip install -e .', 'npm install && npm test'])
   t(`plain install passes: ${c}`, !/"ask"/.test(bash(c).out) && bash(c).code !== 2);
@@ -125,13 +125,7 @@ t('plain command allowed', bash('ls -la').code === 0 && !bash('ls -la').out);
   const b2 = path.join(tmp, 'bench2');
   fs.mkdirSync(path.join(b2, 'sites', 'x.localhost', 'private', 'backups'), { recursive: true });
   fs.writeFileSync(path.join(b2, 'sites', 'apps.txt'), 'frappe\n');
-  t('migrate without a backup asks', asks(bash('bench --site x.localhost migrate', b2)));
-  const bk = path.join(b2, 'sites', 'x.localhost', 'private', 'backups', 'old.sql.gz');
-  fs.writeFileSync(bk, 'x');
-  fs.utimesSync(bk, new Date(Date.now() - 3 * 3600e3), new Date(Date.now() - 3 * 3600e3));
-  t('migrate with a stale backup asks', asks(bash('bench --site x.localhost migrate', b2)));
-  fs.writeFileSync(path.join(b2, 'sites', 'x.localhost', 'private', 'backups', 'new.sql.gz'), 'x');
-  t('migrate with a fresh backup pre-approved', allows(bash('bench --site x.localhost migrate', b2)));
+  t('dev-site migrate needs no backup', allows(bash('bench --site x.localhost migrate', b2)));
   t('dev-site run-tests pre-approved', allows(bash('bench --site x.localhost run-tests --app a', b2)));
   t('bench execute on a non-dev site asks', asks(bash('bench --site erp.example.com execute frappe.ping')));
   t('medusa db:migrate asks', asks(bash('npx medusa db:migrate')));
@@ -480,10 +474,26 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// local development runs unasked; remote, shared or stored data still asks (owner, 2026-12-15)
+{
+  const ld = path.join(tmp, 'localdev'), shop = path.join(tmp, 'shop'); fs.mkdirSync(ld); fs.mkdirSync(shop); spawnSync('git', ['init', '-q', shop]);
+  fs.writeFileSync(path.join(ld, 'mithtech-kit.local.json'), JSON.stringify({ devNamespaces: ['dev-me'], localDatabases: ['shop'] }));
+  const e = { ...env, CLAUDE_CONFIG_DIR: ld }; delete e.DATABASE_URL; delete e.DOCKER_HOST;
+  const asks = (command, cwd = tmp) => { const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'guard.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd }), env: e, encoding: 'utf8' }); return r.status === 2 || /"ask"/.test(r.stdout); };
+  const runs = ['docker stop web', 'docker rm -f web', 'docker compose -f dev.yml down', 'kubectl apply -n dev-me -f a.yaml', 'kubectl delete pod web --namespace=dev-me', 'KUBECONFIG=k kubectl -n dev-me scale deploy/web --replicas=0', 'helm upgrade web ./c -n dev-me',
+    'npm install -D vitest', 'pnpm add --save-dev vitest', 'cargo add --dev insta', 'uv add --group dev ruff', 'DATABASE_URL=postgres://u:p@localhost:5432/d npx medusa db:migrate'];
+  const stops = ['docker rm -v web', 'docker rm -fv web', 'docker compose down -v', 'docker compose down --volumes', 'docker volume rm d', 'docker system prune', 'docker push x', 'docker -H tcp://h:2375 rm web', 'DOCKER_HOST=tcp://h docker stop web', 'docker --context prod stop web',
+    'kubectl apply -f a.yaml', 'kubectl delete pod web -n prod', 'kubectl delete ns dev-me -n dev-me', 'kubectl delete pvc data -n dev-me', 'kubectl drain node1', 'kubectl delete pod --all -A -n dev-me', 'kubectl apply -n dev-me -f a && kubectl delete pod x -n prod', 'helm uninstall web -n prod',
+    'cargo add insta', 'npm install -D vitest && npm install left-pad', 'npx medusa db:migrate', 'DATABASE_URL=postgres://u:p@db.example.com/d npx medusa db:migrate', 'DATABASE_URL=postgres://u:p@localhost.evil.com/d npx medusa db:migrate'];
+  const wrongStop = runs.filter((c) => asks(c)), wrongRun = stops.filter((c) => !asks(c));
+  t('guard: local development runs unasked', !wrongStop.length && !asks('npx medusa db:migrate', shop), wrongStop.join(' | '));
+  t('guard: remote, shared and stored data still ask', !wrongRun.length, wrongRun.join(' | '));
+}
+
 // one approval for a whole program; local containers start without a question
 {
   const silent2 = (c) => { const r = bash(c); return r.code === 0 && !/permissionDecision/.test(r.out); };
-  t('docker compose up and restart run unasked, down and rm ask', silent2('docker compose up -d') && silent2('docker compose restart web') && !silent2('docker compose down') && !silent2('docker rm x'));
+  t('local containers start, stop and go away unasked', silent2('docker compose up -d') && silent2('docker compose restart web') && silent2('docker compose down') && silent2('docker rm -f x'));
   const rv = path.join(tmp, 'review'), put = (f, s) => { fs.mkdirSync(path.dirname(path.join(rv, f)), { recursive: true }); fs.writeFileSync(path.join(rv, f), s); };
   fs.mkdirSync(rv); spawnSync('git', ['init', '-q', rv]);
   for (const m of ['a', 'b']) for (const f of ['G1.md', 'G2.html', 'G3.md']) put(`docs/programs/p/modules/${m}/${f}`, `${m} ${f}`);

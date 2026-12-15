@@ -14,7 +14,7 @@
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
 - Guard: a package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
-- Owner, not approved yet: loosen checks for local development. No backup check before a dev-site migration (first name the local sites with real data), no question for a local Medusa migration, stopping or removing local containers, `offload down` without `--workspace`, writes in the own Kubernetes dev namespace, or dev-only packages; full run per unit for money and permissions; disk floor 30 GB. Recommended: all of these, and keep the clean-up question.
+- After the 2.6.0 install: set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.
@@ -23,3 +23,4 @@
 - 2026-12-15: at most 20 global rules; STATUS.md replaces handoff files; rule ids stay when a text changes. Cleanup never runs or is offered by itself (`/mithtech:tidy` is user-only).
 - 2026-12-15: no unnecessary blockers in hooks and gates, and no excess test runs. New checks report only.
 - 2026-12-15: faster workflow. Only the wireframe is approved for screens; one approval for a whole program; at most 3 sessions and 2 waves; no full test run or checker per unit (checker only for floors and large units); no prompt before local Docker starts.
+- 2026-12-15: local sites hold no real data apart from the protected one, so local development runs without backup checks or prompts. Clean-up still asks once at the end.

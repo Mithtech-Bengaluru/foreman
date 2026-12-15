@@ -1,10 +1,9 @@
 {
-  "_doc": "Rules for guard.mjs (regexes are case-insensitive). deny = always refused; ask = forces a confirmation prompt. guard.mjs parses each command word by word and ignores quoted text, so a search for the word \".env\" is not a read of that file. secretPaths are matched against file paths only (tool paths and command arguments). secretRaw and gitPushRaw are used only for commands that run text again (sh -c, eval, ssh). Machine-specific names go in ~/.claude/mithtech-kit.local.json (prodPatterns, devSites, protectedSites), never here.",
+  "_doc": "Rules for guard.mjs (regexes are case-insensitive). deny = always refused; ask = forces a confirmation prompt. guard.mjs parses each command word by word and ignores quoted text, so a search for the word \".env\" is not a read of that file. secretPaths are matched against file paths only (tool paths and command arguments). secretRaw and gitPushRaw are used only for commands that run text again (sh -c, eval, ssh). Machine-specific names go in ~/.claude/mithtech-kit.local.json (prodPatterns, devSites, protectedSites), never here. local = the kind of command that runs unasked when it only touches local development (localDev in guard.mjs decides, one command at a time).",
   "protectedSites": [
     "new-mithtech-polemarch.localhost"
   ],
   "devSitePattern": "(\\.localhost|\\.local|\\.test)$|(^|[.-])(dev|test|sandbox)([.-]|$)",
-  "backupFreshMinutes": 30,
   "secretPaths": [
     {
       "re": "(^|/)\\.env(\\.[\\w.-]+)?$",
@@ -51,23 +50,28 @@
     },
     {
       "re": "\\bmedusa\\s+db:(migrate|sync)\\b",
-      "why": "a Medusa migration needs your yes; back up the database first (rule E28)"
+      "why": "a Medusa migration needs your yes unless its database is local (add the repo folder to localDatabases in the local config); back up real data first (rule E28)",
+      "local": "medusa"
     },
     {
       "re": "\\bkubectl\\s+(apply|delete|create|patch|replace|scale|rollout|edit|drain|cordon|label|annotate|set)\\b|\\bhelm\\s+(install|upgrade|uninstall|rollback)\\b",
-      "why": "kubectl/helm write needs your yes"
+      "why": "a Kubernetes write outside your own dev namespace (devNamespaces in the local config) needs your yes",
+      "local": "k8s"
     },
     {
-      "re": "\\bdocker(-buildx)?\\s+(push|rm|rmi|system\\s+prune|volume\\s+rm|stop|kill)\\b|\\bdocker\\s+compose\\b[^;&|\\n]*\\b(down|rm)\\b",
-      "why": "docker write needs your yes"
+      "re": "\\bdocker(-buildx)?\\s+((-H|--host|-c|--context)(=|\\s+)\\S+\\s+)?(push|rm|rmi|system\\s+prune|volume\\s+rm|stop|kill)\\b|\\bdocker\\s+compose\\b[^;&|\\n]*\\b(down|rm)\\b",
+      "why": "removing volumes or images, pushing an image, or a remote Docker needs your yes",
+      "local": "docker"
     },
     {
       "re": "\\boffload\\s+down\\b",
-      "why": "offload down needs your yes"
+      "why": "offload down --workspace deletes the saved workspace and needs your yes",
+      "local": "offload"
     },
     {
       "re": "\\b(npm|pnpm|bun)\\s+(add|install|i)\\b(\\s+-\\S+)*\\s+(?!\\d*[<>])[^-\\s;&|<>]|\\byarn\\s+add\\b|\\bcargo\\s+add\\b|\\b(uv|poetry)\\s+add\\b|\\bgo\\s+get\\b|\\bbench\\s+get-app\\b|\\bpip3?\\s+install\\b(?![^;&|\\n]*\\s(-r|-e|--requirement|--editable)\\s)(\\s+-\\S+)*\\s+(?!\\.(\\s|$))[^-\\s;&|<>]",
-      "why": "a new dependency needs your yes; say what it is for and its licence (rule E01)"
+      "why": "a new dependency that ships needs your yes; say what it is for and its licence (rule E01)",
+      "local": "dev-dependency"
     },
     {
       "re": "\\bbench\\s+new-app\\b|\\bcargo\\s+(new|init)\\b|\\b(npm|pnpm|yarn|bun)\\s+create\\b|\\b(npx|bunx|pnpm\\s+dlx)\\s+create-[\\w-]+|\\bmedusa\\s+new\\b|\\bflutter\\s+create\\b|\\bdjango-admin\\s+startproject\\b",

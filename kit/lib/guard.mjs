@@ -171,17 +171,8 @@ function envDump(cmd) {
   return null;
 }
 
-// Newest backup of a site, in minutes, or null when none is found.
-function backupAgeMin(dir, site) {
-  const apps = findUp(dir, 'sites/apps.txt');
-  if (!apps) return null;
-  const b = path.join(path.dirname(apps), site, 'private', 'backups');
-  let newest = 0;
-  try { for (const f of fs.readdirSync(b)) newest = Math.max(newest, fs.statSync(path.join(b, f)).mtimeMs); } catch { return null; }
-  return newest ? (Date.now() - newest) / 60000 : null;
-}
 // bench site commands. Protected sites: nothing but a backup (which asks). Migrate: dev sites only, and
-// pre-approved only when a fresh backup exists (rule E28). Dev-site backup and run-tests are pre-approved.
+// pre-approved without a backup (owner, 2026-12-15: dev sites hold no real data). Dev-site backup and run-tests too.
 const SITE_WRITES = new Set(['execute', 'console', 'mariadb', 'postgres', 'set-config', 'set-admin-password', 'install-app', 'uninstall-app', 'remove-from-installed-apps', 'run-patch', 'import-doc', 'data-import', 'clear-cache', 'clear-website-cache', 'reload-doc', 'reload-doctype', 'partial-restore', 'trim-database', 'trim-tables', 'run-tests', 'run-ui-tests', 'migrate', 'reinstall', 'restore', 'drop-site']);
 function benchSite({ w, dir }, cfg) {
   if (base(w[0]) !== 'bench') return null;
@@ -198,10 +189,7 @@ function benchSite({ w, dir }, cfg) {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
     if (/[$%]/.test(site)) return deny(`write the site name in the command itself; the guard cannot see what ${site} holds`);
     if (!isDev) return deny(`migrate on non-dev site ${site} is blocked (rule F22)`);
-    const age = backupAgeMin(dir, site);
-    const limit = R.backupFreshMinutes || 30;
-    if (age === null || age > limit) return ask(`no backup of ${site} in the last ${limit} minutes; run bench --site ${site} backup first (rule E28)`);
-    return { decision: 'allow', reason: `Mithtech kit: migrate on dev site ${site}; backup is ${Math.round(age)} minutes old.` };
+    return { decision: 'allow', reason: `Mithtech kit: migrate on dev site ${site}.` };
   }
   if (isDev && ['backup', 'run-tests'].includes(sub)) return { decision: 'allow', reason: `Mithtech kit: ${sub} on dev site ${site}.` };
   if (site && !isDev && SITE_WRITES.has(sub)) return ask(`bench ${sub} on non-dev site ${site}`);
@@ -233,6 +221,33 @@ export function deployReady(cwd) {
   return { ok: true };
 }
 
+// Local development runs unasked (owner, 2026-12-15). `s` is one simple command, `plain` the whole command line.
+// Anything remote, shared, or that deletes stored data still asks.
+function localDev(kind, s, plain, cwd, cfg) {
+  if (kind === 'docker') {
+    if (/\bDOCKER_(HOST|CONTEXT)=/.test(plain) || /^(tcp|ssh):/.test(process.env.DOCKER_HOST || '') || /\bdocker\s+(-H|--host|-c|--context)\b/.test(s)) return false;
+    if (/\s(-[a-z]*v[a-z]*|--volumes)(=|\s|$)/.test(s.replace(/^.*?\b(stop|kill|rm|down)\b/, ''))) return false;
+    return /\bdocker\s+(stop|kill|rm)\b/.test(s) || /\bdocker\s+compose\b.*\b(down|rm)\b/.test(s);
+  }
+  if (kind === 'offload') return !/--workspace\b/.test(s);
+  if (kind === 'k8s') {
+    const ns = (s.match(/(?:^|\s)(?:-n|--namespace)(?:=|\s+)(\S+)/) || [])[1];
+    if (!ns || !(cfg.devNamespaces || []).includes(ns) || /\s(-A|--all-namespaces)\b/.test(s)) return false;
+    // cluster-wide objects ignore the namespace; a volume claim holds data
+    return !/\b(drain|cordon|uncordon)\b|[\s,](no|nodes?|ns|namespaces?|pv|persistentvolumes?|pvc|persistentvolumeclaims?|crds?|customresourcedefinitions?|clusterroles?|clusterrolebindings?|storageclass(es)?)([\s,/]|$)/i.test(s.replace(/(^|\s)(-n|--namespace)(=|\s+)\S+/, ' '));
+  }
+  if (kind === 'dev-dependency') {
+    if (/\s(-g|--global)\b/.test(s)) return false;
+    return /\b(npm|pnpm|yarn|bun)\b.*\s(-D|--save-dev|--dev)(\s|$)/.test(s) || /\bbun\s+add\b.*\s-d(\s|$)/.test(s) || /\b(cargo|uv)\s+add\b.*\s--dev(\s|$)/.test(s) || /\b(uv|poetry)\s+add\b.*\s--group(=|\s+)dev(\s|$)/.test(s);
+  }
+  if (kind === 'medusa') {
+    const url = (plain.match(/\bDATABASE_URL=(\S+)/) || [])[1] || process.env.DATABASE_URL;
+    if (url) return /^\w+:\/\/([^@/]*@)?(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/.test(url);
+    return (cfg.localDatabases || []).includes(path.basename(git(cwd, 'rev-parse', '--show-toplevel').out || cwd));
+  }
+  return false;
+}
+
 function bash(cmd, cwd, cfg) {
   const raw = REEVAL.test(structural(cmd)) || SHELL_DOC.test(cmd);
   const dump = envDump(cmd);
@@ -259,7 +274,14 @@ function bash(cmd, cwd, cfg) {
   const text = /(^|[\s;&|(])ssh\s/.test(plain) ? cmd : plain;
   const dep = R.deploy?.re && rx(R.deploy.re).test(text) ? deployReady(cwd) : null;
   // database, publish and infrastructure asks win over a ready deploy
-  for (const r of R.bashAsk || []) if (rx(r.re).test(text)) return ask(r.why);
+  for (const r of R.bashAsk || []) {
+    if (!rx(r.re).test(text)) continue;
+    if (r.local && !raw && text === plain) {
+      const own = cmds.filter((c) => rx(r.re).test(c.w.join(' ')));
+      if (own.length && own.every((c) => localDev(r.local, c.w.join(' '), plain, c.dir, cfg))) continue;
+    }
+    return ask(r.why);
+  }
   if (dep && !dep.ok) return ask(`a deploy needs your yes here: ${dep.why} (rule E08)`);
   if (!dep) for (const p of cfg.prodPatterns || []) if (rx(p).test(cmd)) return ask(`touches a production target (${p})`);
   // pre-approve only a single plain command, never one chained with others
