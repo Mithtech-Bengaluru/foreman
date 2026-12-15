@@ -90,7 +90,7 @@ const md = [
   '# Mithtech development rules',
   '',
   'The rules every Mithtech developer follows, with or without Claude, grouped by concept. Each rule has a fixed id.',
-  'The sections up to Communication apply to every session (the global CLAUDE.md); each stack section loads with its skill.',
+  'Sections without a skill apply to every session (the global CLAUDE.md); each stack section loads with its skill.',
   'Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those files (or use its add, move and retire commands), not this one.',
 ];
 const always = src.groups.filter((g) => !g.skill), stacks = src.groups.filter((g) => g.skill);
@@ -104,11 +104,13 @@ if (lines > 150) die(`RULES.md would be ${lines} lines (limit 150). Merge rules 
 
 // Global CLAUDE.md template: only the rules for every session, one line per concept.
 // install.mjs fills {{VERSION}}, {{KIT}} and <coding root>.
-const tpl = ['# Mithtech kit v{{VERSION}}: rules for every session. Kit folder `<kit>` = {{KIT}}. Reasons and checks: <kit>/../RULES.md; stack rules load with their skill.'];
-const MAX_GLOBAL = 20, MAX_LESSONS = 10;
+const tpl = ['# Mithtech kit v{{VERSION}}: rules for every session. `<kit>` = {{KIT}}. Reasons and checks: <kit>/../RULES.md.'];
+const MAX_GLOBAL = 20, MAX_GLOBAL_WORDS = 900, MAX_LESSONS = 10;
 const nGlobal = always.reduce((n, g) => n + g.rules.length, 0);
 if (nGlobal > MAX_GLOBAL) die(`${nGlobal} global rules (limit ${MAX_GLOBAL}). Merge rules first.`);
 for (const g of always) tpl.push(`- ${g.title.toUpperCase()}: ${g.rules.map((r) => `${r.id} ${r.text}`).join(' ')}`);
+const words = tpl.join(' ').split(/\s+/).length;
+if (words > MAX_GLOBAL_WORDS) die(`the global rules have ${words} words (limit ${MAX_GLOBAL_WORDS}); every session loads them. Shorten a rule or move it to a skill.`);
 // every check passed: save the edited sources, then the generated files
 for (const g of dirty) saveGroup(g);
 for (const [id, why] of Object.entries(newRetired)) fs.appendFileSync(RETIRED, `- ${id}: ${why}\n`);
