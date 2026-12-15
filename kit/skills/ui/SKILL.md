@@ -14,4 +14,5 @@ description: Rules for screens - which approvals to run (wireframe, flow, UI rev
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:ui:start -->
+- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/ui/reference.md`.
 <!-- kit-lessons:ui:end -->

@@ -115,3 +115,13 @@ After moving a pixel check, view each patch and compare the smallest added defec
 When scenery gets colliders, keep its planting off every trigger pad and run the gate line that drives through each trigger. Making scattered scenery solid in a 3D world can block triggers and paths it stands on (trees on a portal pad).
 - source: mithtech-multiverse
 - added: 2026-11-30
+
+## OG24
+Walk back from the end by index or use trimEnd, and test by growth ratio with two lengths. A JavaScript pattern for a run of characters anchored only at the end costs square time on long untrusted text.
+- source: tonaldepth
+- added: 2026-12-13
+
+## OG25
+List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension was linked to two Chrome browsers, and the admin sign-in was in the browser not in use.
+- source: mithtech-books
+- added: 2026-12-11

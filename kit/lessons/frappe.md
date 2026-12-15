@@ -350,3 +350,88 @@ Read dict hooks as one merged dict, unwrap list values, and test hook readers wi
 Moved the fields into the fixture and ran the healthcheck locally before redeploying. Ship new Custom Fields in the app fixture and keep schema writes in installer modules, or a site healthcheck can fail after deploy.
 - source: rosemount
 - added: 2026-12-07
+
+## FG71
+Dry-run the dependency install first and pin every package version that would change before the real install. A plain dependency resolve for a third-party app on a live bench can downgrade shared packages used by every app.
+- source: frappe16
+- added: 2026-12-09
+
+## FG72
+Commit a package manager config file that names the scope registry, without a token, before starting units, and test one install first. The old package manager sends the private registry token only to a known scope registry, so private packages are refused in fresh worktrees.
+- source: framith_quotematch
+- added: 2026-12-10
+
+## FG73
+Find the rows with an indexed read, then delete them by primary key, and prove the plan in a test with two real processes. A delete on a column with no index scans and locks the whole InnoDB table, so concurrent saves hit errors 1020 and 1213.
+- source: framith_cr8
+- added: 2026-12-10
+
+## FG74
+Record measured facts in a report.json next to every shot set. Screenshot runs that record facts per shot (tab rows, selected tab in view, title count) catch layout faults the eye misses.
+- source: framith_setter
+- added: 2026-12-12
+
+## FG75
+Set breadcrumbs when the page shows, and test app layout against the built core TonalDepth styles. Desk replaces page breadcrumbs set during page load, and the core TonalDepth tab rule for small screens wins over a plain app rule.
+- source: framith_setter
+- added: 2026-12-12
+
+## FG76
+Parse the normalised text again and run it only when it equals the checked tree. Frappe safe eval normalises its source again with NFKC, so a checked tree written back as text can turn an escaped fullwidth quote into a real quote.
+- source: framith_cr8
+- added: 2026-12-12
+
+## FG77
+Record template calls with a plain callable class, never a MagicMock. A MagicMock that a Jinja template calls looks unsafe to the sandbox (unsafe_callable is truthy), so the test hid a real commit.
+- source: framith_leadtracker
+- added: 2026-12-13
+
+## FG78
+Keep no stored count. Derive real attempts from the sent messages and the task status in one place, and guard that place with a scan test. A stored attempt counter that several paths add to drifts from what really happened, and the Lost rules that read it moved leads with nothing sent.
+- source: framith_leadtracker
+- added: 2026-12-13
+
+## FG79
+Count every splitlines break when bounding the output of indent or wordwrap. Jinja indent and wordwrap split lines with splitlines, so a size bound that counts only newline misses carriage return and other breaks.
+- source: framith_cr8
+- added: 2026-12-14
+
+## FG80
+Size each value from its contents before it becomes text, and give each guard test a memory ceiling. In Jinja and safe_eval, turning a list, namespace or dict view into text builds it in full before any size check, and an after-check hides this in tests.
+- source: framith_cr8
+- added: 2026-12-14
+
+## FG81
+Install server dependencies app by app and compare the app list afterwards. Full requirements setup on a live bench can rewrite the app list and fail on private packages.
+- source: frappe16
+- added: 2026-12-10
+
+## FG82
+Lift the select limit before any full read, hash or comparison. The bench database shell returns at most 1000 rows, so a ledger hash covers only part of it.
+- source: frappe16
+- added: 2026-12-10
+
+## FG83
+Use solid hex borders in print-format CSS. Load TTF fonts with @font-face and no format() hint. Wkhtmltopdf fades images inside table cells that have rgba() borders, and it cannot load woff2 fonts.
+- source: framith_myhr
+- added: 2026-12-11
+
+## FG84
+Keep GET endpoints read-only. Return a flag, and do the write in a whitelisted POST method. Frappe rolls back database writes made during a GET request, so a frappe.defaults write in a GET endpoint was silently lost.
+- source: framith_myhr
+- added: 2026-12-11
+
+## FG85
+Pin every setting a test depends on in setUp, and reset scratch settings after demos. A Single setting left changed on the scratch site after screenshots failed the full test gate.
+- source: framith_myhr
+- added: 2026-12-11
+
+## FG86
+Wrap it in Promise.resolve(frappe.call(...)) before chaining .finally. Frappe.call returns a jQuery promise: .then works but .finally does not exist.
+- source: framith_itemsorter
+- added: 2026-12-13
+
+## FG87
+Give the scratch bench its own sites/assets: per-app public symlinks plus an assets.json built from the dist files, then restart serve. A scratch bench symlinked to frappe16 serves 404 desk bundles when it reuses the shared sites/assets and its stale assets.json.
+- source: framith_itemsorter
+- added: 2026-12-13
