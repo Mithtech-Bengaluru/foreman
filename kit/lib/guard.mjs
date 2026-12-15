@@ -260,6 +260,17 @@ function bash(cmd, cwd, cfg) {
   return allow && cmds.length === 1 && !raw ? allow : null;
 }
 
+// After a worker run: files the unit changed or committed outside owns.txt, however they were written.
+// The edit hook only sees Edit and Write; a Bash or python write reaches this check.
+export function strayFiles(wt, base) {
+  const owned = lines(path.join(wt, '.claude', 'owns.txt')).filter((l) => !l.startsWith('contract:'));
+  const contracts = lines(path.join(wt, '.claude', 'owns.txt')).filter((l) => l.startsWith('contract:')).map((l) => l.slice(9).trim());
+  const list = (...a) => git(wt, '-c', 'core.quotePath=false', ...a).out.split('\n').filter(Boolean);
+  const changed = new Set([...list('diff', '--name-only', '--no-renames', base), ...list('ls-files', '--others', '--exclude-standard')]);
+  return [...changed].filter((f) => f !== '.claude/owns.txt' && !f.startsWith('.claude/tasks/')
+    && (contracts.some((c) => globToRegex(c).test(f)) || !owned.some((o) => globToRegex(o).test(f)))).sort();
+}
+
 function edit(abs, cwd) {
   const top = norm(git(path.dirname(abs), 'rev-parse', '--show-toplevel').out || cwd);
   const rel = abs.startsWith(top + '/') ? abs.slice(top.length + 1) : abs;

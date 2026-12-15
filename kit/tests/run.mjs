@@ -388,6 +388,24 @@ t('worker raises effort after the second failure', /--effort high/.test(wk('c', 
 fs.appendFileSync(path.join(wrepo, '.claude', 'tasks', 'p', 'tokens.log'), 'x | c | m | 1 | $0 | exit-1\n'.repeat(8));
 t('worker parks a unit at the end of the ladder', /\| blocked \|.*park/.test(wk('c', '--dry-run').stdout));
 
+// worker.mjs: after the run, files changed outside owns block the unit, however they were written
+if (process.platform !== 'win32') {
+  const bin = path.join(tmp, 'fakebin'); fs.mkdirSync(bin, { recursive: true });
+  const fake = (sh) => fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\n${sh}\necho '{"type":"result","result":"u | done | ok"}'\n`, { mode: 0o755 });
+  const orepo = path.join(tmp, 'orepo'), briefs = path.join(orepo, 'docs', 'programs', 'p', 'briefs');
+  fs.mkdirSync(briefs, { recursive: true });
+  const gc = (...a) => spawnSync('git', ['-C', orepo, '-c', 'user.email=a@b.c', '-c', 'user.name=t', ...a]);
+  spawnSync('git', ['init', '-q', '-b', 'main', orepo]); gc('commit', '-q', '--allow-empty', '-m', 'i');
+  for (const n of ['in', 'out', 'ci']) fs.writeFileSync(path.join(briefs, `${n}.md`), '- Route: light\n\n```owns\nsrc/**\n```\n');
+  const run = (n, sh) => { fake(sh); return spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', n], { cwd: orepo, env: { ...env, PATH: `${bin}${path.delimiter}${env.PATH}` }, encoding: 'utf8' }); };
+  const inside = run('in', 'mkdir -p src && echo x > src/a.py');
+  t('worker owns check passes a write inside owns', inside.status === 0 && inside.stdout.includes('| done |'), inside.stdout + inside.stderr);
+  const outside = run('out', 'echo x > enrol.py');
+  t('worker owns check blocks a Bash write outside owns', outside.status === 1 && outside.stdout.includes('changed outside owns: enrol.py'), outside.stdout + outside.stderr);
+  const committed = run('ci', 'echo x > other.py && git add other.py && git -c user.email=a@b.c -c user.name=t commit -q -m w');
+  t('worker owns check sees a committed file', committed.stdout.includes('changed outside owns: other.py'), committed.stdout + committed.stderr);
+}
+
 // skills registry: validation, install, adopt, update, uninstall (local fake GitHub, isolated config)
 const okReg = (o) => validateRegistry(o).ok;
 const P = (extra = {}) => ({ id: 'p', repo: 'o/r', ref: 'a'.repeat(40), use: 'u', skills: [{ name: 'alpha', path: 'skills/alpha', desc: 'd' }], ...extra });

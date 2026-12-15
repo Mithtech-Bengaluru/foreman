@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2.2.7
+- `worker.mjs` compares every file a unit changed or committed with its owns list after the run; a file outside blocks the unit (owner 2026-12-15). It catches Bash and python writes the edit hook cannot see.
 - Windows support, merged 2026-12-15 (first labelled 2.2.4 on the GitHub copy):
   - Windows and Linux: the kit now installs and passes its gate on Windows; the Linux paths were already in place and stay unchanged.
   - `.gitattributes` keeps LF line endings on every OS. Windows git checked files out with CRLF, so `rules.mjs --check` and `skills.mjs docs --check` reported every generated file as stale.

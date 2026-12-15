@@ -17,6 +17,7 @@ import { KIT, readText, readJSON, exists, git, localConfig, IS_WIN, winQuote } f
 import { loadRouting, resolve, escalate, logRoute, floorIds } from '../lib/route.mjs';
 import { diskCheck } from '../lib/slots.mjs';
 import { check as healthCheck } from '../lib/health.mjs';
+import { strayFiles } from '../lib/guard.mjs';
 
 const [slug, unitArg, ...rest] = process.argv.slice(2);
 const flag = (k) => rest.includes(k) || unitArg === k;
@@ -118,6 +119,9 @@ fs.writeFileSync(path.join(wt, '.claude', 'owns.txt'), u.owns.concat(u.contracts
 fs.copyFileSync(path.join(briefsDir, `${u.unit}.md`), path.join(wt, '.claude', 'tasks', slug, 'brief.md'));
 
 logRoute({ cwd: root, program: slug, label: u.unit, model, effort: u.effort, reason: u.reason });
+// the unit's own changes start where its branch left the program branch (covers earlier runs too)
+const startHead = git(wt, 'rev-parse', 'HEAD').out;
+const unitBase = () => git(wt, 'merge-base', 'HEAD', `feat/${slug}`).out || startHead;
 // own build folder and capped build jobs per worktree (P02); the unit name for slot labels
 const childEnv = { ...process.env, CARGO_TARGET_DIR: path.join(wt, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', MITHTECH_UNIT: u.unit, MITHTECH_PROGRAM: slug };
 if (IS_WIN) fs.writeFileSync(sysFile, sysText);
@@ -143,11 +147,13 @@ child.on('close', (code) => {
   fs.rmSync(path.join(running, u.unit), { force: true });
   const wq = path.join(wt, '.claude', 'tasks', slug, 'questions.md');
   if (exists(wq)) { fs.mkdirSync(tasks, { recursive: true }); fs.appendFileSync(path.join(tasks, 'questions.md'), readText(wq)); fs.rmSync(wq); }
-  const status = paused ? 'paused-over-budget' : code === 0 ? 'finished' : `exit-${code}`;
+  const strays = strayFiles(wt, unitBase());
+  const status = strays.length ? 'owns-violation' : paused ? 'paused-over-budget' : code === 0 ? 'finished' : `exit-${code}`;
   fs.mkdirSync(tasks, { recursive: true });
   fs.appendFileSync(path.join(tasks, 'tokens.log'), `${new Date().toISOString()} | ${u.unit} | ${model}/${u.effort} | ${used} tokens (est ${u.tokens}) | $${cost.toFixed(3)} | ${status}\n`);
   const next = code !== 0 && !paused ? escalate(base, failures + 1, { routing, cfg }) : null;
   if (next) logRoute({ cwd: root, program: slug, label: u.unit, model: next.model, effort: next.effort, reason: `next run after failure ${failures + 1}: ${next.action}: ${next.reason}` });
-  if (paused) console.log(`${u.unit} | blocked | paused at ${used} tokens (150% of ${u.tokens}); ask: continue, simplify or stop | ${used} | budget`);
+  if (strays.length) { process.exitCode = 1; console.log(`${u.unit} | blocked | changed outside owns: ${strays.join(', ')}; review or revert before merge | ${used} | owns`); }
+  else if (paused) console.log(`${u.unit} | blocked | paused at ${used} tokens (150% of ${u.tokens}); ask: continue, simplify or stop | ${used} | budget`);
   else console.log(result.includes('|') ? result : `${u.unit} | ${code === 0 ? 'done' : 'blocked'} | ${result || 'no summary'}${next ? ` (next run: ${next.action} ${next.model.replace('claude-', '')}/${next.effort})` : ''} | ${used} | see questions.md`);
 });
