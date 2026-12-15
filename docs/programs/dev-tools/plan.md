@@ -11,11 +11,13 @@ Principle: scripts, git and the gate run the tools; no new rules. An instruction
 
 ## Steps
 1. Done in 2.5.0. Kit only, no install: quiet gate output with a log file; `test-changed`; pattern "rename across apps".
-2. This Mac: git rerere, Mergiraf as merge driver, ast-grep, the TypeScript and Python LSP plugins. Rust LSP later: rust-analyzer needs a lot of memory.
+2. Done on the MacBook Air 2026-12-15 (Mac mini not yet). This Mac: git rerere, Mergiraf as merge driver, ast-grep, the TypeScript and Python LSP plugins. Rust LSP later: rust-analyzer needs a lot of memory.
 3. A gate for each active repo. Then one pilot repo per stack: cargo-nextest, Lefthook with gitleaks, Ruff, Semgrep with a baseline, Squawk (PostgreSQL), Turborepo (JS repos with several packages).
 4. Own programs: TonalDepth screen generator (`docs/programs/tonaldepth-screen-generator/prompt.md`), Playwright screenshot comparison, GlitchTip, Uptime Kuma, restic with restore tests.
 - On demand: Knip and OSV-Scanner through `/mithtech:tidy`; Copier; Orval or openapi-typescript. Nice to have: mise, just, git-cliff, difftastic. Skip: Git Town, Graphite, Renovate.
-- Measure three typical small updates before step 2 and after each step. Drop a tool that saves nothing in two weeks.
+- Setup: Homebrew `mergiraf`, `ast-grep`, `pyright`; npm `typescript-language-server@6.1.0` with `typescript@5.9.3` (Homebrew's TypeScript 7 has no tsserver, so the language server fails with it). Merge driver in `~/.config/git/attributes` and the global git config; `package-lock.json` keeps git's own merge. Plugins `typescript-lsp` and `pyright-lsp` from `claude-plugins-official`.
+- Baseline before step 2 (`measure.py`; 40 turns with 1 to 5 edits, last 14 days, median / 75th percentile): 7 / 65 minutes (waits for the user count too), 8,272 / 25,309 output tokens, 53,046 / 111,648 new input tokens, 17 / 36 tool calls, 55,749 / 148,173 characters of tool output.
+- Measure small updates again after each step (next: 2026-12-29). Drop a tool that saves nothing in two weeks.
 
 ## Instructions and what replaces them
 | Instruction | Change | When |

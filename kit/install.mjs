@@ -62,6 +62,8 @@ const pluginVersion = () => readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed
 function installPlugin(update) {
   const known = readJSON(path.join(CLAUDE_DIR, 'plugins', 'known_marketplaces.json'), {});
   update = update || (pluginVersion() && pluginVersion() !== kitVersion()); // a stale cache needs an update, even on a plain run
+  // a dry run calls no plugin command: each one writes settings.json and the plugin cache
+  if (dry) return `plugin: ${!pluginVersion() ? 'would install' : update || !known[MKT] || !JSON.stringify(known[MKT]).replace(/\\\\/g, '/').includes(kitPathFwd) ? `would update ${pluginVersion()} -> ${kitVersion()}` : 'up to date'}`;
   let r;
   // a marketplace entry that points at another folder (an older kit clone) is replaced by this one
   const stale = known[MKT] && !JSON.stringify(known[MKT]).replace(/\\\\/g, '/').includes(kitPathFwd);

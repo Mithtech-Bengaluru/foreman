@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Fixed: `install.mjs --dry-run` updated the plugin for real. It now calls no plugin command.
+- Developer tools step 2: setup notes, baseline and `measure.py` in `docs/programs/dev-tools/`.
+
 ## 2.5.0
 Developer tools, step 1 (owner approved 2026-12-15; plan in `docs/programs/dev-tools/plan.md`).
 - `test-changed.mjs`: runs only the tests that belong to the changed files (Vitest, Jest, Cargo, pytest, Frappe). Frappe needs the bench's own checkout and a dev site.

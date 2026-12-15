@@ -534,6 +534,16 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('test-changed refuses a worktree the bench does not run', /not this checkout|bench would test/.test(tc(wt, ['--site', 'test.localhost']).stderr));
 }
 
+// a dry-run install writes nothing (it once updated the plugin for real)
+{
+  const dc = path.join(tmp, 'dryclaude'), binDir = path.join(tmp, 'drybin'), called = path.join(tmp, 'claude-called');
+  fs.mkdirSync(path.join(dc, 'plugins'), { recursive: true }); fs.mkdirSync(binDir);
+  fs.writeFileSync(path.join(binDir, 'claude'), `#!/bin/sh\necho "$*" >> "${called}"\n`); fs.chmodSync(path.join(binDir, 'claude'), 0o755);
+  fs.writeFileSync(path.join(dc, 'settings.json'), '{}\n');
+  const r = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--dry-run', '--coding-root', tmp], { env: { ...env, CLAUDE_CONFIG_DIR: dc, PATH: `${binDir}${path.delimiter}${process.env.PATH}` }, encoding: 'utf8' });
+  t('install --dry-run runs no plugin command and writes no file', r.status === 0 && /plugin: would install/.test(r.stdout) && !/plugin (marketplace|install|update)/.test(fs.existsSync(called) ? fs.readFileSync(called, 'utf8') : '') && fs.readFileSync(path.join(dc, 'settings.json'), 'utf8') === '{}\n' && !fs.existsSync(path.join(dc, 'CLAUDE.md')), r.stdout + r.stderr);
+}
+
 // tidy scan: reports, changes nothing
 {
   const tr = path.join(tmp, 'tidy'); fs.mkdirSync(tr);
