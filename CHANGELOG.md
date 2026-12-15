@@ -15,6 +15,8 @@
 - Foreman, What Claude reads here and Analytics, from local records only; `usage.mjs` reads only what is new. The guard writes a report-only log of asks and blocks, without command text.
 - Foreman navigation: grouped menu with counts, an address per screen, one Go to box (Ctrl or Cmd K), TonalDepth Select.
 - `rules.mjs retire` retires a lesson too; its id stays reserved.
+- Foreman problems: "Out of date" for generated copies (the kit block in the global CLAUDE.md, an installed kit behind the source, stale RULES.md or skill rule blocks); "Twice" for one sentence in two files Claude reads in the same session; STATE.md counts as an old handoff file.
+- Guard tests: force-push inside a here-doc, `ssh`, `eval` or `xargs`.
 - Skills: Frappe runs `dev-sync.mjs` after a DocType change and a full migrate only for patches, the gate and production; JS and Medusa run `typecheck.mjs` while building.
 
 ## 2.6.1

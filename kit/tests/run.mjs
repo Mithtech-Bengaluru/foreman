@@ -68,6 +68,18 @@ t('git -C repo push on main allowed', bash(`git -C ${repo} push`).code === 0);
 t('cd repo && git push on main allowed', bash(`cd ${repo} && git push`).code === 0);
 t('bash -c push to main allowed', bash('bash -c "git push origin main"').code === 0);
 t('bash -c force-push blocked', bash('bash -c "git push --force origin feat/x"').code === 2);
+// v2.6.2: force-push wrapped in a here-doc, ssh, eval or xargs
+t('here-doc to bash force-push blocked', bash("bash <<'EOF'\ngit push --force origin feat/x\nEOF").code === 2);
+t('here-doc to sh force-push blocked', bash('sh <<EOF\ngit push -f origin x\nEOF').code === 2);
+t('here-doc written to a file allowed', bash("cat <<'EOF' > notes.md\ngit push --force origin x\nEOF").code === 0);
+t('ssh force-push blocked', bash("ssh host 'git push --force origin x'").code === 2);
+t('ssh unquoted force-push blocked', bash('ssh host git push -f origin x').code === 2);
+t('ssh -i cd && force-with-lease blocked', bash('ssh -i key host "cd repo && git push --force-with-lease origin x"').code === 2);
+t('ssh plain command allowed', bash("ssh host 'git status'").code === 0);
+t('eval force-push blocked', bash("eval 'git push --force origin x'").code === 2);
+t('eval double-quoted force-push blocked', bash('eval "git push -f origin x"').code === 2);
+t('xargs force-push blocked', bash('echo x | xargs git push --force origin').code === 2);
+t('xargs -I force-push blocked', bash('xargs -I{} git push -f origin {} < b.txt').code === 2);
 t('push -uf blocked', bash('git push -uf origin feat/x').code === 2);
 t('push +refspec blocked', bash('git push origin +feat/x').code === 2);
 t('push refs/heads/main allowed', bash('git push origin HEAD:refs/heads/main').code === 0);
@@ -517,7 +529,11 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
 // Foreman: sandbox home and coding folder; the server answers only with its key, edits with a copy, and undoes
 {
   const fh = path.join(tmp, 'fmclaude'), fr = path.join(tmp, 'fmroot'), put = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
-  put(fr, 'shop/CLAUDE.md', '# Shop\n- Never touch a protected site (real data).\n');
+  put(fr, 'shop/CLAUDE.md', '# Shop\n- Never touch a protected site (real data).\n- Keep the coupon codes in the shop admin settings page.\n');
+  // the same sentence in a nested file (read together) and in another project (never read together); a kit block that no longer matches
+  put(fr, 'shop/web/CLAUDE.md', '# Web\n- Keep the coupon codes in the shop admin settings page.\n'); put(fr, 'other/CLAUDE.md', '# Other\n- Keep the coupon codes in the shop admin settings page.\n'); spawnSync('git', ['init', '-q', '-b', 'main', path.join(fr, 'other')]);
+  put(fr, 'shop/STATE.md', 'old state');
+  put(fh, 'CLAUDE.md', '# Mine\n<!-- mithtech-kit:start -->\n# Mithtech kit v0.0.1: an old block\n<!-- mithtech-kit:end -->\n');
   put(fr, 'shop/apps/x/CLAUDE.md', '# X\n- Coupons live in src/coupon.\n- Follow rule E13 for every sync.\n<!-- mithtech-kit:project skill=x v=1 -->\n- Follow rule E13 inside the kit block.\n<!-- mithtech-kit:end -->\n'); put(fr, 'shop/HANDOFF.md', 'old'); put(fr, 'shop/.env', 'SECRET=1'); spawnSync('git', ['init', '-q', '-b', 'main', path.join(fr, 'shop')]);
   put(fh, 'mithtech-kit.local.json', JSON.stringify({ codingRoot: fr, machine: 'test-mac', kitSource: '/nowhere' })); put(fh, 'settings.json', '{"permissions":{"allow":["Bash(x)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node /nowhere/gone-hook.mjs"}]}]}}'); put(fh, 'settings.local.json', '{ not json');
   put(fh, 'projects/-p/memory/MEMORY.md', '- [A](a.md) x\n- [B](b.md) y\n'); put(fh, 'projects/-p/memory/a.md', 'memory a');
@@ -572,6 +588,11 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const xf = path.join(fr, 'shop/apps/x/CLAUDE.md'), xwas = fs.readFileSync(xf, 'utf8'), xe = (await rq('GET', '/api/list')).j.entries.find((x) => x.place.endsWith('apps/x/CLAUDE.md')), xp = (await rq('GET', '/api/problems')).j.items.filter((p) => p.id === xe.id);
   const fpv = await rq('POST', '/api/fix', { id: xe.id }), fap = await rq('POST', '/api/fix', { id: xe.id, apply: true }), xnow = fs.readFileSync(xf, 'utf8'); await rq('POST', '/api/undo');
   t('fix: a retired rule line is shown first, then removed with a copy and undone; the kit block is never a problem', xp.length === 1 && xp[0].line === 3 && fpv.j.lines === 1 && fpv.j.preview[0].change[0].new === null && fs.readFileSync(xf, 'utf8') === xwas && fap.s === 200 && !xnow.includes('every sync') && xnow.includes('inside the kit block'), JSON.stringify([xp, fpv.j, fap.j]));
+  { const P2 = (await rq('GET', '/api/problems')).j.items, L2 = (await rq('GET', '/api/list')).j.entries, at = (n) => L2.find((x) => x.place.endsWith(n))?.id, tw = P2.filter((p) => p.kind === 'Twice');
+    const kb = L2.find((x) => x.type === 'Generated copy' && x.key === 'kit-block');
+    t('twice: the same sentence in files read together is flagged once; another project is not', tw.length === 1 && [at('shop/web/CLAUDE.md'), at('shop/CLAUDE.md')].includes(tw[0].id) && !P2.some((p) => p.id === at('other/CLAUDE.md')), JSON.stringify(tw));
+    t('generated copy: a kit block that differs from the installed kit is out of date', !!kb && kb.source === 'computer' && P2.some((p) => p.kind === 'Out of date' && p.id === kb.id) && !kb.edit, JSON.stringify(kb));
+    t('a STATE.md is an old handoff file', L2.some((x) => x.type === 'Old handoff' && x.place.endsWith('shop/STATE.md'))); }
   t('entries carry their source: kit, this computer or a project', list.find((x) => x.type === 'Rule').source === 'kit' && c.source === 'project' && list.find((x) => x.type === 'Permission').source === 'computer');
   const tc = (await rq('POST', '/api/tryCommand', { command: 'git push --force origin x' })).j, tc2 = (await rq('POST', '/api/tryCommand', { command: 'ls -la' })).j;
   t('try a command: the guard\'s own answer, nothing runs', tc.answer === 'Blocked' && tc.by === 'Kit guard' && /^Allowed/.test(tc2.answer), JSON.stringify([tc, tc2]));

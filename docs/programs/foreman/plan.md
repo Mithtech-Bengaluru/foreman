@@ -20,8 +20,9 @@ Saved 2026-12-15. Foreman is the kit's app: one product, one repo, one install (
 
 ## Not built yet
 1. Suggestions from other computers, only if the owner turns sharing on. Never through this repo: it is public.
-2. Flag generated copies that differ from their source (kit block in the global CLAUDE.md, RULES.md, skill rule blocks, an installed kit older than the source); the same instruction in two places when neither is a kit rule; STATE files beside HANDOFF and STATUS.
-3. Not tested: Windows, Linux, the shortcut on a real Desktop, `dev-sync.mjs` on a real site (only `--dry-run`), a plugin or MCP removal with the real `claude` program, the review page in Foreman with Mermaid, phones and narrow windows, keyboard-only use.
+2. Not tested: Windows, Linux, the shortcut on a real Desktop, `dev-sync.mjs` on a real site (only `--dry-run`), a plugin or MCP removal with the real `claude` program, the review page in Foreman with Mermaid, phones and narrow windows, keyboard-only use.
+
+## Built 2026-12-15 (later): "Out of date" for generated copies, "Twice" for one sentence in two files read together, STATE.md as an old handoff.
 
 ## Built 2026-12-15 after the owner approved both wireframes (points 1 to 7 below; point 8 waits)
 - Instructions: three sources, combined filters, Fix with preview and undo, hooks and blockers problems with a command tester, a view per type. What Claude reads here. Analytics from `usage.mjs` (an index that reads only new records). Lesson proposals; `rules.mjs retire` works for lessons. The guard keeps a report-only log of asks and blocks (`guard.jsonl`).

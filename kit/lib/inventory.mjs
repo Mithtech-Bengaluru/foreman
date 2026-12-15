@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { KIT, HOME, CLAUDE_DIR, exists, readText, readJSON, localConfig, git } from './common.mjs';
 import { secretWhy } from './guard.mjs';
 import { findRepos } from './git.mjs';
@@ -60,7 +61,7 @@ export function inventory({ cfg = localConfig() } = {}) {
     let mtime = 0; try { mtime = file ? fs.statSync(file).mtimeMs : 0; } catch { /* gone */ }
     // source: the kit, this computer (your own files, settings, things from outside), or one project
     const source = o.source || (file && file.startsWith(kit + path.sep) ? 'kit' : o.project && o.project !== 'mithtech-kit' ? 'project' : o.project === 'mithtech-kit' && !file?.startsWith(kit + path.sep) && type !== 'Rule' && type !== 'Lesson' ? 'project' : 'computer');
-    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', copy: o.copy || '', key: o.key || '', skill: o.skill || '', source, mtime, text });
+    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', stale: o.stale || [], copy: o.copy || '', key: o.key || '', skill: o.skill || '', source, mtime, text });
   };
 
   // kit rules and lessons, by category
@@ -85,6 +86,22 @@ export function inventory({ cfg = localConfig() } = {}) {
   if (root) add('Project file', 'start', 'Coding folder: rules for every project in it', path.join(root, 'CLAUDE.md'), { edit: true });
   const md = path.join(CLAUDE_DIR, 'CLAUDE.md'), own = readText(md).replace(/<!-- mithtech-kit:start -->[\s\S]*?<!-- mithtech-kit:end -->/, '').trim();
   if (own) add('Project file', 'start', 'Your own global instructions', md, { text: own, note: 'The kit block in this file is generated and not shown here.' });
+  // generated copies: the kit block in the global CLAUDE.md (from the installed kit), and in the source checkout RULES.md and skill rule blocks
+  const KS = '<!-- mithtech-kit:start -->', KE = '<!-- mithtech-kit:end -->', full = readText(md), ks = full.indexOf(KS), ke = full.indexOf(KE);
+  const inst = cfg.kitPath && exists(path.join(cfg.kitPath, 'kit', 'VERSION')) ? path.resolve(cfg.kitPath) : path.dirname(KIT);
+  if (ks >= 0 && ke > ks) {
+    const ver = readText(path.join(inst, 'kit', 'VERSION')).trim(), sv = src && src !== inst ? readText(path.join(src, 'kit', 'VERSION')).trim() : '';
+    let tpl = readText(path.join(inst, 'kit', 'templates', 'global-CLAUDE.md')).replaceAll('{{KIT}}', `${inst.replace(/\\/g, '/')}/kit`).replaceAll('{{VERSION}}', ver);
+    if (cfg.codingRoot) tpl = tpl.replaceAll('<coding root>', cfg.codingRoot.replace(/\\/g, '/'));
+    const have = full.slice(ks + KS.length, ke).trim(), stale = [];
+    if (tpl.trim() && have !== tpl.trim()) stale.push('Differs from the installed kit. Run install.mjs again');
+    if (sv && ver && sv !== ver) stale.push(`The installed kit is ${ver}; the source is ${sv}. Update this computer`);
+    add('Generated copy', 'start', 'Kit block in your global instructions', md, { text: have, key: 'kit-block', stale, note: 'Made by install.mjs from the kit rules. Change the rule, not this block.' });
+  }
+  if (src) {
+    const r = spawnSync(process.execPath, [path.join(src, 'kit', 'scripts', 'rules.mjs'), '--check'], { cwd: src, encoding: 'utf8', timeout: 20000 });
+    for (const f of ((r.stderr || '').match(/^stale: (.*?) \(run/m)?.[1] || '').split(', ').filter(Boolean)) add('Generated copy', 'needed', f, path.join(src, f), { project: 'mithtech-kit', source: 'kit', key: 'gen', stale: ['Differs from kit/rules and kit/lessons. Run node kit/scripts/rules.mjs'], note: 'Made by rules.mjs. Change kit/rules or kit/lessons, not this file.' });
+  }
   const set = readJSON(path.join(CLAUDE_DIR, 'settings.json'), {}), setText = readText(path.join(CLAUDE_DIR, 'settings.json')).split('\n');
   for (const [k, n] of [['deny', 'Always blocked'], ['ask', 'Asks first'], ['allow', 'Runs without asking']]) { const l = set.permissions?.[k] || []; add('Permission', 'machine', `${n}: ${l.length} entries`, path.join(CLAUDE_DIR, 'settings.json'), { text: l.join('\n'), key: k, line: setText.findIndex((x) => x.includes(`"${k}"`)) + 1 || null, by: 'Claude Code' }); }
   for (const [ev, l] of Object.entries(set.hooks || {})) for (const [i, h] of l.entries()) add('Hook', 'machine', `${ev}: ${h.matcher || 'everything'}`, path.join(CLAUDE_DIR, 'settings.json'), { text: `Runs a program before or after a step. ${h.hooks?.length || 0} command(s).`, key: `${ev}${i}`, by: 'Claude Code' });
@@ -129,7 +146,7 @@ export function inventory({ cfg = localConfig() } = {}) {
       else if (/\/\.githooks\/|\/\.husky\/[^_.]/.test(rel)) add('Hook', 'machine', `Git: ${e.name} (${pr})`, p, { ...o, edit: false, by: 'git' });
       else if (e.name === '.mcp.json') mcp(readJSON(p, {}).mcpServers, p, 'Only in this project.', pr);
       else if (e.name === 'STATUS.md') add('Status', 'state', rel, p, o);
-      else if (e.name === 'HANDOFF.md' || /\/pending_work\/.*\.md$/.test(rel)) add('Old handoff', 'state', rel, p, o);
+      else if (/^(HANDOFF|STATE)\.md$/.test(e.name) || /\/pending_work\/.*\.md$/.test(rel)) add('Old handoff', 'state', rel, p, o);
       else if (/docs\/programs\/[^/]+\/(plan\.md|briefs\/.*\.md)$/.test(rel)) add('Plan or brief', 'state', rel, p, { ...o, edit: false, note: 'Work notes of a program.' });
     }
   };
@@ -137,7 +154,7 @@ export function inventory({ cfg = localConfig() } = {}) {
   return { entries: out, projects, root, source: src, show };
 }
 
-// repeats, conflicts, retired ids and long files
+// repeats, conflicts, retired ids, long files, the same sentence in two files, and generated copies out of date
 export function problems(inv) {
   const out = [], rules = inv.entries.filter((e) => e.type === 'Rule'), C = readJSON(path.join(KIT, 'conflicts.json'), { rules: [] }).rules;
   const norm = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' '));
@@ -145,7 +162,9 @@ export function problems(inv) {
   const rs = rules.flatMap((r) => cut(r.text).map((s) => [r.key, norm(s)]));
   const same = (a, b) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
   const gone = new Map([...readText(path.join(inv.source || path.dirname(KIT), 'kit', 'rules', 'RETIRED.md')).matchAll(/^- ([A-Z]+\d+): (.*)$/gm)].map((m) => [m[1], m[2]]));
+  const seen = new Map(); // sentence -> first place it was found, for "Twice"
   for (const e of inv.entries) {
+    for (const why of e.stale || []) out.push({ kind: 'Out of date', id: e.id, text: why, save: 0 });
     if (!['Project file', 'Path rule', 'Memory', 'Other AI tools'].includes(e.type)) { if (e.type === 'Status' && e.text.trimEnd().split('\n').length > 40) out.push({ kind: 'Too long', id: e.id, text: `${e.text.trimEnd().split('\n').length} lines; about 30 is the aim`, save: 0 }); continue; }
     const at = e.text.split('\n'); let inKit = false;
     at.forEach((l, i) => {
@@ -153,11 +172,20 @@ export function problems(inv) {
       if (/<!-- mithtech-kit(:start| |:project)/.test(l)) inKit = true; if (inKit) { if (l.includes('<!-- mithtech-kit:end -->')) inKit = false; return; }
       for (const m of l.matchAll(/\brules? ([A-Z]\d\d)\b/g)) if (gone.has(m[1]) && !rules.some((r) => r.key === m[1])) out.push({ kind: 'Outdated', id: e.id, line: i + 1, text: `Names rule ${m[1]}, which is retired: ${gone.get(m[1])}`, quote: l.trim().slice(0, 200), save: 0 });
       for (const c of C) if (c.scopes.includes(e.type === 'Memory' ? 'memory' : 'claude_md') && new RegExp(c.re, 'i').test(l.replace(/\[\[[^\]]*\]\]|`[^`]*`/g, ''))) out.push({ kind: 'Conflict', id: e.id, line: i + 1, rule: c.rule, text: `May contradict rule ${c.rule}`, quote: l.trim().slice(0, 200), save: 0 });
-      if (words(l) > 5) for (const s of cut(l)) { const n = norm(s), hit = rs.find(([, r]) => same(n, r) > 0.7); if (hit) { out.push({ kind: 'Repeat', id: e.id, line: i + 1, rule: hit[0], text: `Says the same as rule ${hit[0]}`, quote: l.trim().slice(0, 200), save: words(s) }); break; } }
+      if (words(l) > 5) for (const s of cut(l)) {
+        const n = norm(s), hit = rs.find(([, r]) => same(n, r) > 0.7);
+        if (hit) { out.push({ kind: 'Repeat', id: e.id, line: i + 1, rule: hit[0], text: `Says the same as rule ${hit[0]}`, quote: l.trim().slice(0, 200), save: words(s) }); break; }
+        // the same sentence in two files Claude reads in one session; copies for other AI tools and two memories (the memory merge) are left out
+        if (e.type === 'Other AI tools') continue;
+        const k = [...n].sort().join(' '), me = { id: e.id, place: e.place, when: e.when, type: e.type, project: e.project, dir: path.dirname(e.file || '') }, l0 = seen.get(k) || [];
+        const together = (a) => a.id !== e.id && !(a.type === 'Memory' && e.type === 'Memory') && (a.when === 'start' || e.when === 'start' || (a.project === e.project && (a.type === 'Memory' || e.type === 'Memory' || me.dir.startsWith(a.dir + path.sep) || a.dir.startsWith(me.dir + path.sep) || a.dir === me.dir)));
+        const first = l0.find(together); l0.push(me); seen.set(k, l0);
+        if (first) { out.push({ kind: 'Twice', id: e.id, line: i + 1, text: `Also in ${first.place}. Keep it in one place`, quote: l.trim().slice(0, 200), save: words(s) }); break; }
+      }
     });
     if (e.type === 'Project file' && e.words > 1000) out.push({ kind: 'Too long', id: e.id, text: `${e.words} words, read in every session there`, save: e.words - 600 });
   }
-  const rank = { Conflict: 0, Repeat: 1, Outdated: 2, 'Too long': 3 };
+  const rank = { Conflict: 0, 'Out of date': 1, Repeat: 2, Twice: 3, Outdated: 4, 'Too long': 5 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.save - a.save);
 }
 
