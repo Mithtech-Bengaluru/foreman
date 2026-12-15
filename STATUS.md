@@ -17,7 +17,7 @@
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 - Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
-- **Foreman** (the kit's app): seven screens work; Work, AI and models, and removing non-kit things are open. Plan, overlaps and timing: `docs/programs/foreman/plan.md`. Start: `node kit/foreman.mjs`.
+- **Foreman**: nine screens work, including Work, and AI and models; removal of skills, plugins and MCP servers from outside the kit; a start shortcut. 10 of 11 overlaps settled. Committed, not pushed; tested on macOS only. Owner: approve the wireframe (`docs/programs/foreman/preview.html`) and answer the open points in `docs/programs/foreman/plan.md`.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.

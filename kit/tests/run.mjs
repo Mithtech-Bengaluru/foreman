@@ -568,6 +568,8 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const rv0 = await fetch(`${base}/review?s=p1`), rv1 = await fetch(`${base}/review?s=p1`, { headers: { cookie: `foreman=${k}` } }), rvh = await rv1.text();
   const ap = await rq('POST', '/api/review', { program: 'p1', gate: 'G1', module: 'm', decision: 'Approved', text: '' }), apx = await rq('POST', '/api/review', { program: 'nope', gate: 'G1', module: 'm', decision: 'Approved' });
   t('review in Foreman: needs the key, pins its script, writes approvals.md as review.mjs does', rv0.status === 403 && rv1.status === 200 && /sha256-/.test(rv1.headers.get('content-security-policy')) && rvh.includes('"x-foreman"') && ap.s === 200 && apx.s === 400 && /\| G1 \| m \| G1\.md@\w+ \| Approved/.test(fs.readFileSync(path.join(shop, 'docs/programs/p1/approvals.md'), 'utf8')), JSON.stringify([rv0.status, rv1.status, ap, apx]));
+  const again = spawnSync(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', String(port)], { env: e, encoding: 'utf8', timeout: 15000 });
+  t('foreman: a second start opens the running one instead of failing', again.status === 0 && again.stdout.includes(`open already: ${base}/?k=${k}`), again.stdout + again.stderr);
   if (!IS_WIN_T) {
     const os1 = (await rq('GET', '/api/outsiders')).j.items, sk = os1.find((x) => x.name === 'outside'), vault = os1.find((x) => x.name === 'vault');
     t('outsiders: lists a skill and an MCP server from outside, never the kit\'s own', !!sk && !!vault && !os1.some((x) => x.name === 'minimax'), JSON.stringify(os1));
@@ -582,6 +584,17 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('workflow screen: every rule it names still exists (the rules stay the source)', !gone.length, gone.join());
   const ST = await import(pathToFileURL(path.join(KIT, 'lib', 'site.mjs')).href), sc = { protectedSites: ['live.localhost'], devSites: ['named-dev'] };
   t('sites: one owner; a protected site is never a dev site, even when its name looks like one', !ST.isDevSite('live.localhost', sc) && ST.isDevSite('a.localhost', sc) && ST.isDevSite('named-dev', sc) && !ST.isDevSite('erp.example.com', sc) && ST.protectedSites(sc).includes('live.localhost'));
+}
+
+// Foreman shortcut: one file per system, found by the uninstaller, never someone else's file
+{
+  const SC = await import(pathToFileURL(path.join(KIT, 'lib', 'shortcut.mjs')).href), sh = path.join(tmp, 'schome'), kitDir = path.join(tmp, 'sc kit', 'kit');
+  const mac = SC.makeShortcut({ home: sh, kit: kitDir, node: '/usr/bin/node-x', platform: 'darwin' }), lin = SC.makeShortcut({ home: sh, kit: kitDir, node: '/usr/bin/node-x', platform: 'linux' });
+  const mt = fs.readFileSync(mac, 'utf8'), lt = fs.readFileSync(lin, 'utf8'), wt2 = SC.shortcutText({ foreman: 'C:\\k\\kit\\foreman.mjs', node: 'C:\\node\\node.exe', platform: 'win32' });
+  t('shortcut: macOS and Linux files start Foreman with node from PATH, else the installing node', mac.endsWith('Desktop/Foreman.command') && (IS_WIN_T || (fs.statSync(mac).mode & 0o111) !== 0) && mt.includes(`exec node '${path.join(kitDir, 'foreman.mjs')}'`) && mt.includes("exec '/usr/bin/node-x'") && spawnSync('sh', ['-n', mac]).status === 0 && /^Exec=sh -c "if command -v node/m.test(lt) && /Terminal=true/.test(lt), mt + lt);
+  t('shortcut: the Windows file falls back to the installing node and keeps its window', /if %errorlevel%==0 \(node "C:\\k\\kit\\foreman.mjs"\) else \("C:\\node\\node.exe"/.test(wt2) && wt2.includes('\r\npause'), wt2);
+  fs.writeFileSync(path.join(sh, 'other.command'), 'x'); const r1 = SC.removeShortcut({ home: sh, platform: 'darwin' }); fs.writeFileSync(mac, 'not ours'); const r2 = SC.removeShortcut({ home: sh, platform: 'darwin' });
+  t('shortcut: uninstall removes ours and leaves a file that is not', r1 === mac && r2 === null && fs.existsSync(mac));
 }
 
 // clean-install.py, in a sandbox home with a stand-in kit repo

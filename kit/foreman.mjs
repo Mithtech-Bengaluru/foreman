@@ -246,11 +246,19 @@ const server = http.createServer(async (req, res) => {
     return send(404, 'text/plain', 'not found');
   } catch (e) { return json(400, { error: e.message }); }
 });
-server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Foreman: port ${port} is in use. It may be open already; else use --port <number>` : e.message); process.exit(1); });
+// the address of a running Foreman, readable only by this user: a second start (a double-click) opens it again
+const RUNNING = path.join(CLAUDE_DIR, 'mithtech-kit', 'foreman.url');
+const browse = (url) => { if (process.argv.includes('--no-open')) return; const c = process.platform === 'darwin' ? ['open', [url]] : IS_WIN ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); };
+server.on('error', (e) => {
+  const was = e.code === 'EADDRINUSE' && readText(RUNNING).trim();
+  if (was && new URL(was).port === String(port)) { console.log(`Foreman is open already: ${was}`); browse(was); setTimeout(() => process.exit(0), 1500); return; }
+  console.error(e.code === 'EADDRINUSE' ? `Foreman: port ${port} is in use by another program. Use --port <number>` : e.message); process.exit(1);
+});
 server.listen(port, '127.0.0.1', () => {
   const url = `http://127.0.0.1:${port}/?k=${key}`;
-  console.log(`Foreman ${kitVersion()} is open at ${url}\nKeep this window open. Ctrl-C stops it.`);
-  if (!process.argv.includes('--no-open')) { const c = process.platform === 'darwin' ? ['open', [url]] : IS_WIN ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }
+  try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); fs.writeFileSync(RUNNING, `${url}\n`, { mode: 0o600 }); } catch { /* the start works without it */ }
+  console.log(`Foreman ${kitVersion()} is open at ${url}\nKeep this window open. Closing it, or Ctrl-C, stops Foreman.`);
+  browse(url);
 });
-process.on('exit', () => { for (const j of jobs.values()) j.stop(); });
+process.on('exit', () => { for (const j of jobs.values()) j.stop(); try { if (readText(RUNNING).includes(key)) fs.rmSync(RUNNING); } catch { /* gone */ } });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));

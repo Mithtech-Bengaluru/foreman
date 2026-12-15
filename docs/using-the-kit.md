@@ -74,7 +74,9 @@ Example requests:
 - "The invoice total is wrong when a discount is applied. Find the cause and fix it."
 - "Plan a service-contract module before you build anything."
 
-**Foreman.** This opens the kit in your browser: every instruction, suggestions for faster work, scripts, tools and cleanup. It runs on your computer only. Ctrl-C in the terminal stops it.
+**Foreman.** This opens the kit in your browser: the work in every project, every instruction, which AI model and helper Claude uses for what, suggestions for faster work, scripts, tools and cleanup. It runs on your computer only.
+
+To start it, double-click **Foreman** on the Desktop (macOS: `Foreman.command`, Windows: `Foreman.cmd`) or in the app menu (Linux). The installer puts it there. A window opens with Foreman's address; closing that window stops Foreman. A second double-click opens the running Foreman again. In a terminal:
 
 ```bash
 node ~/mithtech-kit/kit/foreman.mjs

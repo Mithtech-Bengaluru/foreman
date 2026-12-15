@@ -10,47 +10,41 @@ Saved 2026-12-15. Foreman is the kit's app: one product, one repo, one install (
 - Show and remove things that do not come from the kit. Show what was going on and what is pending in every project, and which projects and worktrees need cleanup.
 - Control MiniMax and other AI agents: which one, for what, when, with which model.
 
-## Built and tested on macOS (398 tests)
-- `kit/foreman.mjs` (server, commands `report`, `suggest`, `accepted`, `done`), `kit/foreman/` (page), `kit/lib/inventory.mjs`, `insights.mjs`, `suggestions.mjs`, `runs.mjs`, `site.mjs`, skill `suggest`.
-- Screens: Home, Instructions (six ways to sort, edit, move, retire, remove, undo), Suggestions, Workflow, Time and tokens, Scripts and tools, Clean up.
-- `rules.mjs edit` and `rename`; `tidy.mjs --json` and `--pick`; `devtools.mjs` on Linux.
-- Faster tests: `test-changed.mjs` runs side by side, sets up a Frappe app once and skips a run that passed on the same code; a worked-out gate runs lint and types first, side by side. `dev-sync.mjs` loads changed Frappe documents without a full migrate.
+## Built and tested on macOS (413 tests)
+- `kit/foreman.mjs` (server, commands `report`, `suggest`, `accepted`, `done`, `work`), `kit/foreman/` (page), `kit/lib/inventory.mjs`, `insights.mjs`, `suggestions.mjs`, `runs.mjs`, `site.mjs`, `work.mjs`, `agents.mjs`, `outsiders.mjs`, `approvals.mjs`, `programs.mjs`, `shortcut.mjs`, skill `suggest`.
+- Screens: Home, Work, Instructions (six ways to sort, edit, move, retire, remove, undo), Suggestions, Workflow, AI and models, Time and tokens, Scripts and tools, Clean up (with "Not from the kit"). Wireframe of the new screens: `preview.html` (made-up data).
+- Work: 157 repos on the first Mac in about 6 s, cached 5 minutes. Quiet projects (nothing open, no work for 30 days) are folded away.
+- AI and models: choices live under `agents` in the local config. Claude obeys: the session-start `agents:` line, and `minimax.mjs` exits 3 for a use that is off.
+- Removal: a skill moves to `~/.claude/skills/.trash` (a synced one also goes into `skillsExclude`, so only this computer drops it); a plugin keeps its install line; an MCP server keeps its settings without secret values, in `~/.claude/mithtech-kit/removed/`.
+- Start without a terminal: the installer makes a shortcut; a second start opens the running Foreman.
 
 ## Not built yet
-1. **Work** screen: every project with branch, uncommitted and unpushed work, stashes, worktrees, unmerged branches, last commit, the Now and Next of its STATUS.md, running programs, and recent Claude sessions (transcripts hold `custom-title` and `last-prompt` lines). Actions: open the project, go to Clean up.
-2. **AI and models** screen: Claude routes from `kit/routing.json` (work, model, effort), editable in the source checkout and checked with `route.mjs --check`, then `--sync-agents`. MiniMax on or off, and per use (copy, images, video, music, SEO, search), with its setup state; on the first Mac it is not set up (`minimax.envFile` is missing). Other agents found on the computer (programs and apps), each with on or off and a "use it for" text. Keep choices in the local config under `agents`. Claude must obey them: the session-start hook prints one line, and `minimax.mjs` refuses a use that is off.
-3. Removing non-kit things: installed skills (move to the edits folder; a synced one needs `skills.mjs remove`), plugins (`claude plugin uninstall`), MCP servers.
-4. Cleanup across all projects at once: a list first, removal per project.
-5. Suggestions from other computers, only if the owner turns sharing on. Never through this repo: it is public.
-6. A desktop shortcut or a simple start command for people who do not use a terminal.
-7. From the owner's earlier brief on the other Mac (2026-12-15, "instructions manager", now part of Foreman):
-   - Flag generated copies that differ from their source: the kit block in the global CLAUDE.md, RULES.md, the rule blocks in skills (`rules.mjs --check` finds them), and an installed kit that is older than the source.
-   - Flag the same instruction in two places when neither is a kit rule, for example two project files or a memory and a project file. `problems()` compares with kit rules only.
-   - List STATE files beside HANDOFF and STATUS files.
-8. Not tested: Windows, Linux, `dev-sync.mjs` on a real site (only `--dry-run`), phones and narrow windows, keyboard-only use.
+1. Suggestions from other computers, only if the owner turns sharing on. Never through this repo: it is public.
+2. Flag generated copies that differ from their source (kit block in the global CLAUDE.md, RULES.md, skill rule blocks, an installed kit older than the source); the same instruction in two places when neither is a kit rule; STATE files beside HANDOFF and STATUS.
+3. Not tested: Windows, Linux, the shortcut on a real Desktop, `dev-sync.mjs` on a real site (only `--dry-run`), a plugin or MCP removal with the real `claude` program, the review page in Foreman with Mermaid, phones and narrow windows, keyboard-only use.
 
-## Overlaps to settle (check each before cutting)
-| Overlap | Suggested owner |
+## Overlaps
+| Overlap | Now |
 |---|---|
-| `review.mjs` has its own server and page for approvals | Foreman shows the packs and "Approve everything"; keep its file format |
-| `tidy.mjs rules` and `inventory.mjs problems()` find the same repeats and retired ids | `problems()`; tidy calls it |
-| `conflicts.mjs` lists instruction files itself | `inventory()` |
-| `programs.mjs pending` and the Work screen | One function, two outputs |
-| `install.mjs --doctor`, `devtools.mjs` and the Tools screen | Doctor stays the check; Foreman shows its result |
-| ccusage and the token numbers in `insights.mjs` | Keep one; ccusage also shows cost |
-| `update.mjs`, `install.mjs --update`, `clean-install.py`, `maintain.mjs`, `ship.mjs` | One way to update, one way to release. Needs the tag and signing decision |
-| Frappe skill says `bench migrate`; `dev-sync.mjs` is faster | Sync while building, migrate for patches, the gate and production |
-| Cleanup wording in orchestrate, consolidate and tidy | `tidy.mjs` does the work; the skills only say when |
-| Guard site rules and `site.mjs` | One function for both |
-| The Workflow screen (`workflow.json`) repeats E04, P09 and P16 | Keep the rules as the source; a test should fail when a named rule is gone |
+| `review.mjs` has its own server and page | Done: logic in `lib/approvals.mjs`; Foreman serves the page behind its key; `review.mjs` stays a thin command; same file format |
+| `tidy.mjs rules` and `problems()` | Done: tidy calls `problems()` |
+| `conflicts.mjs` lists instruction files itself | Done: `userFiles()` in `inventory.mjs`, same files as before |
+| `programs.mjs pending` and the Work screen | Done: `lib/programs.mjs` |
+| `install.mjs --doctor`, `devtools.mjs` and the Tools screen | Checked: no repeat. Doctor checks the kit, devtools the tools; the Tools screen shows both |
+| ccusage and `insights.mjs` | Done: insights owns tokens; ccusage is the "Cost per day" button only (owner to confirm) |
+| `update.mjs`, `install.mjs --update`, `clean-install.py`, `maintain.mjs`, `ship.mjs` | Open: needs the tag and signing decision |
+| Frappe skill `bench migrate` and `dev-sync.mjs` | Done: sync while building; migrate for patches, the gate and production |
+| Cleanup wording in orchestrate, consolidate and tidy | Done: `tidy.mjs --pick` does the removal; the skills say when |
+| Guard site rules and `site.mjs` | Done: `site.mjs` owns them |
+| Workflow screen repeats E04, P09 and P16 | Done: a test fails when a named rule is gone |
 
 ## When each tool runs
 | Moment | What runs | Who starts it | Wired today |
 |---|---|---|---|
 | Session start | Skill to load, STATUS.md | Hook | Yes |
 | Finding code | Code navigation, index | Claude | Yes |
-| While building | `typecheck.mjs`, `test-changed.mjs` | Claude | Worker file only; not in the stack skills |
-| After a DocType change | `dev-sync.mjs` | Claude | No |
+| While building | `typecheck.mjs`, `test-changed.mjs` | Claude | Yes: worker file and every stack skill |
+| After a DocType change | `dev-sync.mjs` | Claude | Yes: Frappe skill and worker file |
 | Rename in many places | ast-grep recipe | Claude | Yes, pattern |
 | A screen changed | `screens.mjs` | Claude | Rule U01 |
 | A merge | Mergiraf, rerere | Git | Yes |

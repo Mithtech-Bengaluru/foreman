@@ -8,7 +8,7 @@
 //   --apply-conflicts                   apply the conflict scan's line rewrites (default: report only)
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
-// Options: --no-tools (skip the developer tools), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
+// Options: --no-tools (skip the developer tools), --no-shortcut (no Foreman shortcut), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
 //   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -22,6 +22,7 @@ import { scanConflicts } from './lib/conflicts.mjs';
 import { checkRouting } from './lib/route.mjs';
 import * as LS from './lib/git.mjs';
 import { helperList } from './scripts/gh-credential.mjs';
+import { makeShortcut, removeShortcut } from './lib/shortcut.mjs';
 
 const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
@@ -344,6 +345,7 @@ function uninstall() {
     if (!rest && m.created.includes(GLOBAL_MD)) fs.rmSync(GLOBAL_MD); else fs.writeFileSync(GLOBAL_MD, rest + '\n');
   }
   if (exists(LOCAL_CFG)) fs.rmSync(LOCAL_CFG);
+  if (!process.env.MITHTECH_NO_BACKGROUND) removeShortcut({ home: HOME });
   return [`kit removed: plugin, ${Object.values(m.added || {}).flat().length} permission rule(s), CLAUDE.md block. No older settings file is restored.`, 'Backups (*.bak-<date>) are kept. Restart Claude Code.'];
 }
 
@@ -371,6 +373,13 @@ function devTools() {
   return (r.stdout || '').split('\n').filter((l) => /^(FAILED|later|skipped|developer tools)/.test(l)).join('\n') || 'developer tools: did not run';
 }
 
+// ---------- a Foreman shortcut for people who do not use a terminal ----------
+// Off: --no-shortcut, or shortcut: false in the local config. The tests set MITHTECH_NO_BACKGROUND.
+function shortcut(cfg) {
+  if (dry || has('--no-shortcut') || cfg.shortcut === false || process.env.MITHTECH_NO_BACKGROUND) return 'Foreman shortcut: not made';
+  try { return `Foreman shortcut: ${makeShortcut({ home: HOME, kit: KIT })} (double-click it to open Foreman)`; } catch (e) { return `Foreman shortcut: not made (${e.message})`; }
+}
+
 // ---------- main ----------
 const nodeMajor = Number(process.versions.node.split('.')[0]);
 if (nodeMajor < 20) { console.error(`Node ${process.versions.node} is too old; install Node 20 or newer.`); process.exit(1); }
@@ -389,6 +398,7 @@ else {
   out.push(machineSetup(cfg));
   out.push(skillSync());
   out.push(devTools());
+  out.push(shortcut(cfg));
 }
 if (!quiet || out.some((l) => l.startsWith('FAIL'))) console.log(out.join('\n'));
 if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--update-projects') && !quiet) {

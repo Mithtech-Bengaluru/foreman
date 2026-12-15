@@ -5,6 +5,12 @@
 - `test-changed.mjs`: runners side by side, one app setup for several Frappe modules, no second run on the same code (`--again`), `--failfast`. Worked-out gates run lint and types first, side by side.
 - `dev-sync.mjs`: loads changed Frappe documents and fixtures into a dev site without a full migrate.
 - `rules.mjs edit` and `rename`. `tidy.mjs --json` and `--pick`. Developer tools on Linux (Homebrew, uv or cargo).
+- Foreman, Work: every project, kit or not, with branch, unsaved and unpushed work, worktrees, STATUS.md Now and Next, what waits for you, programs and recent Claude sessions; which projects need cleanup. Programs open their review page inside Foreman.
+- Foreman, AI and models: model and effort per kind of work (`routing.json`, checked, agents synced), MiniMax on or off per use, other AI helpers on the computer with what each is for. Claude follows it: the session start prints one `agents:` line, and `minimax.mjs` refuses a use that is off (E36).
+- Foreman, Clean up: remove skills, plugins and MCP servers that do not come from the kit, with a copy kept (secret values are not copied).
+- Start Foreman without a terminal: the installer adds a shortcut (macOS and Windows Desktop, Linux app menu); `--no-shortcut` skips it.
+- Overlaps settled: `site.mjs` owns the site rules of the guard; `tidy.mjs rules` uses `problems()`; `conflicts.mjs` reads `userFiles()`; review logic is in `lib/approvals.mjs`; `programs.mjs pending` and Work share `lib/programs.mjs`.
+- Skills: Frappe runs `dev-sync.mjs` after a DocType change and a full migrate only for patches, the gate and production; JS and Medusa run `typecheck.mjs` while building.
 
 ## 2.6.1
 - `clean-install.py` (macOS, Linux, Windows; Python standard library only): removes an old kit and installs the current one. It previews first, asks once, keeps copies in `~/.claude/mithtech-kit-old`, and keeps your own rules, memories and local settings. Old kit folders with unsaved or unpushed work stay.
