@@ -1,6 +1,6 @@
 # Using the Mithtech kit
 
-This guide covers kit 2.6.0. It is for anyone who builds with Claude Code at Mithtech.
+This guide covers kit 2.6.1. It is for anyone who builds with Claude Code at Mithtech.
 In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/mithtech-kit/kit`.
 
 ## 1. What the kit does
@@ -39,6 +39,18 @@ Then:
 
 ```bash
 node ~/mithtech-kit/kit/install.mjs --doctor
+```
+
+**Replace an old kit.** This script removes what older kits left and installs the current one. It needs Python 3.8 or later, git and Node 20 or later. It keeps your own rules, memories and settings. On Windows, type `python` instead of `python3`.
+
+```bash
+python3 ~/mithtech-kit/clean-install.py
+```
+
+That only shows what would change. To do it, close Claude Code, then run:
+
+```bash
+python3 ~/mithtech-kit/clean-install.py --apply
 ```
 
 A new session in a repo should start with a line like `project: <name> | stack: <stack> | branch: main | skill: mithtech:<skill>`. The project's `STATUS.md` follows it.
@@ -91,6 +103,14 @@ Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch in
 Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy.
 
 **Tidy a project:** type `/mithtech:tidy`. Add an area to limit it: `work` (branches, worktrees), `rules` (AI instructions, old handoff files), `deps`, `disk` or `lessons`. A script looks for leftovers, then Claude asks before each change. Claude never starts this by itself.
+
+**Tidy without Claude.** This uses no tokens. Run it in a terminal, in the project folder. It asks before each step and removes only merged branches, clean worktrees, build folders, old Rust builds and old kit copies:
+
+```bash
+node ~/mithtech-kit/kit/scripts/tidy.mjs --apply
+```
+
+Without `--apply` it only lists what it finds, including unused packages and repeated instructions.
 
 ## 6. Set up a project
 Ask Claude: "Set up this repo for the Mithtech kit." It needs these files:

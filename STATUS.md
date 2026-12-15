@@ -4,6 +4,7 @@
 - 2.6.0 is on Forgejo and the public GitHub repo, and installed on the MacBook Air (2026-12-15). The Mac mini still has to update.
 
 ## Next
+- 2.6.1 (`clean-install.py`, `tidy.mjs --apply`) is committed, not pushed. Tested on macOS in a sandbox home; not run on Linux, Windows or a real setup.
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
 - Developer tools: measure again on 2026-12-29; run the 2.6.0 install once on a Windows computer (tool setup is untested there); restic is installed but has no backup target yet; GlitchTip and Uptime Kuma need hosting choices: `docs/programs/dev-tools/plan.md`.
 - Guard tests: add the here-doc and `ssh`/`eval`/`xargs` force-push cases to `kit/tests/run.mjs` in a session that started with 2.6.0.

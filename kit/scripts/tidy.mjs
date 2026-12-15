@@ -1,13 +1,18 @@
 #!/usr/bin/env node
-// Read-only scan for /mithtech:tidy. Prints findings per area and changes nothing. Zero tokens until it prints.
-//   node kit/scripts/tidy.mjs [work|rules|deps|disk|lessons] [--dir <repo>]
+// Tidy one repo and this computer's old kit files. A person runs it in a terminal, so it uses no tokens.
+//   node kit/scripts/tidy.mjs [work|rules|deps|disk|lessons|kit] [--dir <repo>]           findings only, changes nothing
+//   node kit/scripts/tidy.mjs --apply [work|disk|kit] [--dir <repo>]   asks y/n per area, then cleans what is safe
+// --apply removes only: merged branches, clean worktrees of merged branches, ignored build folders, Rust builds older
+// than 30 days, and old kit copies (the newest three stay). It never touches stashes, unmerged or uncommitted work,
+// packages or instruction text: those are findings for you, or for /mithtech:tidy. It needs a real terminal.
 import fs from 'node:fs';
 import path from 'node:path';
-import { KIT, REPO, run, git, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
+import readline from 'node:readline/promises';
+import { KIT, REPO, CLAUDE_DIR, run, git, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
 import { loadRules, RULES_DIR } from '../lib/rulesrc.mjs';
 import { similar } from '../lib/inbox.mjs';
 
-const AREAS = ['work', 'rules', 'deps', 'disk', 'lessons'];
+const AREAS = ['work', 'rules', 'deps', 'disk', 'lessons', 'kit'];
 const args = process.argv.slice(2), di = args.indexOf('--dir');
 const pick = args.filter((a, i) => !a.startsWith('--') && (di < 0 || i !== di + 1));
 const bad = pick.find((a) => !AREAS.includes(a));
@@ -18,10 +23,82 @@ if (!top) { console.error(`tidy: ${start} is not inside a git repo`); process.ex
 const lines = (s) => s.split('\n').filter(Boolean);
 const tracked = lines(git(top, 'ls-files').out);
 
+const mainBranch = () => git(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').out.replace(/^origin\//, '') || 'main';
+// ignored, rebuildable folders over 50 MB: [bytes, path in the repo]
+function folders() {
+    const NAMES = new Set(['node_modules', 'target', 'dist', 'build', '.next', '.turbo', 'coverage', '.venv', '__pycache__']);
+    const found = [];
+    const size = (d) => { let n = 0; for (const e of safe(d)) { const p = path.join(d, e.name); if (e.isDirectory()) n += size(p); else if (e.isFile()) try { n += fs.lstatSync(p).size; } catch { /* gone */ } } return n; };
+    const safe = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+    const walk = (d, depth) => { if (depth > 4) return; for (const e of safe(d)) { if (!e.isDirectory() || e.name === '.git') continue; const p = path.join(d, e.name); if (NAMES.has(e.name) && git(top, 'check-ignore', '-q', p).code === 0) found.push([size(p), path.relative(top, p)]); else walk(p, depth + 1); } };
+    walk(top, 0);
+    return found.filter(([n]) => n > 50e6).sort((a, b) => b[0] - a[0]);
+  }
+// old backups and copies that a kit install made: the newest three of each kind stay; and plugin versions not in use
+function oldKit() {
+  const ls = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+  const kinds = {};
+  for (const f of ls(CLAUDE_DIR)) { const m = f.match(/^(CLAUDE\.md|settings\.json)\.bak-\d{4}-\d\d-\d\d$/); if (m) (kinds[m[1]] ||= []).push(path.join(CLAUDE_DIR, f)); }
+  const old = path.join(CLAUDE_DIR, 'mithtech-kit-old');
+  kinds.old = ls(old).filter((f) => /^\d{8}-\d{6}$/.test(f)).map((f) => path.join(old, f));
+  const cache = path.join(CLAUDE_DIR, 'plugins', 'cache', 'mithtech-kit', 'mithtech');
+  const used = (readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins?.['mithtech@mithtech-kit'] || []).map((x) => x.version);
+  return { copies: Object.values(kinds).flatMap((l) => l.sort().slice(0, -3)), plugins: used.length ? ls(cache).filter((v) => /^\d+\.\d+\.\d+$/.test(v) && !used.includes(v)).map((v) => path.join(cache, v)) : [] };
+}
+// merged branches, and worktrees that hold nothing unsaved and whose branch is merged
+function mergedWork() {
+  const main = mainBranch(), cur = git(top, 'rev-parse', '--abbrev-ref', 'HEAD').out;
+  const merged = new Set(lines(git(top, 'branch', '--format=%(refname:short)', '--merged', main).out).filter((b) => b !== main && b !== cur && !b.startsWith('(')));
+  const trees = [], held = new Set();
+  for (const b of git(top, 'worktree', 'list', '--porcelain').out.split('\n\n').slice(1)) {
+    const dir = (b.match(/^worktree (.+)$/m) || [])[1], br = (b.match(/^branch refs\/heads\/(.+)$/m) || [])[1];
+    if (!dir) continue;
+    const st = git(dir, 'status', '--porcelain');
+    // git deletes ignored files with the worktree: one that holds settings, keys or a local database stays
+    if (/(^|\/)\.env|\.(pem|key|db|sqlite3?|local(\.\w+)?)$/im.test(git(dir, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory').out)) { if (br) held.add(br); continue; }
+    if (br && merged.has(br) && st.code === 0 && !st.out && !/^locked/m.test(b)) trees.push([dir, br]); else if (br) held.add(br);
+  }
+  return { trees, branches: [...merged].filter((b) => !held.has(b)) };
+}
+
+async function apply(areas) {
+  if (!process.stdin.isTTY && !process.env.MITHTECH_TIDY_TEST) { console.error('tidy --apply asks you before each step, so run it yourself in a terminal'); process.exit(2); }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const answers = rl[Symbol.asyncIterator]();
+  const yes = async (what, list) => {
+    console.log(`\n${what}:`); for (const x of list) console.log(`- ${x}`);
+    process.stdout.write('Remove these? [y/N] ');
+    return /^y(es)?$/i.test(String((await answers.next()).value || '').trim());
+  };
+  let n = 0;
+  const rm = (p) => { try { fs.rmSync(p, { recursive: true, force: true }); n++; } catch (e) { console.log(`could not remove ${p}: ${e.message}`); } };
+  if (areas.includes('work')) {
+    const { trees, branches } = mergedWork();
+    if (trees.length || branches.length) {
+      if (await yes('Merged work', [...trees.map(([d, b]) => `worktree ${d} (${b})`), ...branches.map((b) => `branch ${b}`)])) {
+        for (const [d] of trees) { const r = git(top, 'worktree', 'remove', d); if (r.code) console.log(`kept ${d}: ${r.err.split('\n')[0]}`); else n++; }
+        for (const b of branches) { const r = git(top, 'branch', '-d', b); if (r.code) console.log(`kept ${b}: ${r.err.split('\n')[0]}`); else n++; }
+      }
+    }
+  }
+  if (areas.includes('disk')) {
+    const f = folders();
+    if (f.length && await yes('Build folders (they come back with the next install or build; stop running apps first)', f.map(([s, p]) => `${(s / 1e9).toFixed(2)} GB ${p}`))) for (const [, p] of f) rm(path.join(top, p));
+    else if (exists(path.join(top, 'Cargo.toml')) && exists(path.join(top, 'target')) && run('cargo-sweep', ['--version']).code === 0 && await yes('Rust build files', ['everything in target/ not used for 30 days'])) { const r = run('cargo', ['sweep', '--time', '30'], { cwd: top, timeout: 600000 }); console.log(r.out || r.err); n++; }
+  }
+  if (areas.includes('kit')) {
+    const o = oldKit();
+    if (o.copies.length && await yes('Old kit copies (the newest three of each kind stay)', o.copies)) o.copies.forEach(rm);
+    if (o.plugins.length && await yes('Old plugin versions (close Claude Code first)', o.plugins)) o.plugins.forEach(rm);
+  }
+  rl.close();
+  console.log(`\ntidy: ${n ? `${n} item(s) removed` : 'nothing removed'}. For the rest, run it without --apply.`);
+}
+
 const scan = {
   work() {
     const out = [];
-    const main = git(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').out.replace(/^origin\//, '') || 'main';
+    const main = mainBranch();
     const cur = git(top, 'rev-parse', '--abbrev-ref', 'HEAD').out;
     for (const b of lines(git(top, 'branch', '--format=%(refname:short)', '--merged', main).out)) if (b !== main && b !== cur && !b.startsWith('(')) out.push(`merged branch: ${b}`);
     for (const b of lines(git(top, 'branch', '--format=%(refname:short)', '--no-merged', main).out)) if (b !== cur && !b.startsWith('(')) out.push(`unmerged branch: ${b}`);
@@ -67,13 +144,11 @@ const scan = {
     return out;
   },
   disk() {
-    const NAMES = new Set(['node_modules', 'target', 'dist', 'build', '.next', '.turbo', 'coverage', '.venv', '__pycache__']);
-    const found = [];
-    const size = (d) => { let n = 0; for (const e of safe(d)) { const p = path.join(d, e.name); if (e.isDirectory()) n += size(p); else if (e.isFile()) try { n += fs.lstatSync(p).size; } catch { /* gone */ } } return n; };
-    const safe = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } };
-    const walk = (d, depth) => { if (depth > 4) return; for (const e of safe(d)) { if (!e.isDirectory() || e.name === '.git') continue; const p = path.join(d, e.name); if (NAMES.has(e.name) && git(top, 'check-ignore', '-q', p).code === 0) found.push([size(p), path.relative(top, p)]); else walk(p, depth + 1); } };
-    walk(top, 0);
-    return found.filter(([n]) => n > 50e6).sort((a, b) => b[0] - a[0]).map(([n, p]) => `${(n / 1e9).toFixed(2)} GB ${p}`);
+    return folders().map(([n, p]) => `${(n / 1e9).toFixed(2)} GB ${p}`);
+  },
+  kit() {
+    const o = oldKit();
+    return [...o.copies.map((f) => `old kit copy: ${f}`), ...o.plugins.map((f) => `old plugin version: ${f}`)];
   },
   lessons() {
     const out = [], pend = path.join(localConfig().kitPath || REPO, 'inbox', 'pending');
@@ -86,6 +161,12 @@ const scan = {
     return out;
   },
 };
+if (args.includes('--apply')) {
+  const can = ['work', 'disk', 'kit'], no = pick.find((x) => !can.includes(x));
+  if (no) { console.error(`--apply cannot clean ${no}: it needs your judgement. Run the scan, or /mithtech:tidy ${no}`); process.exit(2); }
+  await apply(pick.length ? pick : can);
+  process.exit(0);
+}
 for (const a of pick.length ? pick : AREAS) {
   const f = scan[a]();
   console.log(`${a}: ${f.length ? `${f.length} finding(s)` : 'clean'}`);

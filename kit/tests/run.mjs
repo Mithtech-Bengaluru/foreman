@@ -474,6 +474,64 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// tidy --apply: removes only safe things, only after a yes, only with a person at the terminal
+{
+  const tr = path.join(tmp, 'tidyapply'), home = path.join(tmp, 'tidyhome'); fs.mkdirSync(tr); fs.mkdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech', '1.0.0'), { recursive: true });
+  const gg = (...a) => spawnSync('git', ['-C', tr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  gg('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(tr, '.gitignore'), '.env\n'); gg('add', '-A'); gg('commit', '-qm', 'x');
+  gg('branch', 'merged'); gg('checkout', '-q', '-b', 'open'); fs.writeFileSync(path.join(tr, 'n'), '1'); gg('add', '-A'); gg('commit', '-qm', 'n'); gg('checkout', '-q', 'main');
+  const wt = (n) => path.join(tmp, `tidywt-${n}`);
+  for (const n of ['clean', 'dirty', 'secret']) gg('worktree', 'add', '-q', wt(n), '-b', n);
+  fs.writeFileSync(path.join(wt('dirty'), 'work'), '1'); fs.writeFileSync(path.join(wt('secret'), '.env'), 'x');
+  for (let d = 1; d < 6; d++) fs.writeFileSync(path.join(home, `settings.json.bak-2026-01-0${d}`), '');
+  fs.writeFileSync(path.join(home, 'settings.json.bak-mine'), '');
+  fs.mkdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech', '2.0.0'));
+  fs.writeFileSync(path.join(home, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'mithtech@mithtech-kit': [{ version: '2.0.0' }] } }));
+  const go = (input, test = true) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--apply', 'work', 'kit', '--dir', tr], { env: { ...env, CLAUDE_CONFIG_DIR: home, ...(test ? { MITHTECH_TIDY_TEST: '1' } : {}) }, input, encoding: 'utf8' });
+  const branches = () => gg('branch', '--format=%(refname:short)').stdout.split('\n').filter(Boolean).sort().join(), baks = () => fs.readdirSync(home).filter((f) => /bak/.test(f)).length;
+  t('tidy --apply refuses without a terminal', go('y\ny\ny\n', false).status === 2 && branches() === 'clean,dirty,main,merged,open,secret');
+  go('n\n\n\n'); t('tidy --apply removes nothing without a yes', branches() === 'clean,dirty,main,merged,open,secret' && baks() === 6);
+  const o = go('y\ny\ny\n');
+  t('tidy --apply removes merged work and keeps the rest', branches() === 'dirty,main,open,secret' && !fs.existsSync(wt('clean')) && fs.existsSync(path.join(wt('dirty'), 'work')) && fs.existsSync(path.join(wt('secret'), '.env')), branches() + o.stdout + o.stderr);
+  t('tidy --apply keeps the newest three copies, your own files and the plugin in use', fs.readdirSync(home).filter((f) => /bak/.test(f)).sort().join() === 'settings.json.bak-2026-01-03,settings.json.bak-2026-01-04,settings.json.bak-2026-01-05,settings.json.bak-mine' && fs.readdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech')).join() === '2.0.0', o.stdout);
+}
+
+// clean-install.py, in a sandbox home with a stand-in kit repo
+const PY = ['python3', 'python'].find((p) => spawnSync(p, ['-c', 'import sys; sys.exit(sys.version_info < (3, 8))']).status === 0);
+if (PY) {
+  const hm = path.join(tmp, 'cihome'), cl = path.join(hm, '.claude'), src = path.join(tmp, 'cisrc');
+  const put = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
+  const gg = (d, ...a) => spawnSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  put(src, 'kit/VERSION', '9.0.0\n'); put(src, '.gitignore', 'inbox/pending/\n');
+  put(src, 'kit/install.mjs', "import fs from 'node:fs'; import os from 'node:os'; if (process.env.CI_FAIL) process.exit(1); fs.writeFileSync(os.homedir() + '/.claude/installed', 'yes');");
+  gg(src, 'init', '-q', '-b', 'main'); gg(src, 'add', '-A'); gg(src, 'commit', '-qm', 'x');
+  const reset = () => {
+    fs.rmSync(hm, { recursive: true, force: true }); fs.mkdirSync(cl, { recursive: true });
+    for (const c of ['mithtech-claude-kit', 'used-kit']) spawnSync('git', ['clone', '-q', src, path.join(hm, c)]);
+    put(hm, 'used-kit/notes.md', 'unsaved'); put(hm, 'mithtech-claude-kit/inbox/pending/l.json', '{}');
+    put(cl, 'CLAUDE.md', '# Mine\n- my rule\n\n<!-- mithtech-kit:start -->\nold kit\n<!-- mithtech-kit:end -->\n- my last rule\n');
+    put(cl, 'settings.json', JSON.stringify({ model: 'x', statusLine: { type: 'command', command: `node "${hm}/mithtech-claude-kit/kit/scripts/statusline.mjs"` }, permissions: { allow: ['Bash(mine)', 'Bash(kit rule)', `Bash(node ${hm}/mithtech-claude-kit/kit/x.mjs)`], deny: ['Read(mine)'] } }));
+    put(cl, 'mithtech-kit.manifest.json', JSON.stringify({ added: { allow: ['Bash(kit rule)'] } })); put(cl, 'mithtech-kit.local.json', JSON.stringify({ kitPath: path.join(hm, 'used-kit'), devSites: ['a'] }));
+    put(cl, 'mithtech-livesync.log', 'x'); put(cl, 'projects/p/memory/m.md', 'memory');
+  };
+  const { CLAUDE_CONFIG_DIR: _c, ...base } = env;
+  const ci = (a, input = '', extra = {}) => spawnSync(PY, [path.join(KIT, '..', 'clean-install.py'), '--repo', src, ...a], { env: { ...base, HOME: hm, USERPROFILE: hm, ...extra }, input, encoding: 'utf8' });
+  const snap = () => ['CLAUDE.md', 'settings.json'].map((f) => fs.readFileSync(path.join(cl, f), 'utf8')).join() + fs.readdirSync(hm).sort() + fs.readdirSync(cl).sort();
+  reset(); const before = snap();
+  const dry = ci([]), no = ci(['--apply'], 'no\n');
+  t('clean install: preview and "no" change nothing', dry.status === 0 && /Nothing was changed/.test(dry.stdout) && no.status === 1 && snap() === before, dry.stdout + dry.stderr);
+  const bad = ci(['--apply', '--repo', path.join(tmp, 'nowhere')], 'yes\n');
+  t('clean install: no download leaves the old setup alone', bad.status === 1 && /not changed/.test(bad.stderr) && snap() === before, bad.stdout + bad.stderr);
+  const fail = ci(['--apply'], 'yes\n', { CI_FAIL: '1' });
+  t('clean install: a failed install puts the settings back', fail.status === 1 && fs.readFileSync(path.join(cl, 'CLAUDE.md'), 'utf8').includes('old kit') && /statusline/.test(fs.readFileSync(path.join(cl, 'settings.json'), 'utf8')) && fs.existsSync(path.join(hm, 'mithtech-claude-kit')), fail.stdout + fail.stderr);
+  reset(); const ok = ci(['--apply'], 'yes\n'), s = JSON.parse(fs.readFileSync(path.join(cl, 'settings.json'), 'utf8')), md = fs.readFileSync(path.join(cl, 'CLAUDE.md'), 'utf8');
+  t('clean install: old kit out, new kit in', ok.status === 0 && fs.existsSync(path.join(cl, 'installed')) && fs.existsSync(path.join(hm, 'mithtech-kit', 'kit')) && !fs.existsSync(path.join(hm, 'mithtech-claude-kit')) && !s.statusLine && !/old kit/.test(md) && !fs.existsSync(path.join(cl, 'mithtech-livesync.log')), ok.stdout + ok.stderr);
+  t('clean install: your own rules, settings and memories stay', /my rule/.test(md) && /my last rule/.test(md) && s.model === 'x' && s.permissions.allow.join() === 'Bash(mine)' && s.permissions.deny.join() === 'Read(mine)' && fs.existsSync(path.join(cl, 'projects/p/memory/m.md')) && /devSites/.test(fs.readFileSync(path.join(cl, 'mithtech-kit.local.json'), 'utf8')), md + JSON.stringify(s));
+  t('clean install: unsaved work, unsent lessons and copies are kept', fs.existsSync(path.join(hm, 'used-kit', 'notes.md')) && fs.existsSync(path.join(hm, 'mithtech-kit', 'inbox', 'pending', 'l.json')) && fs.existsSync(path.join(cl, 'mithtech-kit-old', fs.readdirSync(path.join(cl, 'mithtech-kit-old'))[0], 'mithtech-claude-kit', 'kit')), ok.stdout);
+  put(hm, 'mithtech-kit/new.txt', '1'); const stop = ci(['--apply'], 'yes\n');
+  t('clean install: stops when the kit folder has unsaved work', stop.status === 1 && /STOP, nothing was changed/.test(stop.stderr), stop.stdout + stop.stderr);
+}
+
 // local development runs unasked; remote, shared or stored data still asks (owner, 2026-12-15)
 {
   const ld = path.join(tmp, 'localdev'), shop = path.join(tmp, 'shop'); fs.mkdirSync(ld); fs.mkdirSync(shop); spawnSync('git', ['init', '-q', shop]);

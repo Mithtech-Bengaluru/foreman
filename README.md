@@ -30,6 +30,8 @@ Remove any older Mithtech kit lines there first. The page is shared by all your 
 ### When a Claude session is asked to install the kit
 Run `node <this folder>/kit/install.mjs` yourself. Then show the user the lines the installer printed, say where to paste them (Settings > Your Claude > Instructions), and tell them to restart Claude Code.
 
+Replacing an older kit: `python3 clean-install.py` shows what it would remove and install; `--apply` does it (macOS, Linux, Windows).
+
 ## Use
 Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).
 - Any task: just ask. Claude sizes it (S/M/L), checks reuse first and follows the gates.
