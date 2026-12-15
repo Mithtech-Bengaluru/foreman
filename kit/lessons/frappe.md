@@ -233,7 +233,7 @@ End the open transaction before changing the isolation level, and claim rows ins
 
 ## FG47
 Test apps from a fresh copy of the committed version, on a site with the same installed apps as production. A local app test passed only because the checkout held an uncommitted file that the committed version needed.
-- source: Splendx
+- source: inbox
 - added: 2026-11-30
 
 ## FG48
@@ -263,7 +263,7 @@ Prove owner and read-only claims with a test before rating them. Guard fields th
 
 ## FG53
 Keep each print template in the app. Make every Print Format record a stub that includes it, written on migrate. Print formats edited live on a site drift from their repo copy and lose edits.
-- source: splendx_mods
+- source: inbox
 - added: 2026-12-02
 
 ## FG54
@@ -348,7 +348,7 @@ Read dict hooks as one merged dict, unwrap list values, and test hook readers wi
 
 ## FG70
 Moved the fields into the fixture and ran the healthcheck locally before redeploying. Ship new Custom Fields in the app fixture and keep schema writes in installer modules, or a site healthcheck can fail after deploy.
-- source: rosemount
+- source: inbox
 - added: 2026-12-07
 
 ## FG71

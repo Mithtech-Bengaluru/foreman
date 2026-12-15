@@ -128,7 +128,7 @@ End camera-only modes at every entry point that takes the camera. Test by clicki
 
 ## NG26
 Measure every element's right edge against the viewport, give single-column grids a shrinkable track, and paint all sections before full-page shots. A page-level overflow check can pass while one grid column spills past a phone viewport, and lazily painted sections screenshot blank.
-- source: Splendx
+- source: inbox
 - added: 2026-11-21
 
 ## NG27

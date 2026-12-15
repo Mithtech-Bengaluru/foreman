@@ -17,7 +17,7 @@
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 - Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
-- Owner: which project names in `kit/lessons`, the tests and `guard-rules.json` are customers? The repo is public; they can be replaced, but stay in its history.
+- Instructions manager: wireframe in `docs/programs/instructions-manager/wireframe.html` waits for the owner. Plan: extend `review.mjs`'s server, view and problems first, editing second.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.
@@ -27,3 +27,4 @@
 - 2026-12-15: no unnecessary blockers in hooks and gates, and no excess test runs. New checks report only.
 - 2026-12-15: faster workflow. Only the wireframe is approved for screens; one approval for a whole program; at most 3 sessions and 2 waves; no full test run or checker per unit (checker only for floors and large units); no prompt before local Docker starts.
 - 2026-12-15: local sites hold no real data apart from the protected one, so local development runs without backup checks or prompts. Clean-up still asks once at the end.
+- 2026-12-15: customer names never appear in this repo; their lessons use the source `inbox`. Old commits keep the names; the history is not rewritten.
