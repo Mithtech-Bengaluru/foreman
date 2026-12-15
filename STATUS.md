@@ -12,7 +12,7 @@
 - TonalDepth screen generator: plan approved 2026-12-15 (branch `air/screen-generator-plan-df2108` in the `tonaldepth` repo); building runs on the Mac mini; no code pushed yet. When its page templates exist, change U01: approve each template once, then only a screenshot check, no wireframe.
 - Owner: push `main` to the private GitHub copy if wanted; install 2.6.0 on the Mac mini.
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
-- Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
+- Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md. Needs a yes per repo.
 - Guard: a package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
