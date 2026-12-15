@@ -10,4 +10,6 @@ const r = check(di >= 0 ? args[di + 1] : process.cwd());
 const s = r.sample;
 if (args.includes('--json')) console.log(JSON.stringify(r));
 else console.log(`health: ${r.level} | free memory ${s.freePct}% | swap ${s.swapMB} MB | load ${s.load.toFixed(1)}/${s.cores} cores | disk ${s.diskGB} GB${r.why.length ? ` | ${r.why.join('; ')}` : ''}`);
+if (r.code === 1) console.log('Start no new session; queue the units.');
+if (r.code === 2) console.log('Stop your own sessions in this order: read-only sessions, the newest worker that has committed, coordinators. Never during a merge, migrate or commit. Write each paused unit and its last commit in status.md and tell the user.');
 process.exit(r.code);

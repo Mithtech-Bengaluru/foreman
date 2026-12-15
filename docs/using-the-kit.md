@@ -96,7 +96,7 @@ Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch in
 
 Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy.
 
-**Tidy AI instructions:** write `TIDY <project>`. Claude merges old handoff files into `STATUS.md` and cuts repeated or outdated lines from `CLAUDE.md`. It shows a diff per file and changes nothing without your yes. It never starts this by itself.
+**Tidy a project:** type `/mithtech:tidy`. Add an area to limit it: `work` (branches, worktrees), `rules` (AI instructions, old handoff files), `deps`, `disk` or `lessons`. A script looks for leftovers, then Claude asks before each change. Claude never starts this by itself.
 
 ## 6. Set up a project
 Ask Claude: "Set up this repo for the Mithtech kit." It needs these files:
@@ -173,6 +173,7 @@ Claude loads these by itself. To load one by hand, type `/mithtech:<name>`.
 | `creative` | Marketing, images, video, voice-over |
 | `orchestrate` | Large or parallel work |
 | `consolidate` | Closing out a project |
+| `tidy` | Cleaning up; only you can start it |
 
 Third-party skills are listed in [SKILLS.md](../SKILLS.md).
 

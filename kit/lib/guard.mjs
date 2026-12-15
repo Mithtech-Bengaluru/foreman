@@ -295,6 +295,6 @@ function edit(abs, cwd) {
 }
 
 const lines = (f) => readText(f).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const deny = (why) => ({ decision: 'deny', reason: `Mithtech kit: ${why}.` });
+const deny = (why) => ({ decision: 'deny', reason: `Mithtech kit: ${why}. If this block is wrong, tell the user and wait; do not work around it.` });
 const ask = (why) => ({ decision: 'ask', reason: `Mithtech kit: ${why}.` });
 export const _home = HOME;

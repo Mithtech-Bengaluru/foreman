@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- `/mithtech:tidy [work|rules|deps|disk|lessons]`: a user-only command with a read-only scan (`kit/scripts/tidy.mjs`). It replaces `TIDY <project>` in consolidate; its description stays out of context.
+- Each guard block says to tell the user and not work around it. `health.mjs` prints what to do at hold and pause.
+- README: where an instruction goes, and which built-in commands to use.
+
 ## 2.3.0
 Kit rules review (owner approved 2026-12-15).
 - Global rules: 20 to 17, 1,172 to 900 words, in 5 files. `rules.mjs` refuses more than 900 words. Ids stay; only E34 is gone (merged into E33).

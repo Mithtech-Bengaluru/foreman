@@ -496,6 +496,27 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   run('--reuse'); t('gate --reuse runs again after 2 hours', n() === 5);
 }
 
+// tidy scan: reports, changes nothing
+{
+  const tr = path.join(tmp, 'tidy'); fs.mkdirSync(tr);
+  const gg = (...a) => spawnSync('git', ['-C', tr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  gg('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(tr, 'CLAUDE.md'), '# x\n- Never touch a protected site (real data).\n- Follow rule E34.\n- The shop opens at nine and closes at five every day.\n');
+  fs.writeFileSync(path.join(tr, 'HANDOFF.md'), 'old\n');
+  fs.writeFileSync(path.join(tr, 'package.json'), JSON.stringify({ dependencies: { 'used-pkg': '1', 'unused-pkg': '1' } }));
+  fs.writeFileSync(path.join(tr, 'a.js'), "import 'used-pkg';\n");
+  gg('add', '-A'); gg('commit', '-qm', 'x'); gg('branch', 'done-branch');
+  const tidy = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), ...a, '--dir', tr], { env, encoding: 'utf8' });
+  const o = tidy().stdout;
+  t('tidy finds a merged branch and the old state file', /merged branch: done-branch/.test(o) && /old state file: HANDOFF\.md/.test(o), o);
+  t('tidy finds a repeated rule and a retired id, not a project fact', /CLAUDE\.md:2 repeats E28/.test(o) && /CLAUDE\.md:3 names retired rule E34/.test(o) && !/CLAUDE\.md:4/.test(o), o);
+  t('tidy finds only the unused package', /names unused-pkg/.test(o) && !/names used-pkg/.test(o), o);
+  t('tidy changes nothing', gg('status', '--porcelain').stdout === '' && /done-branch/.test(gg('branch').stdout));
+  t('tidy refuses an unknown area', tidy('everything').status === 2);
+  t('tidy is user-only', /^disable-model-invocation: true$/m.test(fs.readFileSync(path.join(KIT, 'skills', 'tidy', 'SKILL.md'), 'utf8')));
+  t('a guard block says not to work around it', /do not work around it/.test(bash('git push --force origin x').err));
+}
+
 // STATUS.md: printed at session start, cut at 40 lines, not for workers; old files named until a repo moves
 {
   const sr = path.join(tmp, 'status-repo');

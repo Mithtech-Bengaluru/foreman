@@ -56,6 +56,26 @@ node kit/scripts/skills.mjs sync [--dry-run] [--force]
 ```
 This computer's own record is `~/.claude/mithtech-skills.local.json`. Skills the kit did not install are never touched; existing ones are adopted. Removed skills go to `~/.claude/skills/.trash`. Opt a computer out of a skill with `skillsExclude` in `~/.claude/mithtech-kit.local.json`. Sync only copies files from the pinned commit and runs no third-party script. Anyone who can push to main can add a source, so review `git log -- kit/registry` and read a new skill before you trust it.
 
+## Where an instruction goes
+Give each instruction one home. Take the first that fits. Keep rules out of auto memory.
+
+| Home | Use it for |
+|---|---|
+| Delete | A repeat, outdated, or already Claude's default |
+| Built-in feature | Claude Code has a command for it |
+| Permission (`kit/settings.kit.json`) | A simple deny or ask on a command or file |
+| Hook or guard | A block that needs logic |
+| Gate, test, linter, git hook | Something code can check |
+| Config or script message | A value; a fix to show when something fails |
+| Agent file, template, pattern | One role; every brief or pack; a job repeated the same way |
+| User-only command | Steps the user starts (`disable-model-invocation: true`) |
+| Path rule, subfolder or project `CLAUDE.md` | Certain files, one app, one repo |
+| Stack skill, `reference.md` | One stack; its rare details |
+| `STATUS.md` | True only for now |
+| Global rule | Only what is left |
+
+Built-in commands to use instead of a kit tool: `/doctor prompt-audit` (instruction files), `/simplify` (code cleanup), `/code-review` (bugs), `/context` and `/usage` (token use).
+
 ## Layout
 - `kit/`: the plugin (`skills/`, `agents/`, `hooks/`, `registry/`), `install.mjs`, `maintain.mjs`, `review.mjs`, `dupcheck.mjs`, `driftcheck.mjs`, `index.mjs`, `routing.json`, `rules/` and `lessons/` (the one home of every rule and lesson; source of `RULES.md`, the global CLAUDE.md template and the skill rule blocks), `templates/`, `patterns/`, `tests/`.
 - `catalog/`: Mithtech apps and plugins (G0 searches it). `docs/naming-audit.md`: naming report.
