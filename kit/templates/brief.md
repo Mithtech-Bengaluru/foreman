@@ -38,7 +38,8 @@
 - {{criteria}}
 
 ## Worker tests
-`{{tests for the owned files, lint and types}}`
+<!-- test-changed.mjs picks the tests. Name here what it cannot find, plus lint and types. -->
+`{{lint, types, extra tests}}`
 
 ## Gate command
 <!-- The app's full suite. The checker runs it once; the worker does not. -->

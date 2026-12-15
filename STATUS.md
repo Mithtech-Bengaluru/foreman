@@ -1,13 +1,13 @@
 # mithtech-kit: status
 
 ## Now
-- 2.4.0 (second cut of the global rules) is on `main`, gate green. Forgejo has 2.3.0. Neither is installed on any computer yet.
+- 2.5.0 (developer tools step 1) is on `main` and Forgejo, gate green.
 
 ## Next
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
-- Owner: approve step 1 and 2 of the developer tools: `docs/programs/dev-tools/plan.md`.
+- Developer tools: step 1 is built; step 2 (tools on this Mac) is approved; steps 3 and 4 need a yes: `docs/programs/dev-tools/plan.md`.
 - Owner: start the TonalDepth screen generator in the `tonaldepth` repo: `docs/programs/tonaldepth-screen-generator/prompt.md`.
-- Owner: push `main` to the private GitHub copy if wanted; reinstall on both Macs (the Air runs 1.6.6).
+- Owner: push `main` to the private GitHub copy if wanted; install 2.5.0 on the Mac mini.
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
 - Guard: command text that mentions a forbidden push next to words like "parallel" is blocked by mistake; `(a|env)` in a search pattern is read as an environment dump.

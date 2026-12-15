@@ -496,6 +496,44 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   run('--reuse'); t('gate --reuse runs again after 2 hours', n() === 5);
 }
 
+// quiet output and test-changed: fake runners stand in for vitest and bench
+{
+  const Q = await import(pathToFileURL(path.join(KIT, 'lib', 'quiet.mjs')).href);
+  const noisy = [...Array.from({ length: 200 }, (_, i) => `ok ${i}`), 'FAIL test_total: expected 90, got 100', ...Array.from({ length: 100 }, (_, i) => `line ${i}`)].join('\n');
+  const f = Q.failures(noisy);
+  t('quiet: a failure is found in long output and the rest is cut', /expected 90/.test(f) && f.split('\n').length < 25, f);
+  t('quiet: summary reads the test count', Q.summary('x\n Tests  14 passed (14)\ny') === 'Tests  14 passed (14)' && Q.summary('344/344 tests passed') === '344/344 tests passed');
+  const cr = path.join(tmp, 'tc'), gg = (d, ...a) => spawnSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  const put = (d, rel, s) => { fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true }); fs.writeFileSync(path.join(d, rel), s); };
+  const tc = (d, a = [], e = env) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'test-changed.mjs'), ...a], { cwd: d, env: e, encoding: 'utf8' });
+  put(cr, 'package.json', JSON.stringify({ devDependencies: { vitest: '1' } })); put(cr, '.gitignore', 'node_modules\n'); put(cr, 'src/a.ts', '1'); put(cr, 'b.py', '1');
+  put(cr, 'node_modules/.bin/vitest', '#!/bin/sh\necho "args $*"\ntest -f empty && { echo "No test files found, exiting with code 0"; exit 0; }\ntest -f fail && { echo "FAIL a.test.ts"; exit 1; }\necho "Tests  2 passed (2)"\n'); fs.chmodSync(path.join(cr, 'node_modules/.bin/vitest'), 0o755);
+  gg(cr, 'init', '-q', '-b', 'main'); gg(cr, 'add', '-A'); gg(cr, 'commit', '-qm', 'a');
+  t('test-changed: nothing changed passes', tc(cr).status === 0);
+  if (process.platform !== 'win32') {
+    put(cr, 'src/a.ts', '2'); const p = tc(cr);
+    t('test-changed runs vitest for a changed file', p.status === 0 && /PASS {2}vitest: Tests {2}2 passed/.test(p.stdout), p.stdout + p.stderr);
+    put(cr, 'fail', ''); const q = tc(cr); fs.rmSync(path.join(cr, 'fail'));
+    put(cr, 'empty', ''); const em = tc(cr); fs.rmSync(path.join(cr, 'empty'));
+    t('test-changed: a run without tests is not a pass', em.status === 3 && !/PASS/.test(em.stdout) && /no test found for: src\/a\.ts/.test(em.stdout), em.stdout);
+    t('test-changed reports a failing run', q.status === 1 && /FAIL a\.test\.ts/.test(q.stdout), q.stdout);
+  }
+  gg(cr, 'checkout', '-q', '--', '.'); put(cr, 'b.py', '2'); const nt = tc(cr);
+  t('test-changed says when no test belongs to a file', nt.status === 3 && /no test found for: b\.py/.test(nt.stdout), nt.stdout);
+  gg(cr, 'commit', '-qam', 'b'); gg(cr, 'branch', 'feat/x'); gg(cr, 'checkout', '-q', '-b', 'unit/x/u1'); put(cr, 'b.py', '3'); gg(cr, 'commit', '-qam', 'c');
+  t('test-changed compares a unit with its program branch', /since feat\/x/.test(tc(cr).stdout));
+  // Frappe: a fake bench; the app checkout must be the bench's own, and the site a dev site
+  const bn = path.join(tmp, 'tcbench'), fa = path.join(bn, 'apps', 'framith_x');
+  put(bn, 'sites/apps.txt', 'framith_x\n'); put(fa, 'framith_x/hooks.py', ''); put(fa, 'framith_x/mod/doctype/thing/thing.py', '1'); put(fa, 'framith_x/mod/doctype/thing/test_thing.py', '1');
+  gg(fa, 'init', '-q', '-b', 'main'); gg(fa, 'add', '-A'); gg(fa, 'commit', '-qm', 'a'); put(fa, 'framith_x/mod/doctype/thing/thing.py', '2');
+  const d = tc(fa, ['--site', 'test.localhost', '--dry-run']);
+  t('test-changed maps a DocType file to its test module', /--site test\.localhost run-tests --app framith_x --module framith_x\.mod\.doctype\.thing\.test_thing/.test(d.stdout), d.stdout + d.stderr);
+  t('test-changed refuses a site that is not a dev site', tc(fa, ['--site', 'erp.example.com']).status === 2 && tc(fa).status === 2);
+  t('test-changed refuses a protected site', /protected/.test(tc(fa, ['--site', JSON.parse(fs.readFileSync(path.join(KIT, 'hooks', 'guard-rules.json'), 'utf8')).protectedSites[0]]).stderr));
+  const wt = path.join(tmp, 'tcwt'); gg(fa, 'worktree', 'add', '-q', wt, '-b', 'w'); put(wt, 'framith_x/mod/doctype/thing/thing.py', '3');
+  t('test-changed refuses a worktree the bench does not run', /not this checkout|bench would test/.test(tc(wt, ['--site', 'test.localhost']).stderr));
+}
+
 // tidy scan: reports, changes nothing
 {
   const tr = path.join(tmp, 'tidy'); fs.mkdirSync(tr);

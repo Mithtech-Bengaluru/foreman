@@ -1,6 +1,6 @@
 # Using the Mithtech kit
 
-This guide covers kit 2.4.0. It is for anyone who builds with Claude Code at Mithtech.
+This guide covers kit 2.5.0. It is for anyone who builds with Claude Code at Mithtech.
 In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/mithtech-kit/kit`.
 
 ## 1. What the kit does
@@ -123,7 +123,17 @@ node ~/mithtech-kit/kit/index.mjs
 node ~/mithtech-kit/kit/scripts/gate.mjs
 ```
 
-Add `--reuse` to skip the run when the same command passed on this commit in the last 2 hours and nothing has changed. `git ship` does this by itself.
+It prints one line when it passes and only the failures when it does not. The full output is in the log file it names; add `--verbose` to watch it run.
+
+**Test only what you changed.** The script finds the tests that belong to the changed files and picks Vitest, Jest, Cargo, pytest or Frappe. For Frappe, add `--site <dev site>`:
+
+```bash
+node ~/mithtech-kit/kit/scripts/test-changed.mjs
+```
+
+It lists files that have no test. It does not replace the gate.
+
+Add `--reuse` to the gate to skip the run when the same command passed on this commit in the last 2 hours and nothing has changed. `git ship` does this by itself.
 
 **Ship a feature branch.** Commit first. This updates the branch from main, runs the gate, opens a pull request, squash-merges it and deletes the branch:
 
@@ -238,6 +248,7 @@ Never edit `RULES.md` or the rule blocks in skills by hand. Commands to add, mov
 |---|---|
 | No `project:` line at session start | Run `install.mjs --doctor`, then restart Claude Code |
 | "hooks are vX but scripts are vY" | Run `install.mjs --update`, then restart |
+| `test-changed` exits with 3 | No test belongs to the changed files. Add one, or run the full suite |
 | `gate: none defined` | Add `.claude/gate` |
 | Gate waits for a heavy slot | Another full run is active. Check `slot.mjs status` |
 | Health says `hold` | No new worker starts. Close apps, or adjust `health` in the local settings. By default, any swap use causes a hold |

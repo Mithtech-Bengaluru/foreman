@@ -1,4 +1,4 @@
-# Developer tools: plan (not approved)
+# Developer tools: plan (steps 1 and 2 approved 2026-12-15)
 Taken over 2026-12-15 from the side chat "btw: Git workflow tools suggestion". Nothing is installed.
 Owner's words: "It should help us building stuff and reduce workload on both claude and me." "remove all instructions that now become redundant and also update the instructions that need to be updated and show me the interface."
 Principle: scripts, git and the gate run the tools; no new rules. An instruction goes only when its replacement works.
@@ -10,7 +10,7 @@ Principle: scripts, git and the gate run the tools; no new rules. An instruction
 - Gates: of the repos directly under the coding root, only API_endpoint_finder, Nexus, mithtech-kit and tonaldepth have `.claude/gate`; equisynt and equisynt-site have an npm gate. No app in the Frappe bench has `.claude/gate`.
 
 ## Steps
-1. Kit only, no install: quiet gate output with a log file; `test-changed`; pattern "rename across apps".
+1. Done in 2.5.0. Kit only, no install: quiet gate output with a log file; `test-changed`; pattern "rename across apps".
 2. This Mac: git rerere, Mergiraf as merge driver, ast-grep, the TypeScript and Python LSP plugins. Rust LSP later: rust-analyzer needs a lot of memory.
 3. A gate for each active repo. Then one pilot repo per stack: cargo-nextest, Lefthook with gitleaks, Ruff, Semgrep with a baseline, Squawk (PostgreSQL), Turborepo (JS repos with several packages).
 4. Own programs: TonalDepth screen generator (`docs/programs/tonaldepth-screen-generator/prompt.md`), Playwright screenshot comparison, GlitchTip, Uptime Kuma, restic with restore tests.

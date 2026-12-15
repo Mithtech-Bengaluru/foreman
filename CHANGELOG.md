@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.0
+Developer tools, step 1 (owner approved 2026-12-15; plan in `docs/programs/dev-tools/plan.md`).
+- `test-changed.mjs`: runs only the tests that belong to the changed files (Vitest, Jest, Cargo, pytest, Frappe). Frappe needs the bench's own checkout and a dev site.
+- `gate.mjs` and `git ship` print one line on a pass and only the failures otherwise; the full output is in `kit-gate.log` in the git folder. `gate.mjs --verbose` shows it as it runs.
+- Pattern `rename-across-apps.md` (ast-grep). P17 points to it.
+- P09, `worker.md`, the worker prompt and the brief name `test-changed`.
+
 ## 2.4.0
 Second cut of the global rules (owner approved 2026-12-15).
 - Global rules: 17 to 16, 900 to about 730 words; `rules.mjs` now refuses more than 750.

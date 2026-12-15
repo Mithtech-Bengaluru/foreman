@@ -43,9 +43,9 @@ Give every shared resource (shared site or stack, design system, production site
 - ref: true
 
 ## P09
-Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. A worker runs only the tests for its changed files, plus lint and types. The checker runs the full suite once per unit, before PASS, in the unit's own worktree. After a merge, run the affected tests. After the batch, run the full gate once. Never switch branches in a shared checkout.
+Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. A worker runs `node <kit>/scripts/test-changed.mjs`, plus lint and types. The checker runs the full suite once per unit, before PASS, in the unit's own worktree. After a merge, run the affected tests. After the batch, run the full gate once. Never switch branches in a shared checkout.
 - why: One full run per unit and one per batch find the same breaks as a full run at every step, in a third of the time. A checker once switched branches under other sessions.
-- check: gate.mjs (reuses a fresh pass on the same commit)
+- check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
 
 ## P10
 Workers commit early, run their tests in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
@@ -79,7 +79,7 @@ Run units in parallel by default: one session per unit, each in its own worktree
 - why: Owner rule from the framith-unify program: units that wait for no reason cost days.
 
 ## P17
-Finish a rename before feature work starts. It covers every app that uses the old name: one lead runs it, and each other app makes its own change. First merge or park every unit that overlaps the renamed files; rebuild a parked unit under the new name.
+Finish a rename before feature work starts. It covers every app that uses the old name: one lead runs it, and each other app makes its own change. First merge or park every unit that overlaps the renamed files; rebuild a parked unit under the new name. Steps: `<kit>/patterns/rename-across-apps.md`.
 - why: Owner rule from the framith-unify program: a half-done rename breaks every app that still uses the old name.
 
 ## P18
