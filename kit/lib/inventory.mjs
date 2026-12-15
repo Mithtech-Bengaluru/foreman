@@ -57,7 +57,10 @@ export function inventory({ cfg = localConfig() } = {}) {
   const add = (type, when, name, file, o = {}) => {
     if (file && secretWhy(file)) return;
     const text = o.text ?? (file && !o.noText ? readText(file).slice(0, 200000) : '');
-    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', copy: o.copy || '', key: o.key || '', skill: o.skill || '', text });
+    let mtime = 0; try { mtime = file ? fs.statSync(file).mtimeMs : 0; } catch { /* gone */ }
+    // source: the kit, this computer (your own files, settings, things from outside), or one project
+    const source = o.source || (file && file.startsWith(kit + path.sep) ? 'kit' : o.project && o.project !== 'mithtech-kit' ? 'project' : o.project === 'mithtech-kit' && !file?.startsWith(kit + path.sep) && type !== 'Rule' && type !== 'Lesson' ? 'project' : 'computer');
+    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', copy: o.copy || '', key: o.key || '', skill: o.skill || '', source, mtime, text });
   };
 
   // kit rules and lessons, by category
@@ -113,7 +116,7 @@ export function inventory({ cfg = localConfig() } = {}) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) { if (depth < 7 && !e.isSymbolicLink() && !SKIP.has(e.name) && !/worktrees$/.test(e.name)) walk(p, depth + 1); continue; }
       if (p === path.join(root, 'CLAUDE.md') || listed.has(p)) continue;
-      const rel = show(p), pr = owner(show(dir)), o = { project: pr, edit: true }, inKit = p.startsWith(kit + path.sep);
+      const rel = show(p), pr = owner(show(dir)), o = { project: pr, edit: true, source: 'project' }, inKit = p.startsWith(kit + path.sep);
       if (inKit) continue;
       listed.add(p);
       if (/^CLAUDE(\.local)?\.md$/.test(e.name)) add('Project file', 'project', show(dir), p, o);
@@ -144,8 +147,10 @@ export function problems(inv) {
   const gone = new Map([...readText(path.join(inv.source || path.dirname(KIT), 'kit', 'rules', 'RETIRED.md')).matchAll(/^- ([A-Z]+\d+): (.*)$/gm)].map((m) => [m[1], m[2]]));
   for (const e of inv.entries) {
     if (!['Project file', 'Path rule', 'Memory', 'Other AI tools'].includes(e.type)) { if (e.type === 'Status' && e.text.trimEnd().split('\n').length > 40) out.push({ kind: 'Too long', id: e.id, text: `${e.text.trimEnd().split('\n').length} lines; about 30 is the aim`, save: 0 }); continue; }
-    const at = e.text.split('\n');
+    const at = e.text.split('\n'); let inKit = false;
     at.forEach((l, i) => {
+      // the kit's own block in a CLAUDE.md is generated: never a problem to fix there
+      if (/<!-- mithtech-kit(:start| |:project)/.test(l)) inKit = true; if (inKit) { if (l.includes('<!-- mithtech-kit:end -->')) inKit = false; return; }
       for (const m of l.matchAll(/\brules? ([A-Z]\d\d)\b/g)) if (gone.has(m[1]) && !rules.some((r) => r.key === m[1])) out.push({ kind: 'Outdated', id: e.id, line: i + 1, text: `Names rule ${m[1]}, which is retired: ${gone.get(m[1])}`, quote: l.trim().slice(0, 200), save: 0 });
       for (const c of C) if (c.scopes.includes(e.type === 'Memory' ? 'memory' : 'claude_md') && new RegExp(c.re, 'i').test(l.replace(/\[\[[^\]]*\]\]|`[^`]*`/g, ''))) out.push({ kind: 'Conflict', id: e.id, line: i + 1, rule: c.rule, text: `May contradict rule ${c.rule}`, quote: l.trim().slice(0, 200), save: 0 });
       if (words(l) > 5) for (const s of cut(l)) { const n = norm(s), hit = rs.find(([, r]) => same(n, r) > 0.7); if (hit) { out.push({ kind: 'Repeat', id: e.id, line: i + 1, rule: hit[0], text: `Says the same as rule ${hit[0]}`, quote: l.trim().slice(0, 200), save: words(s) }); break; } }
@@ -154,4 +159,20 @@ export function problems(inv) {
   }
   const rank = { Conflict: 0, Repeat: 1, Outdated: 2, 'Too long': 3 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.save - a.save);
+}
+
+// ---------- fixes: the new text of a file for some of its problems, or null when a person must decide ----------
+// Repeat and Outdated: the line goes. Conflict: the line becomes the kit rule. Too long: no automatic fix.
+export const FIXABLE = new Set(['Repeat', 'Outdated', 'Conflict']);
+export function fixText(text, items, ruleText = {}) {
+  const at = text.split('\n'), todo = items.filter((p) => FIXABLE.has(p.kind) && p.line >= 1 && p.line <= at.length);
+  if (!todo.length) return null;
+  const drop = new Set(), put = new Map();
+  for (const p of todo) {
+    if (p.kind === 'Conflict' && p.rule) put.set(p.line - 1, `${(at[p.line - 1].match(/^\s*([-*]\s+)?/) || [''])[0]}[kit] ${p.rule}${ruleText[p.rule] ? ` ${ruleText[p.rule]}` : ''}`);
+    else drop.add(p.line - 1);
+  }
+  const out = [], change = [];
+  at.forEach((l, i) => { if (drop.has(i)) { change.push({ line: i + 1, old: l, new: null }); return; } if (put.has(i)) { change.push({ line: i + 1, old: l, new: put.get(i) }); out.push(put.get(i)); return; } out.push(l); });
+  return { text: out.join('\n'), change };
 }

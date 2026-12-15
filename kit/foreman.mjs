@@ -13,7 +13,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { KIT, HOME, CLAUDE_DIR, IS_WIN, exists, readText, readJSON, run, git, localConfig, saveLocalConfig, kitVersion } from './lib/common.mjs';
-import { inventory, problems, hash, words } from './lib/inventory.mjs';
+import { inventory, problems, hash, words, fixText, FIXABLE } from './lib/inventory.mjs';
 import { secretWhy } from './lib/guard.mjs';
 import { insights } from './lib/insights.mjs';
 import { history } from './lib/runs.mjs';
@@ -89,6 +89,26 @@ const edits = {
     } else throw new Error('unknown action');
     remember(`${action === 'save' ? 'saved' : 'removed'} ${e.place}`, before); data(true);
     return { ok: true, message: `${last.what}. A copy is in ${d}` };
+  },
+  // fix problems: one file (id, optional line) or every problem of one kind in a set of files (ids, kind). Preview unless apply.
+  fix({ id, ids, kind, line, base, apply }) {
+    const P = problems(data()), rt = Object.fromEntries(data().entries.filter((e) => e.type === 'Rule').map((e) => [e.key, e.text]));
+    const files = [], list = ids ? ids.map(String) : [String(id)];
+    for (const i of list) {
+      const e = entry(i); if (!e.edit || !e.file || e.type === 'Rule' || secretWhy(e.file)) continue;
+      const items = P.filter((p) => p.id === e.id && FIXABLE.has(p.kind) && (!kind || p.kind === kind) && (!line || p.line === Number(line)));
+      const now = readText(e.file); if (!items.length) continue;
+      if (!ids && base && hash(now) !== base) throw new Error('The file changed since you opened it. Press Refresh and look again.');
+      const r = fixText(now, items, rt); if (r) files.push({ e, now, ...r });
+    }
+    if (!files.length) throw new Error('Nothing here can be fixed by itself. Edit it by hand, or ask Claude.');
+    const change = files.map(({ e, change: c }) => ({ place: e.place, change: c }));
+    if (!apply) return { preview: change, lines: change.reduce((n, f) => n + f.change.length, 0) };
+    const d = copyDir(), before = {};
+    for (const f of files) { fs.copyFileSync(f.e.file, path.join(d, `${hash(f.e.file)}-${path.basename(f.e.file)}`)); before[f.e.file] = f.now; put(f.e.file, f.text); }
+    const n = change.reduce((k, f) => k + f.change.length, 0);
+    remember(`fixed ${n} line${n > 1 ? 's' : ''} in ${files.length} file${files.length > 1 ? 's' : ''}`, before); data(true);
+    return { ok: true, message: `${last.what}. Copies are in ${d}` };
   },
   undo() {
     if (!last) throw new Error('Nothing to undo.');
@@ -190,7 +210,7 @@ const api = {
   clean: async (q) => JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--json', '--dir', projectDir(q.p)])),
 };
 const post = {
-  rule: edits.rule, file: edits.file, undo: edits.undo,
+  rule: edits.rule, file: edits.file, undo: edits.undo, fix: edits.fix,
   run: (b) => start(b.script, b), stop: (b) => { jobs.get(String(b.id))?.stop(); return { ok: true }; },
   suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),

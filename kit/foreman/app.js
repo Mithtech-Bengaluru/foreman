@@ -25,9 +25,11 @@ const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['su
 const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['use']], ['Upkeep', ['tools', 'clean']]];
 const COUNT = {}; let WK = null;
 const WHEN = { start: 'Every session', project: 'In that project', needed: 'When needed', machine: 'Enforced, not read', state: 'Work notes' };
-const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['when', 'When Claude reads it'], ['topic', 'Topic'], ['project', 'Project'], ['problem', 'Problems']];
+const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['topic', 'Topic'], ['project', 'Project'], ['problem', 'Problem']];
+const SOURCES = [['kit', 'Kit'], ['computer', 'This computer'], ['project', 'Projects']];
+const F0 = { fw: 'Any time', fprob: false, frecent: false, fplans: false };
 const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
-const S = { wfs: [], tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
+const S = { wfs: [], src: 'project', fw: 'Any time', fprob: false, frecent: false, fplans: false, tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
 const ago = (t) => { if (!t) return 'never'; const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const plural = (n, a, b) => `${num(n)} ${n === 1 ? a : b || `${a}s`}`;
 const check = (label, on, sub) => { const l = el('label', 'ck'), i = el('input'), s = el('span'); i.type = 'checkbox'; i.checked = !!on; s.append(el('b', '', label)); if (sub) s.append(el('small', 'path', sub)); l.append(i, s); return [l, i]; };
@@ -64,9 +66,12 @@ let st = null, L = null, P = null;
 
 const mine = (e) => !S.proj || e.project === S.proj || (e.when === 'start' && !e.project) || (e.type === 'Rule' && e.when === 'start');
 const keys = (e) => (S.by === 'type' ? [e.type] : S.by === 'when' ? [WHEN[e.when]] : S.by === 'topic' ? (e.topics.length ? e.topics : ['No clear topic']) : S.by === 'project' ? [e.project || 'This computer'] : S.by === 'cat' ? (e.cat ? [e.cat] : []) : [...new Set(P.items.filter((p) => p.id === e.id).map((p) => p.kind))]);
-const seen = () => L.entries.filter((e) => mine(e) && (!S.hits || S.hits.has(e.id)));
+// every filter but the source; then the source
+const PROB = () => new Set(P.items.map((p) => p.id));
+const passes = (e, bad = PROB()) => mine(e) && (!S.hits || S.hits.has(e.id)) && (S.fplans || e.type !== 'Plan or brief') && (S.fw === 'Any time' || WHEN[e.when] === S.fw) && (!S.fprob || bad.has(e.id)) && (!S.frecent || e.mtime > Date.now() - 6048e5);
+const seen = () => { const bad = PROB(); return L.entries.filter((e) => e.source === S.src && passes(e, bad)); };
 async function load(fresh) { if (!TDS) TDS = await import('/td/select.mjs').catch(() => null); [st, L, P] = await Promise.all([get('state'), get('list', fresh ? { fresh: 1 } : {}), get('problems')]); }
-const open = (by, at, id) => { S.tab = 'list'; S.by = by; S.at = at; S.sel = id || null; S.mode = ''; S.max = 60; S.hits = null; $('q').value = ''; return draw(); };
+const open = (by, at, id) => { const e = id && L.entries.find((x) => x.id === id), k = by === 'problem' && P.items.find((p) => p.kind === at); Object.assign(S, F0, { tab: 'list', by, at, sel: id || null, mode: '', max: 60, hits: null, fprob: by === 'problem', fplans: e?.type === 'Plan or brief' }); if (e) S.src = e.source; else if (k) S.src = L.entries.find((x) => x.id === k.id)?.source || S.src; else { const c = {}; for (const x of L.entries) if ((by === 'type' && x.type === at) || (by === 'cat' && x.cat === at)) c[x.source] = (c[x.source] || 0) + 1; S.src = Object.keys(c).sort((a, b) => c[b] - c[a])[0] || S.src; } $('q').value = ''; return draw(); };
 const openRule = (k) => { const e = L.entries.find((x) => x.type === 'Rule' && x.key === k); return e ? open('cat', e.cat, e.id) : say(`Rule ${k} is not here.`); };
 
 function bars(list, name, value, text) { const d = el('div'), top = Math.max(1, ...list.map(value)); for (const x of list) { const r = el('div', 'barrow'), b = el('span'), i = el('i'); i.style.width = `${(value(x) / top) * 100}%`; b.append(i); r.append(el('span', '', name(x)), b, el('span', '', text(x))); d.append(r); } return d; }
@@ -187,14 +192,24 @@ const V = {
     const all = seen(), g = el('div', 'three'), pl = el('div', 'card places'), n = new Map();
     for (const e of all) for (const k of keys(e)) n.set(k, (n.get(k) || 0) + 1);
     if (!n.has(S.at)) { S.at = [...n.keys()][0] || ''; }
-    m.append(title(S.hits ? `Search: ${$('q').value.trim()}` : 'Instructions', `${num(all.length)} ${S.proj ? `for ${S.proj}, with those every session reads` : 'on this computer'}. Sort them the way you look for them.`));
-    const seg = el('div', 'seg'); for (const [id, x] of GROUPS) { const b = el('button', '', id === 'problem' ? `${x} (${num(P.items.filter((p) => all.some((e) => e.id === p.id)).length)})` : x); b.type = 'button'; b.setAttribute('aria-pressed', String(S.by === id)); b.onclick = () => { S.by = id; S.at = ''; S.sel = null; S.mode = ''; draw(); }; seg.append(b); } m.append(seg);
+    m.append(title(S.hits ? `Search: ${$('q').value.trim()}` : 'Instructions', 'Three sources, never mixed. The filters combine; plans and briefs stay hidden unless you ask for them.'));
+    const bad = PROB(), src = el('div', 'seg'); src.setAttribute('aria-label', 'Source');
+    for (const [id, x] of SOURCES) { const b = el('button', '', `${x} (${num(L.entries.filter((e) => e.source === id && passes(e, bad)).length)})`); b.type = 'button'; b.setAttribute('aria-pressed', String(S.src === id)); b.onclick = () => { S.src = id; S.at = ''; S.sel = null; S.mode = ''; if (S.by === 'cat' && id !== 'kit') S.by = 'type'; draw(); }; src.append(b); }
+    const f = el('div', 'filters'), projs = ['All projects', ...st.projects], fp = choose('Project', projs, S.proj || 'All projects'), fw = choose('When Claude reads it', ['Any time', ...Object.values(WHEN)], S.fw);
+    const gb = choose('Group by', GROUPS.filter(([id]) => (id !== 'cat' || S.src === 'kit') && (id !== 'project' || S.src === 'project')).map(([, x]) => `Group by ${x.toLowerCase()}`), `Group by ${(GROUPS.find(([id]) => id === S.by) || GROUPS[0])[1].toLowerCase()}`);
+    fp.addEventListener('change', () => { S.proj = fp.value === 'All projects' ? '' : fp.value; S.at = ''; S.sel = null; draw(); }); fw.addEventListener('change', () => { S.fw = fw.value; S.at = ''; draw(); });
+    gb.addEventListener('change', () => { S.by = GROUPS.find(([, x]) => `Group by ${x.toLowerCase()}` === gb.value)[0]; S.at = ''; S.sel = null; draw(); });
+    f.append(fp, fw, gb); for (const [k, x] of [['fprob', `Has a problem (${num(all.filter((e) => bad.has(e.id)).length)})`], ['frecent', 'Changed in the last 7 days'], ['fplans', 'Show plans and briefs']]) { const [l, c] = check(x, S[k]); c.onchange = () => { S[k] = c.checked; S.at = ''; draw(); }; f.append(l); }
+    if (S.fprob || S.frecent || S.fplans || S.fw !== 'Any time' || S.proj) f.append(btn('Clear filters', () => { Object.assign(S, F0, { proj: '', at: '' }); draw(); }));
+    m.append(src, f);
     const place = (k) => { const b = el('button'); b.type = 'button'; b.append(el('span', '', k), el('span', 'num', num(n.get(k)))); b.setAttribute('aria-pressed', String(S.at === k)); b.onclick = () => { S.at = k; S.sel = null; S.mode = ''; S.max = 60; draw(); }; return b; };
     if (S.by === 'cat') { const cats = L.groups.filter((c) => n.has(c.title)), rest = [...n.keys()].filter((k) => !cats.some((c) => c.title === k)); for (const [h, l] of [['Global rules', cats.filter((c) => !c.skill).map((c) => c.title)], ['Rules for one kind of work', cats.filter((c) => c.skill).map((c) => c.title)], ['Lessons', rest]]) if (l.length) pl.append(el('h3', '', h), ...l.map(place)); } else pl.append(...[...n.keys()].sort((a, b) => (S.by === 'when' ? 0 : S.by === 'project' ? a.localeCompare(b) : n.get(b) - n.get(a))).map(place));
     if (S.by === 'topic') pl.append(el('p', 'sub', 'Topics are guessed from the words.'));
     const rows = all.filter((e) => keys(e).includes(S.at)), r = el('div', 'card rows'), grp = S.by === 'cat' && L.groups.find((c) => c.title === S.at);
     if (grp) { const h = line(grp.title, `${rows.length} rules, ${num(rows.reduce((s, e) => s + e.words, 0))} words. ${grp.skill ? `Read with the skill ${grp.skill}` : 'Read in every session'}. kit/rules/${grp.file}`); h.style.padding = '12px'; if (st.source) h.append(btn('Add a rule', () => { S.sel = null; S.mode = 'add'; draw(); }, true), btn('Rename', () => { S.sel = null; S.mode = 'rename'; draw(); })); r.append(h); }
-    if (!rows.length) r.append(el('p', 'sub', 'Nothing matches. Clear the search or pick another project.'));
+    const fa = el('div'), kinds = {}; for (const p of P.items) if (FIXABLE.has(p.kind) && rows.some((e) => e.id === p.id && e.edit)) (kinds[p.kind] ||= new Set()).add(p.id);
+    if (Object.keys(kinds).length) { const h = el('div', 'btns'); h.style.padding = '8px 12px'; for (const [k, ids] of Object.entries(kinds)) { const n = P.items.filter((p) => p.kind === k && ids.has(p.id)).length; h.append(btn(`Fix all ${plural(n, ...({ Repeat: ['repeat'], Outdated: ['retired rule number'], Conflict: ['conflict'] }[k]))} here`, () => fixPreview(fa, { ids: [...ids], kind: k }))); } r.append(h, fa); }
+    if (!rows.length) r.append(el('p', 'sub', 'Nothing matches. Clear the filters or pick another source.'));
     for (const e of rows.slice(0, S.max)) {
       const b = el('button', 'row'), t = el('span', 'meta'); b.type = 'button'; b.setAttribute('aria-pressed', String(S.sel === e.id));
       t.append(el('span', 'tag', e.type), el('span', 'tag', WHEN[e.when])); if (e.words) t.append(el('span', 'tag', `${num(e.words)} words`)); if (e.by) t.append(el('span', 'tag good', 'Checked by a program'));
@@ -300,6 +315,18 @@ function outsiders() {
   return c;
 }
 
+// a fix: first what changes, then save with a copy and one undo
+const FIXABLE = new Set(['Repeat', 'Outdated', 'Conflict']);
+async function fixPreview(box, req) {
+  box.replaceChildren(el('p', 'sub', 'Working on it…'));
+  let r; try { r = await send('fix', req); } catch (e) { box.replaceChildren(el('p', 'sub', e.message)); return; }
+  const c = card(`What changes: ${plural(r.lines, 'line')}`);
+  for (const f of r.preview.slice(0, 30)) { c.append(el('p', 'path', f.place)); const d = el('div', 'doc'); for (const x of f.change) { d.append(el('div', 'del', `${x.line}: ${x.old}`)); if (x.new) d.append(el('div', 'add', `${x.line}: ${x.new}`)); } c.append(d); }
+  if (r.preview.length > 30) c.append(el('p', 'sub', `and ${r.preview.length - 30} more files`));
+  const b = el('div', 'btns'); b.append(btn('Save', async () => { const x = await send('fix', { ...req, apply: true }); box.replaceChildren(); await load(true); await draw(); say(`${x.message}. You can undo it.`, 9000); }, true), btn('Cancel', () => box.replaceChildren()));
+  c.append(el('p', 'sub', 'A copy of every file is kept. One undo.'), b); box.replaceChildren(c); c.scrollIntoView({ block: 'nearest' });
+}
+
 // ---------- one instruction: read, edit, move, retire ----------
 function detail(d, grp) {
   const e = S.sel && L.entries.find((x) => x.id === S.sel), back = btn('Cancel', () => { S.mode = ''; draw(); });
@@ -316,7 +343,12 @@ function detail(d, grp) {
     if (S.mode === 'retire') { const [l, i] = field('Why does it go?', ''); body.append(el('p', 'sub', `${e.key} leaves the rules. Its number stays reserved.`), l); const sf = safety(body, e); body.append(btn('Retire it', async () => { const r = await send('rule', { action: 'retire', id: e.id, base: t.base, reason: i.value, confirm: sf() }); S.sel = null; await saved(r); }, true), back); return undefined; }
     if (S.mode === 'remove') { body.append(el('p', 'sub', `Remove ${e.place}? A copy is kept, and you can undo it.`), btn('Yes, remove it', async () => { const r = await send('file', { action: 'remove', id: e.id, base: t.base }); S.sel = null; await saved(r); }, true), back); return undefined; }
     if (t.text) body.append(el('div', 'text', t.text.slice(0, 60000))); if (e.note) body.append(el('p', 'sub', e.note));
-    for (const p of P.items.filter((x) => x.id === e.id)) { const w = line(`${p.kind}${p.line ? `, line ${p.line}` : ''}`, `${p.text}${p.quote ? `: "${p.quote}"` : ''}${p.save ? `. About ${num(p.save)} words less` : ''}`); if (p.rule) w.append(btn(`Open ${p.rule}`, () => openRule(p.rule))); body.append(w); }
+    const fx = el('div');
+    for (const p of P.items.filter((x) => x.id === e.id)) { const w = line(`${p.kind}${p.line ? `, line ${p.line}` : ''}`, `${p.text}${p.quote ? `: "${p.quote}"` : ''}${p.save ? `. About ${num(p.save)} words less` : ''}`);
+      if (e.edit && FIXABLE.has(p.kind)) w.append(btn('Fix', () => fixPreview(fx, { id: e.id, line: p.line, kind: p.kind, base: t.base }), true));
+      if (p.kind === 'Too long') w.append(btn('Copy for Claude', () => copy(`Shorten ${e.place} to about ${p.kind === 'Too long' && e.type === 'Status' ? '30 lines' : '600 words'}. Keep project facts, decisions and every safety, secret, production or approval line. Cut what repeats a kit rule or describes finished work. Show me the diff before you save.`, 'Copied. Paste it in a Claude session.')));
+      if (p.rule) w.append(btn(`Open ${p.rule}`, () => openRule(p.rule))); body.append(w); }
+    body.append(fx);
     const dl = el('dl'), add = (k, v, c) => { const z = el('div'); z.append(el('dt', '', k), el('dd', c || '', v)); dl.append(z); };
     add('Exact place', e.place + (e.line ? `, line ${e.line}` : ''), 'path'); add('When Claude reads it', WHEN[e.when]); if (e.copy) add('Claude reads the installed copy in', e.copy, 'path'); add('Type', e.type); if (e.topics.length) add('About', e.topics.join(', ')); if (e.project) add('Project', e.project); if (e.why) add('Why it exists', e.why); if (e.by) add('Checked by', e.by);
     const b = el('div', 'btns'), mode = (x) => () => { S.mode = x; draw(); };

@@ -54,3 +54,6 @@ select.field.small { min-height: 38px; padding: 0 8px; font-size: 14px; } select
 .qp { left: 0; right: 0; width: auto; top: 48px; max-height: min(70vh, 520px); overflow: auto; margin: 0; padding: 6px; list-style: none; }
 .qp .qh { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink3); padding: 8px 10px 2px; }
 .qp .qi { padding: 7px 10px; border-radius: 8px; cursor: pointer; } .qp .qi small { display: block; color: var(--ink2); overflow-wrap: anywhere; } .qp .qi[aria-selected="true"], .qp .qi:hover { background: var(--s3); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 14px; } .filters label.ck { min-height: 38px; align-items: center; } .filters label.ck input { margin: 0; }
+.doc { font: 13px/1.6 var(--mono); background: var(--s2); border-radius: 10px; padding: 8px; box-shadow: var(--in); margin: 6px 0 10px; } .doc div { padding: 1px 6px; border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc .hit { background: var(--td-warning-soft, var(--s3)); color: var(--td-warning-soft-text, var(--ink)); } .doc .del { text-decoration: line-through; color: var(--td-danger-soft-text, var(--ink2)); background: var(--td-danger-soft, var(--s3)); } .doc .add { background: var(--td-success-soft, var(--s3)); color: var(--td-success-soft-text, var(--ink)); }
