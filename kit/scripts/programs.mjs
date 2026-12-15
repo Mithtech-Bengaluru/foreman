@@ -10,14 +10,11 @@
 //   node kit/scripts/programs.mjs pending                                open approvals and questions in every program
 // Shared resources: a shared site or stack, a design system, a production site, a contract file. Name them
 // plainly, for example `site:framith-final.localhost`, `repo:tonaldepth`, `prod:<site>`.
-import fs from 'node:fs';
 import path from 'node:path';
-import { CLAUDE_DIR, readJSON, writeJSON, readText, exists, today } from '../lib/common.mjs';
+import { today } from '../lib/common.mjs';
+import { REG, load, save, active, pending } from '../lib/programs.mjs';
 
-export const REG = () => process.env.MITHTECH_PROGRAMS || path.join(CLAUDE_DIR, 'mithtech-kit', 'programs.json');
-const load = () => { const r = readJSON(REG(), {}); r.programs ||= {}; r.resources ||= {}; return r; };
-const save = (r) => { fs.mkdirSync(path.dirname(REG()), { recursive: true }); writeJSON(REG(), r); };
-const active = (r) => Object.entries(r.programs).filter(([, p]) => p.status !== 'done');
+export { REG };
 
 const [cmd, arg, ...rest] = process.argv.slice(2);
 const val = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : null; };
@@ -63,19 +60,6 @@ if (cmd === 'list' || !cmd) {
   if (!own) process.exit(1);
   console.log(own);
 } else if (cmd === 'pending') {
-  // per program: modules whose next gate is not approved yet, and open questions
   console.log('| Program | Waiting for approval | Open questions | Review |\n|---|---|---|---|');
-  for (const [s, p] of active(r)) {
-    const prog = path.join(p.repo, 'docs', 'programs', s);
-    const approved = new Set(readText(path.join(prog, 'approvals.md')).split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((c) => c.length >= 7 && /approved/i.test(c[4])).map((c) => `${c[1]}/${c[2]}`));
-    const mods = exists(path.join(prog, 'modules')) ? fs.readdirSync(path.join(prog, 'modules')).filter((m) => fs.statSync(path.join(prog, 'modules', m)).isDirectory()) : [];
-    const waiting = [];
-    for (const m of mods) for (const [g, f] of [['G1', 'G1.md'], ['G2', 'G2.html'], ['G3', 'G3.md']]) {
-      if (approved.has(`${g}/${m}`)) continue;
-      if (exists(path.join(prog, 'modules', m, f))) waiting.push(`${g}/${m}`);
-      break;
-    }
-    const q = readText(path.join(p.repo, '.claude', 'tasks', s, 'questions.md')).split('\n').filter((l) => /^\s*-\s/.test(l)).length;
-    console.log(`| ${s} | ${waiting.join(', ') || '-'} | ${q} | cd ${p.repo} && node <kit>/review.mjs ${s} |`);
-  }
+  for (const p of pending(r)) console.log(`| ${p.slug} | ${p.waiting.join(', ') || '-'} | ${p.questions} | cd ${p.repo} && node <kit>/review.mjs ${p.slug} |`);
 } else die(`unknown command ${cmd}`, 2);

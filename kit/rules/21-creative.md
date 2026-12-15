@@ -3,8 +3,9 @@
 - skill: creative
 
 ## E36
-Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config).
+Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks, unless the session-start `agents:` line turns a use off. Call the `minimax` and `minimax-search` MCP tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search; review and edit the result yourself. Read and write only the marketing folders in `minimax.folders` (local config).
 - why: Owner decisions 2026-12-14: MiniMax is the creative engine and Claude plans and checks; voice stays on VoiceStudio.
+- check: minimax.mjs refuses a use that is off
 
 ## V01
 The house voice is Rani in VoiceStudio: profile "Rani · VoxCPM2" `6e2a36bd` (engine VoxCPM2). A series first recorded on OmniVoice keeps "Rani · narration" `26abf497` with `VOICESTUDIO_TTS=omnivoice`. Never use `81a051dc` (unstable).

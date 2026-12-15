@@ -14,7 +14,7 @@ import { gitTests } from './git.mjs';
 import { stampGate } from '../lib/git.mjs';
 import { makeTmp, removeStale } from './tmp.mjs';
 
-const quiet = process.argv.includes('--quiet');
+const quiet = process.argv.includes('--quiet'), IS_WIN_T = process.platform === 'win32';
 const tmp = makeTmp();
 const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), MITHTECH_NO_BACKGROUND: '1', MITHTECH_SLOT_DIR: path.join(tmp, 'slots-env'), MITHTECH_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) };
 fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
@@ -522,6 +522,13 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const log = [use('t1', 'bench --site a migrate'), res('t1', 'ok'), use('t2', 'cat .env'), res('t2', 'PreToolUse:Bash hook error: Mithtech kit: .env files are never read (rule E10).')].join('\n');
   put(fh, 'projects/-p/one.jsonl', log); put(fh, 'projects/-p/fork.jsonl', log); // a fork repeats its history
   const e = { ...env, CLAUDE_CONFIG_DIR: fh, HOME: path.join(tmp, 'fmhome'), USERPROFILE: path.join(tmp, 'fmhome') }; fs.mkdirSync(e.HOME);
+  // Work: a STATUS.md with an owner line, a merged branch, and a titled session in the project
+  const shop = path.join(fr, 'shop'), sg = (...a) => spawnSync('git', ['-C', shop, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  put(fr, 'shop/STATUS.md', '# shop\n\n## Now\n- Returns module built.\n\n## Next\n- Coupons.\n- Owner: approve the wireframe.\n'); sg('add', 'STATUS.md'); sg('commit', '-qm', 'first'); sg('branch', 'done-work');
+  put(fh, 'projects/-shop/s1.jsonl', [JSON.stringify({ type: 'user', cwd: shop }), JSON.stringify({ type: 'custom-title', customTitle: 'Returns module' }), JSON.stringify({ type: 'last-prompt', lastPrompt: 'run the gate' })].join('\n'));
+  // removal: a skill from outside, a user MCP server with a secret, and the kit's own MiniMax server
+  put(fh, 'skills/outside/SKILL.md', '---\nname: outside\n---\n'); put(e.HOME, '.claude.json', JSON.stringify({ mcpServers: { vault: { command: 'v', env: { TOKEN: 'sk-secret' } }, minimax: { command: 'node' } } }));
+  const fake = path.join(tmp, 'fakeclaude'); fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 }); e.MITHTECH_CLAUDE_BIN = fake;
   const fm = (a, input) => spawnSync(process.execPath, [path.join(KIT, 'foreman.mjs'), ...a], { env: e, input, encoding: 'utf8' });
   const ins = JSON.parse(fm(['insights']).stdout);
   t('insights: a forked session is counted once', ins.runs.find((r) => r.kind === 'Frappe migrate')?.n === 1 && ins.blocks[0]?.n === 1 && ins.tokens.days[0]?.out === 20, JSON.stringify(ins));
@@ -542,6 +549,26 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const bad = [await rq('POST', '/api/run', { script: 'rm' }), await rq('POST', '/api/run', { script: 'sync', project: 'shop', site: 'a; rm -rf /' }), await rq('POST', '/api/run', { script: 'screens', project: 'shop', url: 'http://example.com' }), await rq('POST', '/api/run', { script: 'gate', project: '../x' })].map((r) => r.s);
   t('foreman: runs only listed scripts with checked input', bad.join() === '400,400,400,400', bad.join());
   const rule = list.find((x) => x.type === 'Rule' && x.key === 'E07'); t('foreman: a safety rule needs its number typed', (await rq('POST', '/api/rule', { action: 'retire', id: rule.id, base: 'x', reason: 'r' })).j.error.includes('Type E07'));
+  const wkd = (await rq('GET', '/api/work')).j, sp = wkd.projects?.find((x) => x.name === 'shop');
+  t('work: a project shows Now, Next, what waits for the owner, its sessions and what can go', !!sp && sp.kit && sp.now[0] === 'Returns module built.' && sp.next.join() === 'Coupons.' && sp.ask[0] === 'Owner: approve the wireframe.' && sp.sessions[0]?.title === 'Returns module' && sp.sessions[0]?.prompt === 'run the gate' && sp.merged.join() === 'done-work' && sp.cleanup.n === 1, JSON.stringify(sp));
+  const ag0 = (await rq('GET', '/api/agents')).j;
+  t('agents: MiniMax is on for every use by default and nothing is printed', ag0.minimax.on && ag0.minimax.uses.every((u) => u.on) && ag0.line === '' && ag0.others.length > 10, JSON.stringify(ag0.minimax));
+  const sv = await rq('POST', '/api/agents', { minimax: { on: true, uses: { music: false } }, others: { codex: { on: true, use: 'second opinion', model: 'gpt-5; rm' }, nosuch: { on: true } } });
+  const ag1 = (await rq('GET', '/api/agents')).j, lc = JSON.parse(fs.readFileSync(path.join(fh, 'mithtech-kit.local.json'), 'utf8'));
+  t('agents: a save keeps known helpers only, cleans the model and makes one line', sv.s === 200 && /off for music/.test(ag1.line) && /Codex CLI may be used for: second opinion \(model gpt-5rm\)/.test(ag1.line) && !lc.agents.others.nosuch, ag1.line);
+  const rbefore = fs.readFileSync(path.join(KIT, 'routing.json'), 'utf8'), rbad = (await rq('POST', '/api/agents', { routes: [{ id: 'light', model: 'gpt', effort: 'low' }] })).j.error || '';
+  t('agents: a model that routing.json does not know is refused and nothing is written', /(Not a valid choice|source folder)/.test(rbad) && fs.readFileSync(path.join(KIT, 'routing.json'), 'utf8') === rbefore, rbad);
+  const ssl = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'session-start.mjs')], { input: JSON.stringify({ cwd: shop }), env: e, encoding: 'utf8' }).stdout;
+  t('session start: prints the AI helper choices', /^agents \(set in Foreman\): MiniMax is off for music/m.test(ssl), ssl);
+  const mmx = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'minimax.mjs'), ...a], { env: e, encoding: 'utf8' });
+  const mr = mmx('mmx', 'music', 'generate'), mm = mmx('mcp', 'media');
+  t('minimax: a use that is off is refused; the media server stays while images or video are on', mr.status === 3 && /off for music/.test(mr.stderr) && mm.status !== 3, mr.stderr + mm.stderr);
+  if (!IS_WIN_T) {
+    const os1 = (await rq('GET', '/api/outsiders')).j.items, sk = os1.find((x) => x.name === 'outside'), vault = os1.find((x) => x.name === 'vault');
+    t('outsiders: lists a skill and an MCP server from outside, never the kit\'s own', !!sk && !!vault && !os1.some((x) => x.name === 'minimax'), JSON.stringify(os1));
+    const rm = (await rq('POST', '/api/outsiders', { ids: [sk.id, vault.id] })).j.done, cp = path.join(fh, 'mithtech-kit', 'removed'), kept = fs.readdirSync(cp).map((d) => fs.readFileSync(path.join(cp, d, 'removed.json'), 'utf8')).join();
+    t('outsiders: removal keeps a copy of the skill and the server, never a secret value', rm.every((x) => x.ok) && !fs.existsSync(path.join(fh, 'skills', 'outside')) && fs.readdirSync(path.join(fh, 'skills', '.trash')).length === 1 && /vault/.test(kept) && !/sk-secret/.test(kept), JSON.stringify(rm) + kept);
+  }
   srv.kill();
 }
 

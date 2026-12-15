@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, kitVersion } from '../lib/common.mjs';
+import { line as agentsLine } from '../lib/agents.mjs';
 
 let input = {};
 try { input = JSON.parse(readStdin() || '{}'); } catch {}
@@ -83,6 +84,8 @@ if (!worker && has('STATUS.md')) {
   if (read.length) out.push(`read first: ${read.join(', ')} (no STATUS.md yet)`);
 }
 if (!worker && inRepo) out.push(`before you change code: load ${'mithtech:' + skill}; add mithtech:enterprise-core for money, permissions or data. Read only the docs the task needs.${status.length ? ' Never re-ask a point under Decided; finish open items that belong to the task.' : ''}`);
+// the AI helper choices made in Foreman (one line, only when one differs from the default)
+const ag = agentsLine(cfg0); if (ag) safety.push(ag);
 if (worker) safety.push('worker session: edit only files in .claude/owns.txt; questions go to questions.md');
 const body = out.slice(0, 5);
 process.stdout.write([...safety, ...body, ...notes.slice(0, Math.max(0, 5 - body.length)), ...status].join('\n') + '\n');

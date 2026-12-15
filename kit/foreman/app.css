@@ -33,3 +33,10 @@ pre { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13
 label.ck { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; cursor: pointer; } label.ck input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--bar); flex: none; }
 #say { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 12px; max-width: 90vw; z-index: 20; }
 @media (max-width: 1050px) { .three { grid-template-columns: 1fr; } .places { max-height: 240px; } .detail { position: static; max-height: none; order: -1; } header { position: static; } main { padding: 14px; } .effects { grid-template-columns: 1fr; } }
+/* Work, AI and models */
+.effects.four { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin: 0 0 4px; } .stat { border: 0; text-align: left; background: var(--s1); box-shadow: var(--up); border-radius: 12px; padding: 10px 12px; } .stat:hover { background: var(--s3); } .stat small { display: block; color: var(--ink3); } .stat b { font-size: 17px; }
+.sub.tight { margin: 8px 0 0; } .small-list { margin: 0; padding-left: 18px; } .small-list li { margin: 2px 0; overflow-wrap: anywhere; }
+.routes { display: grid; gap: 2px; margin-bottom: 8px; } .route { display: grid; grid-template-columns: minmax(0, 1fr) 110px 104px; gap: 8px; align-items: center; padding: 7px 0; box-shadow: inset 0 1px 0 var(--edge); } .route:first-child { box-shadow: none; } .route small { display: block; }
+select.field.small { min-height: 38px; padding: 0 8px; font-size: 14px; } select.field:disabled { opacity: .7; }
+.agent { padding: 8px 0; box-shadow: inset 0 1px 0 var(--edge); } .agent label:not(.ck) { display: block; } details summary { cursor: pointer; min-height: 32px; font-weight: 600; } label.ck small { display: block; }
+@media (max-width: 560px) { .route { grid-template-columns: 1fr 1fr; } .route > div { grid-column: 1 / -1; } }

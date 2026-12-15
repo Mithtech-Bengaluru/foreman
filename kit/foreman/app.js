@@ -20,11 +20,15 @@ const title = (t, s) => { const d = el('div'); d.append(el('h1', '', t), el('p',
 const field = (label, v, rows, code) => { const l = el('label'), a = el(rows ? 'textarea' : 'input', `field${code ? ' code' : ''}`); l.append(el('b', '', label)); a.value = v || ''; if (rows) a.rows = rows; else a.style.margin = '4px 0 12px'; l.append(a); return [l, a]; };
 const wc = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 
-const TABS = [['home', 'Home'], ['list', 'Instructions'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
+const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
 const WHEN = { start: 'Every session', project: 'In that project', needed: 'When needed', machine: 'Enforced, not read', state: 'Work notes' };
 const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['when', 'When Claude reads it'], ['topic', 'Topic'], ['project', 'Project'], ['problem', 'Problems']];
 const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
-const S = { tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '' };
+const S = { tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
+const ago = (t) => { if (!t) return 'never'; const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+const plural = (n, a, b) => `${num(n)} ${n === 1 ? a : b || `${a}s`}`;
+const check = (label, on, sub) => { const l = el('label', 'ck'), i = el('input'), s = el('span'); i.type = 'checkbox'; i.checked = !!on; s.append(el('b', '', label)); if (sub) s.append(el('small', 'path', sub)); l.append(i, s); return [l, i]; };
+const choose = (label, list, v) => { const s = el('select', 'field small'); s.setAttribute('aria-label', label); for (const x of list) { const o = el('option', '', x); o.value = x; s.append(o); } s.value = v; return s; };
 let st = null, L = null, P = null;
 
 const mine = (e) => !S.proj || e.project === S.proj || (e.when === 'start' && !e.project) || (e.type === 'Rule' && e.when === 'start');
@@ -65,6 +69,73 @@ const V = {
     for (const e of all.filter((x) => x.words && ((x.when === 'start' && x.type !== 'Rule') || (S.proj && x.type === 'Project file' && x.when === 'project')))) b.append(line(e.name, `${e.place}, ${num(e.words)} words`, btn('Open', () => open('type', e.type, e.id))));
     for (const id of S.proj ? ['gate', 'changed', 'findings'] : ['doctor', 'health', 'pending']) { const s = st.scripts.find((x) => x.id === id); if (s) c.append(script(s, out)); }
     c.append(out); const g = el('div', 'halves'), r = el('div', 'stack'); r.append(b); const l = el('div', 'stack'); l.append(a, c); g.append(l, r); m.append(g);
+  },
+
+  work(m) {
+    m.append(title('Work', 'What is going on and what waits in every project, with the kit or without it. Newest first.'));
+    const box = el('div', 'stack'); m.append(box);
+    wait(box, get('work', S.wfresh ? { fresh: 1 } : {}), (d) => {
+      S.wfresh = 0;
+      const P2 = d.projects, need = (p) => p.programs.some((g) => g.waiting.length || g.questions) || p.ask.length, open = (p) => p.changed || p.unpushed || p.stashes, dirty = (p) => p.cleanup.n > 0;
+      const quiet = (p) => !open(p) && !need(p) && !dirty(p) && !p.worktrees.length && Date.now() - Math.max(Date.parse(p.last?.at || 0) || 0, ...p.sessions.map((x) => Date.parse(x.at))) > 2592e6;
+      const F = [['all', 'All', () => true], ['need', 'Waits for you', need], ['open', 'Not committed or pushed', open], ['clean', 'Needs cleanup', dirty], ['kit', 'Kit projects', (p) => p.kit], ['other', 'Other projects', (p) => !p.kit]];
+      const draw2 = () => {
+        box.replaceChildren();
+        const sum = el('div', 'effects four'); for (const [h, v, f] of [['Active this week', plural(P2.filter((p) => Date.now() - new Date(p.last?.at || 0) < 6048e5).length, 'project'), 'all'], ['Wait for you', plural(P2.filter(need).length, 'project'), 'need'], ['Not committed or pushed', plural(P2.filter(open).length, 'project'), 'open'], ['Need cleanup', `${plural(P2.filter(dirty).length, 'project')}, ${plural(P2.reduce((n, p) => n + p.worktrees.length, 0), 'worktree')}`, 'clean']]) { const b = el('button', 'stat'); b.type = 'button'; b.append(el('small', '', h), el('b', '', v)); b.onclick = () => { S.wf = f; draw2(); }; sum.append(b); }
+        const seg = el('div', 'seg'); for (const [id, n, f] of F) { const b = el('button', '', `${n} (${P2.filter(f).length})`); b.type = 'button'; b.setAttribute('aria-pressed', String(S.wf === id)); b.onclick = () => { S.wf = id; draw2(); }; seg.append(b); }
+        box.append(sum, seg); const g = el('div', 'halves'), all = P2.filter(F.find((x) => x[0] === S.wf)[2]), still = all.filter(quiet), l = S.quiet ? all : all.filter((p) => !quiet(p));
+        if (!l.length) box.append(el('p', 'sub', 'No project here.'));
+        for (const p of l) {
+          const c = el('section', 'card'), h = el('div', 'meta'); c.append(el('h2', '', p.name), el('span', 'path', p.place));
+          h.append(el('span', `tag ${p.kit ? 'good' : ''}`, p.kit ? 'Kit' : 'No kit'), el('span', `tag ${/^(main|master)$/.test(p.branch) ? '' : 'warn'}`, `Branch ${p.branch}`));
+          for (const [n, a, b] of [[p.changed, 'changed file'], [p.unpushed, 'commit not pushed', 'commits not pushed'], [p.stashes, 'stash', 'stashes'], [p.worktrees.length, 'worktree'], [p.unmerged.length, 'unmerged branch', 'unmerged branches']]) if (n) h.append(el('span', 'tag warn', plural(n, a, b)));
+          if (p.noRemote) h.append(el('span', 'tag', 'No remote'));
+          c.append(h, el('p', 'sub tight', p.last ? `Last commit ${ago(p.last.at)}: ${p.last.subject}` : 'No commits yet'));
+          for (const [k, x] of [['Now', p.now], ['Next', p.next]]) if (x.length) { const u = el('ul', 'small-list'); for (const t of x.slice(0, 3)) u.append(el('li', '', t)); if (x.length > 3) u.append(el('li', 'sub', `and ${x.length - 3} more in STATUS.md`)); c.append(el('h3', '', k), u); }
+          if (p.ask.length) { const u = el('ul', 'small-list'); for (const t of p.ask.slice(0, 3)) u.append(el('li', '', t)); c.append(el('h3', '', 'Waits for you (STATUS.md)'), u); }
+          for (const pr of p.programs) c.append(line(`Program ${pr.slug}`, `${pr.waiting.length ? `Waits for your approval: ${pr.waiting.join(', ')}` : 'No approval waits'}. ${plural(pr.questions, 'open question')}.`));
+          if (p.sessions.length) { c.append(el('h3', '', 'Recent Claude sessions')); for (const x of p.sessions.slice(0, 3)) c.append(line(x.title || 'Session without a title', `${x.prompt ? `Last: "${x.prompt}". ` : ''}${ago(x.at)}`)); }
+          if (p.cleanup.n) c.append(el('p', '', `Can go: ${p.cleanup.what}.`));
+          const b = el('div', 'btns'); b.append(btn('Open folder', () => send('openProject', { path: p.path })));
+          if (p.inRoot) b.append(btn('Its instructions', () => { S.proj = p.name; S.tab = 'home'; draw(); }));
+          if (p.cleanup.n && p.inRoot) b.append(btn('Clean up', () => { S.proj = p.name; S.tab = 'clean'; draw(); }, true));
+          c.append(b); g.append(c);
+        }
+        box.append(g);
+        if (still.length && !S.quiet) box.append(btn(`Show ${plural(still.length, 'quiet project')}: nothing open, no work for 30 days`, () => { S.quiet = true; draw2(); }));
+        if (d.outside) box.append(el('p', 'sub', `${plural(d.outside, 'project')} outside your coding folder came from Claude's session records.`));
+      }; draw2();
+    });
+  },
+
+  ai(m) {
+    m.append(title('AI and models', 'Which model Claude uses for which work, and which other AI helpers it may use, for what. Claude follows these choices.'));
+    const box = el('div', 'halves'); m.append(box);
+    wait(box, get('agents'), (d) => {
+      const MODELS = Object.keys(d.models), EFF = d.efforts;
+      const a = card('Claude: model for each kind of work'), rows = el('div', 'routes');
+      a.append(el('p', 'sub', d.source ? 'Saved in kit/routing.json of the kit\'s source folder. The agents are updated and checked after each save. Other computers get it with the next release.' : 'Read only: this computer has the installed kit, not its source folder.'));
+      const pick2 = d.routes.map((r) => { const w = el('div', 'route'), mm = choose(`Model for ${r.work}`, MODELS, r.model), ee = choose(`Effort for ${r.work}`, EFF, r.effort); mm.disabled = ee.disabled = !d.source; const t = el('div'); t.append(el('b', '', r.work), el('small', 'path', r.id)); w.append(t, mm, ee); rows.append(w); return { id: r.id, mm, ee }; });
+      a.append(rows); for (const f of d.floors) a.append(el('p', 'sub', `Never lower than ${f.min.model} ${f.min.effort} for ${f.ids.join(', ')}. This is a safety floor and stays.`));
+      const [fl, fi] = check('Allow Fable for the largest work', d.allowFable, 'The last step when a task keeps failing. May bill to usage credits.');
+      a.append(fl); if (d.source) a.append(btn('Save models', async () => { const r = await send('agents', { routes: pick2.map((x) => ({ id: x.id, model: x.mm.value, effort: x.ee.value })), allowFable: fi.checked }); say(r.message, 8000); draw(); }, true)); else a.append(btn('Save', async () => { const r = await send('agents', { allowFable: fi.checked }); say(r.message); }, true));
+      const mx = d.minimax, b = card('MiniMax'), t = el('div', 'meta'); t.append(el('span', `tag ${mx.ready ? 'good' : 'warn'}`, mx.ready ? 'Set up' : `Not set up: ${mx.problem}`), el('span', 'tag', mx.on ? 'On' : 'Off'));
+      const [ml, mi] = check('Use MiniMax', mx.on), out = el('div'), bb = el('div', 'btns');
+      b.append(t, el('p', 'sub', 'MiniMax makes creative and marketing work. Claude checks every result. Voice-overs always stay on VoiceStudio.'), ml, el('h3', '', 'Use it for'));
+      const uses = mx.uses.map((u) => { const [l, i] = check(u.name, u.on, u.what); b.append(l); return { id: u.id, i }; });
+      const sync = () => { for (const u of uses) u.i.disabled = !mi.checked; }; mi.onchange = sync; sync();
+      bb.append(btn('Save MiniMax', async () => { const r = await send('agents', { minimax: { on: mi.checked, uses: Object.fromEntries(uses.map((u) => [u.id, u.i.checked])) } }); say(r.message); draw(); }, true), btn('Check its setup', () => runner('minimax', {}, out)));
+      b.append(bb, out);
+      if (!mx.ready) b.append(el('p', 'sub', `To set it up: put minimax.envFile and minimax.outputDir in ${d.cfg}, then press "Check its setup".`));
+      const c = card('Other AI helpers on this computer'), found = d.others.filter((x) => x.found), gone = d.others.filter((x) => !x.found);
+      c.append(el('p', 'sub', 'Claude uses a helper only when it is on here, and only for what you write beside it.'));
+      const ed = found.map((x) => { const w = el('div', 'agent'), [l, i] = check(x.name, x.on, `${x.kind === 'app' ? 'App' : 'Program'}: ${x.where}`), [l2, u] = field('Use it for', x.use), [l3, mo] = field('Model (optional)', x.model); w.append(l, l2, l3); c.append(w); return { id: x.id, i, u, mo }; });
+      if (!found.length) c.append(el('p', '', 'None found. Foreman looks for Codex, Gemini, Aider, OpenCode, Goose, Cursor, Ollama, LM Studio and others.'));
+      if (gone.length) { const dd = el('details'), s = el('summary', '', `Not on this computer (${gone.length})`); dd.append(s, el('p', 'sub', gone.map((x) => x.name).join(', '))); c.append(dd); }
+      if (found.length) c.append(btn('Save helpers', async () => { const r = await send('agents', { others: Object.fromEntries(ed.map((x) => [x.id, { on: x.i.checked, use: x.u.value.trim(), model: x.mo.value.trim() }])) }); say(r.message); draw(); }, true));
+      const e = card('What Claude is told'); e.append(el('p', 'sub', 'The session start prints this line in every project. minimax.mjs refuses a use that is off.'), el('div', 'text', d.line || '(nothing: every choice is the default)'));
+      const l = el('div', 'stack'), r = el('div', 'stack'); l.append(a, e); r.append(b, c); box.replaceChildren(l, r);
+    });
   },
 
   list(m) {
@@ -157,7 +228,8 @@ const V = {
 
   clean(m) {
     m.append(title('Clean up', S.proj ? `What can go in ${S.proj}, and old kit files.` : 'Pick a project at the top. Nothing is ticked for you.'));
-    if (!S.proj) { m.append(card('Pick a project first', el('p', 'sub', 'Cleanup works on one project at a time, so you always know what you remove.'), btn('Choose a project', () => pick(true), true))); return; }
+    m.append(outsiders(), el('p'));
+    if (!S.proj) { m.append(card('Pick a project first', el('p', 'sub', 'Cleanup works on one project at a time, so you always know what you remove. The Work screen lists the projects that need it.'), el('div', 'btns', ''))); m.lastChild.lastChild.append(btn('Choose a project', () => pick(true), true), btn('Open Work', () => { S.tab = 'work'; S.wf = 'clean'; draw(); })); return; }
     const box = el('div', 'halves'); m.append(box);
     wait(box, get('clean', { p: S.proj }), (d) => {
       const a = card('Can go'), b = card('Stays until you decide'), on = new Set();
@@ -168,6 +240,20 @@ const V = {
     });
   },
 };
+
+
+// skills, plugins and MCP servers that do not come from the kit
+function outsiders() {
+  const c = card('Not from the kit'); c.append(el('p', 'sub', 'Skills, plugins and MCP servers that something else installed. Claude may read them in every session.'));
+  wait(c, get('outsiders'), (d) => {
+    if (!d.items.length) return c.append(el('p', 'sub', 'Nothing. Everything here comes from the kit.'));
+    const on = new Set(), g = el('div', 'two');
+    for (const k of ['Skill', 'Plugin', 'MCP server']) { const l = d.items.filter((x) => x.kind === k); if (!l.length) continue; const col = el('div'); col.append(el('h3', '', `${k === 'MCP server' ? 'MCP servers' : `${k}s`} (${l.length})`)); for (const x of l) { const [lb, i] = check(x.name, false, `${x.where}${x.how ? `. ${x.how}` : ''}`); i.onchange = () => (i.checked ? on.add(x) : on.delete(x)); col.append(lb); } g.append(col); }
+    const ask = el('div'); c.append(g, btn('Remove ticked', () => { if (!on.size) return say('Tick at least one first.'); ask.replaceChildren(el('h3', '', `Remove ${on.size}? A copy of each is kept in ${d.copies}.`), ...[...on].map((x) => el('p', 'path', `${x.kind}: ${x.name}. ${x.back}`)), el('div', 'btns', '')); ask.lastChild.append(btn(`Yes, remove ${on.size}`, async () => { const r = await send('outsiders', { ids: [...on].map((x) => x.id) }); const bad = r.done.filter((x) => !x.ok); say(bad.length ? `${r.done.length - bad.length} removed. Kept: ${bad.map((x) => `${x.name} (${x.why})`).join('; ')}` : `${r.done.length} removed. Restart Claude Code to load the change.`, 12000); draw(); }, true), btn('Cancel', () => ask.replaceChildren())); return undefined; }, true), ask);
+    return undefined;
+  });
+  return c;
+}
 
 // ---------- one instruction: read, edit, move, retire ----------
 function detail(d, grp) {
@@ -216,6 +302,6 @@ $('proj').onclick = (e) => { e.stopPropagation(); pick($('pop').hidden); }; $('p
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pick(false); });
 document.addEventListener('click', (e) => { if (!e.target.closest('.pick') && !e.target.closest('main')) pick(false); });
 let qT; $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(async () => { const q = $('q').value.trim(); try { S.hits = q ? new Set((await get('search', { q })).ids) : null; } catch (e) { return say(e.message); } if (q) { S.tab = 'list'; S.at = ''; } S.sel = null; S.mode = ''; return draw(); }, 250); };
-$('fresh').onclick = async () => { $('fresh').disabled = true; try { await load(true); await draw(); say('Read again.'); } catch (e) { say(e.message); } $('fresh').disabled = false; };
+$('fresh').onclick = async () => { $('fresh').disabled = true; S.wfresh = 1; try { await load(true); await draw(); say('Read again.'); } catch (e) { say(e.message); } $('fresh').disabled = false; };
 if (!DEMO && location.search) history.replaceState(null, '', '/');
 load().then(draw, (e) => { $('main').replaceChildren(el('p', 'sub', e.message)); });

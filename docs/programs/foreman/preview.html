@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="foreman" content="preview">
+<title>Foreman preview: Work, AI and models</title>
+<!-- Wireframe for the owner: the real page and its real code, with made-up data. Open this file in a browser. -->
+<link rel="stylesheet" href="../../../kit/foreman/app.css">
+</head>
+<body>
+<header>
+  <div class="top">
+    <span class="brand">Foreman</span>
+    <div class="pick"><button type="button" class="soft" id="proj" aria-expanded="false" aria-haspopup="true">All projects</button>
+      <div class="pop" id="pop" hidden><input class="field" id="pf" type="text" placeholder="Type a project name" aria-label="Find a project"><ul id="pl"></ul></div></div>
+    <input class="field" id="q" type="search" placeholder="Search all instructions" aria-label="Search all instructions">
+    <button type="button" class="soft" id="fresh">Refresh</button>
+  </div>
+  <nav id="tabs" aria-label="Screens"></nav>
+</header>
+<main id="main" tabindex="-1"><p class="sub">Reading your files…</p></main>
+<div id="say" role="status" hidden></div>
+<script src="preview-data.js"></script>
+<script src="../../../kit/foreman/app.js"></script>
+</body>
+</html>

@@ -17,6 +17,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_CFG, readJSON } from '../lib/common.mjs';
+import { minimaxAllows } from '../lib/agents.mjs';
 
 // Pinned versions (both MIT, checked 2026-12-14). Bump deliberately.
 export const SERVERS = {
@@ -70,8 +71,22 @@ function run(cmd, args, env) {
   p.on('error', (e) => { console.error(`minimax: ${cmd}: ${e.message}`); process.exit(1); });
 }
 
+// The Foreman use behind a command: mcp media serves images, video and music; mmx <kind> one of them.
+export function useOf(cmd, rest = []) {
+  if (cmd === 'mcp') return rest[0] === 'search' ? ['search'] : ['images', 'video', 'music'];
+  if (cmd !== 'mmx') return [];
+  const k = (rest.find((a) => !a.startsWith('-')) || '').toLowerCase();
+  return [{ text: 'copy', chat: 'copy', search: 'search', vision: 'search', image: 'images', video: 'video', music: 'music' }[k] || 'copy'];
+}
+/** Refuse when Foreman turned the use off; for several uses, refuse only when all are off. */
+export function refusal(cmd, rest, cfg) {
+  const u = useOf(cmd, rest); if (!u.length) return null;
+  const r = u.map((x) => minimaxAllows(x, cfg)); return r.some((x) => x.ok) ? null : r[0].why;
+}
+
 async function main([cmd, ...rest]) {
-  const s = settings();
+  const s = settings(), no = refusal(cmd, rest, readJSON(LOCAL_CFG, {}));
+  if (no) { console.error(`minimax: ${no}`); process.exit(3); }
   if (cmd === 'mcp') {
     const srv = SERVERS[rest[0]];
     if (!srv) { console.error('usage: minimax.mjs mcp media|search'); process.exit(2); }

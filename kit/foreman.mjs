@@ -18,10 +18,15 @@ import { secretWhy } from './lib/guard.mjs';
 import { insights } from './lib/insights.mjs';
 import { history } from './lib/runs.mjs';
 import * as Sug from './lib/suggestions.mjs';
+import * as Agents from './lib/agents.mjs';
+import * as Out from './lib/outsiders.mjs';
 
 const [cmd, arg] = process.argv.slice(2);
-if (cmd === 'insights') { console.log(JSON.stringify(await insights(14))); process.exit(0); }
-if (cmd === 'report') { const inv = inventory(), n = {}; for (const e of inv.entries) { const t = (n[e.type] ||= { files: 0, words: 0 }); t.files++; t.words += e.words; } console.log(JSON.stringify({ insights: await insights(14), instructions: n, problems: problems(inv).map(({ quote, ...p }) => ({ ...p, place: inv.entries.find((e) => e.id === p.id).place })).slice(0, 40), suggestions: Sug.list().map((s) => ({ kind: s.kind, title: s.title, state: s.state })) }, null, 1)); process.exit(0); }
+// a pipe takes 64 KB at a time: exit only after the whole answer is written
+const answer = (o, gap) => new Promise(() => process.stdout.write(`${JSON.stringify(o, null, gap)}\n`, () => process.exit(0)));
+if (cmd === 'insights') await answer(await insights(14));
+if (cmd === 'work') await answer(await (await import('./lib/work.mjs')).work());
+if (cmd === 'report') { const inv = inventory(), n = {}; for (const e of inv.entries) { const t = (n[e.type] ||= { files: 0, words: 0 }); t.files++; t.words += e.words; } await answer({ insights: await insights(14), instructions: n, problems: problems(inv).map(({ quote, ...p }) => ({ ...p, place: inv.entries.find((e) => e.id === p.id).place })).slice(0, 40), suggestions: Sug.list().map((s) => ({ kind: s.kind, title: s.title, state: s.state })) }, 1); }
 if (cmd === 'suggest') { try { const j = JSON.parse(arg === '-' || !arg ? fs.readFileSync(0, 'utf8') : arg); for (const s of Array.isArray(j) ? j : [j]) console.log(`added ${Sug.add(s)}: ${s.title}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
 if (cmd === 'accepted') { const l = Sug.list().filter((s) => s.state === 'accepted'); console.log(l.length ? JSON.stringify(l, null, 1) : 'none'); process.exit(0); }
 if (cmd === 'done') { try { Sug.setState(arg, 'done'); console.log(`done ${arg}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
@@ -109,6 +114,7 @@ const SCRIPTS = {
   health: { name: 'Memory, load and disk', what: 'Is there room for more work?', group: 'computer', cmd: () => S('scripts/health.mjs') },
   slots: { name: 'Running heavy jobs', what: 'Full test runs and builds that are active now.', group: 'computer', cmd: () => S('scripts/slot.mjs', 'status') },
   pending: { name: 'What waits for me', what: 'Approvals and questions of every program.', group: 'computer', cmd: () => S('scripts/programs.mjs', 'pending') },
+  minimax: { name: 'Check MiniMax', what: 'Shows the MiniMax settings of this computer. Never shows the key.', group: 'computer', cmd: () => S('scripts/minimax.mjs', 'doctor') },
   usage: { name: 'Claude usage per day', what: 'Tokens by day, from ccusage.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
   oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => [py(), path.join(path.dirname(KIT), 'clean-install.py')] },
   tools: { name: 'Install missing tools', what: 'Installs what the list below misses.', group: 'tools', cmd: () => S('scripts/devtools.mjs', 'setup') },
@@ -134,6 +140,36 @@ const child = (a, input, cwd) => new Promise((ok, no) => { const p = spawn(a[0],
 let ins = null, insRun = null;
 const numbers = (fresh) => { if (ins && !fresh && Date.now() - ins.t < 36e5) return Promise.resolve(ins.d); insRun ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), 'insights']).then((o) => { const d = JSON.parse(o); ins = { t: Date.now(), d }; Sug.refresh(d); return d; }).finally(() => { insRun = null; }); return insRun; };
 
+let wk = null, wkRun = null;
+const workData = (fresh) => { if (wk && !fresh && Date.now() - wk.t < 3e5) return Promise.resolve(wk.d); wkRun ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), 'work']).then((o) => { const d = JSON.parse(o); wk = { t: Date.now(), d }; return d; }).finally(() => { wkRun = null; }); return wkRun; };
+const routingFile = () => path.join(data().source || path.dirname(KIT), 'kit', 'routing.json');
+function agentsView() {
+  const R = readJSON(routingFile(), { models: {}, routes: [], floors: [], effortLevels: [] }), c = localConfig(), ch = Agents.choices(c), mm = c.minimax || {};
+  const problem = !mm.envFile ? 'minimax.envFile is not set' : !exists(mm.envFile) ? 'the file in minimax.envFile is missing' : !(mm.outputDir || process.env.TTS_OUTPUT) ? 'minimax.outputDir is not set' : '';
+  return { source: data().source ? data().show(data().source) : '', cfg: data().show(path.join(CLAUDE_DIR, 'mithtech-kit.local.json')), allowFable: !!c.allowFable, models: R.models, efforts: R.effortLevels, routes: R.routes.map(({ id, work, model, effort }) => ({ id, work, model, effort })), floors: R.floors,
+    minimax: { ready: !problem, problem, on: ch.minimax.on, uses: Agents.MINIMAX_USES.map((u) => ({ ...u, on: ch.minimax.uses[u.id] })) },
+    others: Agents.detect().map((x) => ({ ...x, where: x.where ? data().show(x.where) : '', on: !!ch.others[x.id]?.on, use: ch.others[x.id]?.use || '', model: ch.others[x.id]?.model || '' })), line: Agents.line(c) };
+}
+function saveAgents(b) {
+  const msg = [];
+  if (b.minimax || b.others) { saveLocalConfig(Agents.merge(localConfig(), b)); msg.push('Saved. Claude reads it at the next session start'); }
+  if (b.allowFable !== undefined) { const c = localConfig(); if (!!c.allowFable !== !!b.allowFable) { saveLocalConfig({ ...c, allowFable: !!b.allowFable }); msg.push(`Fable is ${b.allowFable ? 'allowed' : 'not allowed'} for the largest work`); } }
+  if (Array.isArray(b.routes)) {
+    const src = data().source; if (!src) throw new Error('Models change only in the kit\'s source folder.');
+    const f = routingFile(), before = readText(f), R = JSON.parse(before), M = Object.keys(R.models); let n = 0;
+    for (const x of b.routes) { const r = R.routes.find((y) => y.id === x.id); if (!r || !M.includes(x.model) || !R.effortLevels.includes(x.effort)) throw new Error(`Not a valid choice for ${x.id}.`); if (r.model !== x.model || r.effort !== x.effort) { r.model = x.model; r.effort = x.effort; n++; } }
+    if (n) {
+      const agentsDir = path.join(src, 'kit', 'agents'), files = [f, ...fs.readdirSync(agentsDir).map((a) => path.join(agentsDir, a))], keep = Object.fromEntries(files.map((x) => [x, readText(x)]));
+      const d = copyDir(); fs.copyFileSync(f, path.join(d, 'routing.json')); put(f, `${JSON.stringify(R, null, 2)}\n`);
+      const route = path.join(src, 'kit', 'scripts', 'route.mjs'), chk = run(process.execPath, [route, '--check']);
+      if (chk.code) { put(f, before); throw new Error(`Not saved: ${(chk.err || chk.out).split('\n')[0]}`); }
+      const sy = run(process.execPath, [route, '--sync-agents']); remember(`changed ${n} model choice${n > 1 ? 's' : ''}`, keep);
+      msg.push(`${n} model choice${n > 1 ? 's' : ''} saved and checked; ${sy.out || 'agents updated'}. Commit kit/routing.json to share it`);
+    }
+  }
+  return { ok: true, message: msg.length ? `${msg.join('. ')}.` : 'Nothing changed.' };
+}
+
 const api = {
   state: () => { const i = data(), src = i.source; return { version: kitVersion(), computer: localConfig().machine || '', projects: i.projects, root: i.show(i.root || HOME), source: src ? i.show(src) : '', undo: last?.what || '', scripts: Object.entries(SCRIPTS).map(([id, s]) => ({ id, name: s.name, what: s.what, group: s.group, need: s.need || '', opt: s.opt || '' })), workflow: readJSON(path.join(UI, 'workflow.json'), { stages: [] }) }; },
   list: (q) => { const i = data(q.fresh === '1'); return { entries: i.entries.map(head), limit: 750, global: words(readText(path.join(i.source || path.dirname(KIT), 'kit', 'templates', 'global-CLAUDE.md'))), groups: i.source ? i.entries.filter((e) => e.type === 'Rule').reduce((m, e) => { const f = path.basename(e.file); if (!m.some((x) => x.file === f)) m.push({ file: f, title: e.cat, id: (readText(e.file).match(/^- group: (\S+)/m) || [])[1], skill: e.skill }); return m; }, []) : [] }; },
@@ -146,6 +182,9 @@ const api = {
   insights: (q) => numbers(q.fresh === '1'),
   suggestions: () => ({ items: Sug.list(), levels: Sug.LEVELS }),
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
+  work: (q) => workData(q.fresh === '1'),
+  agents: () => agentsView(),
+  outsiders: () => ({ items: Out.list(), copies: data().show(Out.COPIES) }),
   clean: async (q) => JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--json', '--dir', projectDir(q.p)])),
 };
 const post = {
@@ -153,6 +192,9 @@ const post = {
   run: (b) => start(b.script, b), stop: (b) => { jobs.get(String(b.id))?.stop(); return { ok: true }; },
   suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
+  agents: (b) => saveAgents(b),
+  outsiders: (b) => { const done = Out.remove((b.ids || []).map(String)); data(true); return { done }; },
+  openProject: (b) => { const w = wk?.d.projects.find((p) => p.path === b.path); if (!w) throw new Error('Unknown project. Press Refresh.'); const c = process.platform === 'darwin' ? 'open' : IS_WIN ? 'explorer.exe' : 'xdg-open'; spawn(c, [w.path], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },
   tool: (b) => { const D = readJSON(path.join(KIT, 'devtools.json')); if (!D.tools.some((t) => t.id === b.id)) throw new Error('unknown tool'); const c = localConfig(), s = new Set(c.toolsExclude || []); if (b.off) s.add(b.id); else s.delete(b.id); saveLocalConfig({ ...c, toolsExclude: [...s] }); return { ok: true }; },
   open: (b) => { const e = entry(b.id); if (!e.file || !exists(e.file)) throw new Error('There is no file to open.'); const p = b.folder ? path.dirname(e.file) : e.file; const c = process.platform === 'darwin' ? ['open', b.folder ? [p] : ['-t', p]] : IS_WIN ? ['explorer.exe', [p]] : ['xdg-open', [p]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },
 };
