@@ -38,6 +38,8 @@ fs.writeFileSync(path.join(repo, '.claude', 'vendored.txt'), 'apps/erpnext/**\n'
 t('force-push blocked', bash('git push --force origin feat/x').code === 2);
 t('force-push -f blocked', bash('git push -f origin feat/x').code === 2);
 t('force-with-lease blocked', bash('git push --force-with-lease origin x').code === 2);
+{ const gl = path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit', 'guard.jsonl'), tx = fs.existsSync(gl) ? fs.readFileSync(gl, 'utf8') : '';
+  t('guard log: a block is written with its reason and never the command text', /"d":"deny"/.test(tx) && !/force-with-lease origin x/.test(tx) && /force-push|force push/i.test(tx), tx.slice(0, 300)); }
 t('push to main allowed', bash('git push origin main').code === 0);
 t('push HEAD:main allowed', bash('git push origin HEAD:main').code === 0);
 t('bare push on main allowed', bash('git push', repo).code === 0);
@@ -517,7 +519,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const fh = path.join(tmp, 'fmclaude'), fr = path.join(tmp, 'fmroot'), put = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
   put(fr, 'shop/CLAUDE.md', '# Shop\n- Never touch a protected site (real data).\n');
   put(fr, 'shop/apps/x/CLAUDE.md', '# X\n- Coupons live in src/coupon.\n- Follow rule E13 for every sync.\n<!-- mithtech-kit:project skill=x v=1 -->\n- Follow rule E13 inside the kit block.\n<!-- mithtech-kit:end -->\n'); put(fr, 'shop/HANDOFF.md', 'old'); put(fr, 'shop/.env', 'SECRET=1'); spawnSync('git', ['init', '-q', '-b', 'main', path.join(fr, 'shop')]);
-  put(fh, 'mithtech-kit.local.json', JSON.stringify({ codingRoot: fr, machine: 'test-mac', kitSource: '/nowhere' })); put(fh, 'settings.json', '{"permissions":{"allow":["Bash(x)"]}}');
+  put(fh, 'mithtech-kit.local.json', JSON.stringify({ codingRoot: fr, machine: 'test-mac', kitSource: '/nowhere' })); put(fh, 'settings.json', '{"permissions":{"allow":["Bash(x)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node /nowhere/gone-hook.mjs"}]}]}}'); put(fh, 'settings.local.json', '{ not json');
   put(fh, 'projects/-p/memory/MEMORY.md', '- [A](a.md) x\n- [B](b.md) y\n'); put(fh, 'projects/-p/memory/a.md', 'memory a');
   const ts = new Date().toISOString(), use = (id, c) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id: `m${id}`, usage: { output_tokens: 10 }, content: [{ type: 'tool_use', id, name: 'Bash', input: { command: c } }] } }), res = (id, x) => JSON.stringify({ type: 'user', timestamp: new Date(Date.now() + 60000).toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: id, content: x }] } });
   const log = [use('t1', 'bench --site a migrate'), res('t1', 'ok'), use('t2', 'cat .env'), res('t2', 'PreToolUse:Bash hook error: Mithtech kit: .env files are never read (rule E10).')].join('\n');
@@ -570,6 +572,10 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const fpv = await rq('POST', '/api/fix', { id: xe.id }), fap = await rq('POST', '/api/fix', { id: xe.id, apply: true }), xnow = fs.readFileSync(xf, 'utf8'); await rq('POST', '/api/undo');
   t('fix: a retired rule line is shown first, then removed with a copy and undone; the kit block is never a problem', xp.length === 1 && xp[0].line === 3 && fpv.j.lines === 1 && fpv.j.preview[0].change[0].new === null && fs.readFileSync(xf, 'utf8') === xwas && fap.s === 200 && !xnow.includes('every sync') && xnow.includes('inside the kit block'), JSON.stringify([xp, fpv.j, fap.j]));
   t('entries carry their source: kit, this computer or a project', list.find((x) => x.type === 'Rule').source === 'kit' && c.source === 'project' && list.find((x) => x.type === 'Permission').source === 'computer');
+  const tc = (await rq('POST', '/api/tryCommand', { command: 'git push --force origin x' })).j, tc2 = (await rq('POST', '/api/tryCommand', { command: 'ls -la' })).j;
+  t('try a command: the guard\'s own answer, nothing runs', tc.answer === 'Blocked' && tc.by === 'Kit guard' && /^Allowed/.test(tc2.answer), JSON.stringify([tc, tc2]));
+  const bl = (await rq('GET', '/api/blockers?fresh=1')).j, kinds = bl.items.map((x) => x.kind);
+  t('blockers: a broken settings file and a hook with a missing script are found', kinds.includes('Broken settings') && kinds.includes('Broken hook'), JSON.stringify(bl.items));
   const rv0 = await fetch(`${base}/review?s=p1`), rv1 = await fetch(`${base}/review?s=p1`, { headers: { cookie: `foreman=${k}` } }), rvh = await rv1.text();
   const ap = await rq('POST', '/api/review', { program: 'p1', gate: 'G1', module: 'm', decision: 'Approved', text: '' }), apx = await rq('POST', '/api/review', { program: 'nope', gate: 'G1', module: 'm', decision: 'Approved' });
   t('review in Foreman: needs the key, pins its script, writes approvals.md as review.mjs does', rv0.status === 403 && rv1.status === 200 && /sha256-/.test(rv1.headers.get('content-security-policy')) && rvh.includes('"x-foreman"') && ap.s === 200 && apx.s === 400 && /\| G1 \| m \| G1\.md@\w+ \| Approved/.test(fs.readFileSync(path.join(shop, 'docs/programs/p1/approvals.md'), 'utf8')), JSON.stringify([rv0.status, rv1.status, ap, apx]));

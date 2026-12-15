@@ -27,6 +27,7 @@ const [cmd, arg] = process.argv.slice(2);
 // a pipe takes 64 KB at a time: exit only after the whole answer is written
 const answer = (o, gap) => new Promise(() => process.stdout.write(`${JSON.stringify(o, null, gap)}\n`, () => process.exit(0)));
 if (cmd === 'insights') await answer(await insights(14));
+if (cmd === 'blockers') { const i = inventory(); await answer(await (await import('./lib/blockers.mjs')).blockerProblems({ projectDirs: i.projects.map((x) => path.join(i.root, x)) })); }
 if (cmd === 'work') await answer(await (await import('./lib/work.mjs')).work());
 if (cmd === 'report') { const inv = inventory(), n = {}; for (const e of inv.entries) { const t = (n[e.type] ||= { files: 0, words: 0 }); t.files++; t.words += e.words; } await answer({ insights: await insights(14), instructions: n, problems: problems(inv).map(({ quote, ...p }) => ({ ...p, place: inv.entries.find((e) => e.id === p.id).place })).slice(0, 40), suggestions: Sug.list().map((s) => ({ kind: s.kind, title: s.title, state: s.state })) }, 1); }
 if (cmd === 'suggest') { try { const j = JSON.parse(arg === '-' || !arg ? fs.readFileSync(0, 'utf8') : arg); for (const s of Array.isArray(j) ? j : [j]) console.log(`added ${Sug.add(s)}: ${s.title}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
@@ -162,6 +163,8 @@ const child = (a, input, cwd) => new Promise((ok, no) => { const p = spawn(a[0],
 let ins = null, insRun = null;
 const numbers = (fresh) => { if (ins && !fresh && Date.now() - ins.t < 36e5) return Promise.resolve(ins.d); insRun ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), 'insights']).then((o) => { const d = JSON.parse(o); ins = { t: Date.now(), d }; Sug.refresh(d); return d; }).finally(() => { insRun = null; }); return insRun; };
 
+const cache = {}; // answers from a child process, kept for a while: { at, d, run }
+const cached = (name, ms, fresh) => { const c = (cache[name] ||= {}); if (c.d && !fresh && Date.now() - c.at < ms) return Promise.resolve(c.d); c.run ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), name]).then((o) => { c.d = JSON.parse(o); c.at = Date.now(); return c.d; }).finally(() => { c.run = null; }); return c.run; };
 let wk = null, wkRun = null;
 const workData = (fresh) => { if (wk && !fresh && Date.now() - wk.t < 3e5) return Promise.resolve(wk.d); wkRun ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), 'work']).then((o) => { const d = JSON.parse(o); wk = { t: Date.now(), d }; return d; }).finally(() => { wkRun = null; }); return wkRun; };
 const routingFile = () => path.join(data().source || path.dirname(KIT), 'kit', 'routing.json');
@@ -206,6 +209,7 @@ const api = {
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
   work: (q) => workData(q.fresh === '1'),
   agents: () => agentsView(),
+  blockers: (q) => cached('blockers', 6e5, q.fresh === '1'),
   outsiders: () => ({ items: Out.list(), copies: data().show(Out.COPIES) }),
   clean: async (q) => JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--json', '--dir', projectDir(q.p)])),
 };
@@ -215,6 +219,7 @@ const post = {
   suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
   agents: (b) => saveAgents(b),
+  tryCommand: async (b) => { const c = String(b.command || '').slice(0, 2000); if (!c.trim()) throw new Error('Type a command first.'); const { tryCommand } = await import('./lib/blockers.mjs'); return tryCommand(c, b.project ? projectDir(b.project) : HOME); },
   outsiders: (b) => { const done = Out.remove((b.ids || []).map(String)); data(true); return { done }; },
   review: (b) => { reviewProgram(b.program).decide(b); return { ok: true }; },
   openProject: (b) => { const w = wk?.d.projects.find((p) => p.path === b.path); if (!w) throw new Error('Unknown project. Press Refresh.'); const c = process.platform === 'darwin' ? 'open' : IS_WIN ? 'explorer.exe' : 'xdg-open'; spawn(c, [w.path], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },

@@ -217,6 +217,8 @@ const V = {
       b.append(el('b', '', e.name), el('span', 'path', e.place + (e.line ? `, line ${e.line}` : '')), t); b.onclick = () => { S.sel = e.id; S.mode = ''; draw(); }; r.append(b);
     }
     if (rows.length > S.max) r.append(btn(`Show ${num(rows.length - S.max)} more`, () => { S.max += 300; draw(); }));
+    const tv = S.by === 'type' && TYPEVIEW[S.at];
+    if (tv) { const w = el('div', 'stack'); tv(w, rows); g.classList.add('wide'); g.append(pl, w); m.append(g); return; }
     const d = el('aside', 'card detail'); detail(d, grp); g.append(pl, r, d); m.append(g);
   },
 
@@ -313,6 +315,25 @@ function outsiders() {
     return undefined;
   });
   return c;
+}
+
+// ---------- a view per type of instruction ----------
+const table = (head, rows) => { const t = el('table', 'grid'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(c instanceof Node ? c : document.createTextNode(String(c ?? ''))); tr.append(td); } t.append(tr); } const w = el('div', 'tablewrap'); w.append(t); return w; };
+const TYPEVIEW = {
+  Hook: (w) => hooksView(w), Permission: (w) => hooksView(w),
+};
+function hooksView(w) {
+  const t = card('Try a command'), i = el('input', 'field'), out = el('div'); i.placeholder = 'For example: bench --site erp.example.com migrate'; i.setAttribute('aria-label', 'A command to try');
+  const go = async () => { const r = await send('tryCommand', { command: i.value, project: S.proj }); const tone = /^Blocked/.test(r.answer) ? 'bad' : /^Asks/.test(r.answer) ? 'warn' : 'good'; out.replaceChildren(line(r.answer, `${r.by}${r.why ? `: ${r.why}` : ''}`, el('span', `tag ${tone}`, r.answer), ...(r.rule ? [btn(`Open ${r.rule}`, () => openRule(r.rule))] : []))); for (const x of r.settings.filter((y) => !r.by.includes(y.rule))) out.append(line(`Also matches ${x.k}: ${x.rule}`, x.from)); };
+  i.onkeydown = (e) => { if (e.key === 'Enter') go().catch((x) => say(x.message)); };
+  t.append(el('p', 'sub', `Nothing runs. Uses the kit guard's own decision${S.proj ? ` in ${S.proj}` : ''} and the permission rules in your settings files.`), i, el('p'), btn('Check', go, true), out);
+  const p = card('Problems in hooks and blockers'); w.append(t, p);
+  wait(p, get('blockers'), (d) => {
+    p.append(el('p', 'sub', d.logged ? `From your settings, plugins and the guard's log of the last 14 days (${plural(d.logged, 'ask or block', 'asks and blocks')}).` : 'From your settings and plugins. The guard has just started its log of asks and blocks; numbers about them come in the next days.'));
+    if (!d.items.length) p.append(el('p', '', 'No problem found.'));
+    for (const x of d.items) p.append(line(`${x.kind}: ${x.title}`, `${x.text}${x.where ? ` (${x.where})` : ''}`, ...(x.rule ? [btn(`Open ${x.rule}`, () => openRule(x.rule))] : [])));
+    w.append(card('Hooks that run', table(['When', 'For', 'What', 'From'], d.hooks.map((h) => [h.event, h.matcher || 'everything', h.script, h.from]))));
+  });
 }
 
 // a fix: first what changes, then save with a copy and one undo
