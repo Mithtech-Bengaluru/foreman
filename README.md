@@ -3,22 +3,29 @@
 Mithtech's Claude Code development kit: one orchestrator session that plans with approval gates and runs worker sessions, reuse-first and single-source-of-truth rules for Frappe, Medusa, Next.js, Rust and other stacks, model and effort routing for low token use, and guardrail hooks.
 
 ## Install (every computer)
+macOS, Linux, or Git Bash on Windows:
 ```
 git clone https://git.po5.in/mithtech/mithtech-claude-kit.git ~/mithtech-kit
 node ~/mithtech-kit/kit/install.mjs
 ```
-Then restart Claude Code. Requirements: Node 20+, git, the `claude` CLI (log it in once with `claude auth login`), and git access to the Forgejo repo. There is no npm package.
+Windows PowerShell (it does not expand `~` for git or node):
+```powershell
+git clone https://git.po5.in/mithtech/mithtech-claude-kit.git "$HOMEmithtech-kit"
+node "$HOMEmithtech-kitkitinstall.mjs"
+```
+Without Forgejo access, clone the private GitHub copy `https://github.com/suparikoli/mithtech-claude-kit` instead.
+Then restart Claude Code. Requirements: Node 20+, git, the `claude` CLI (log it in once with `claude auth login`), and git access to the repo. Without the `claude` CLI (for example only the desktop app), the installer registers the plugin in `~/.claude/settings.json` and Claude Code installs it at the next start. On Windows, `secrets.mjs` needs symlinks: turn on Developer Mode (Settings > System > For developers). There is no npm package.
 Check the install with `node ~/mithtech-kit/kit/install.mjs --doctor`. Remove it with `--uninstall`: it removes the plugin, the kit's permission rules and the kit block, and restores no older settings file.
 
 The installer adds the `mithtech` plugin (skills, agents, hooks) from your local clone, merges permission rules into `~/.claude/settings.json` and writes the kit block in `~/.claude/CLAUDE.md`. It reports rules and memories that contradict the kit (log `~/.claude/mithtech-kit-conflicts.log`) and changes none of them. It also removes what older kits left behind: the live sync job and its files, and a marketplace entry that points at another clone. Machine settings live in `~/.claude/mithtech-kit.local.json` (never committed).
 
 ### Account instructions (Settings > Your Claude > Instructions)
-The kit cannot read or edit this page. The installer prints the exact two lines for this Mac at the end of every run:
+The kit cannot read or edit this page. The installer prints the exact two lines for this computer at the end of every run:
 ```
 Follow the Mithtech kit rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).
 If they are missing, ask me to run: node ~/mithtech-kit/kit/install.mjs
 ```
-Remove any older Mithtech kit lines there first. The page is shared by all your Macs: when a Mac keeps the kit in another folder, add one "ask me to run" line per Mac.
+Remove any older Mithtech kit lines there first. The page is shared by all your computers: when a computer keeps the kit in another folder, add one "ask me to run" line per computer.
 
 ### When a Claude session is asked to install the kit
 Run `node <this folder>/kit/install.mjs` yourself. Then show the user the lines the installer printed, say where to paste them (Settings > Your Claude > Instructions), and tell them to restart Claude Code.

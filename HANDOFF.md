@@ -4,7 +4,7 @@ Updated 2026-12-14.
 
 ## Status: v2.2.7
 - Process fixes from the 2026-12-14 program review (owner approved): P13, P14, P15, F28, B13, full suite before PASS, hard rules in the brief template, settings-file parse warning. Pushed to Forgejo and installed on the mini (2026-12-14).
-- Open: commit d1afa5e (2.2.4 Windows support) is only on the private GitHub copy, not on main.
+- Windows support commit d1afa5e merged into main 2026-12-15.
 - Not changed on purpose: the guard's prompts.
 
 ## Status: v2.2.5
@@ -15,6 +15,10 @@ Updated 2026-12-14.
 - `main` holds origin 2.2.3 and the `kit-rules-v2.2` wave 0 commits. Not pushed: `maint/github-sync.sh` copies Forgejo `main` to the public GitHub repo; the owner decides first.
 - `kit/scripts/ste.mjs` is the released 2.2.2 bullet check. The program's R-15 scorer is now `kit/scripts/ste-score.mjs` (test: `kit/tests/ste.test.mjs`).
 - Brief `u2b-ste-compat` is stale: the 2.2.2 decisions replaced R-16, and the 2.2.0 interface it names is gone.
+
+## Status: v2.2.4
+- v2.2.4 (2026-12-09): Windows support. LF via `.gitattributes`, Windows quoting in `run()`, `slot.mjs` and `worker.mjs`, a symlink check before `secrets.mjs` moves a file, Syncthing's Windows config path, forward-slash output, PowerShell install steps. 303 kit tests pass on Windows 11 (Node 26).
+- Not verified live: `worker.mjs` on Windows (needs the `claude` CLI; the test machine had only the desktop app) and a run on Linux. Merged into Forgejo main 2026-12-15.
 
 ## Status: v2.2.3
 - v2.2.3 (2026-12-09, owner request via the framith-unify side chat): rule F27 and `kit/scripts/frappe-docs.mjs`. Frappe sessions read the current docs (`.md` pages from the `llms.txt` indexes) and check the bench for the same name before they plan. Only the frappe-dev skill carries it.

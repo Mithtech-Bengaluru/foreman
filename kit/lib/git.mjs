@@ -73,7 +73,7 @@ export function findRepos(root, { maxDepth = 8, worktrees = false } = {}) {
 
 // Path of one Syncthing folder by id (for example "default"), or null.
 export function syncthingFolder(home, id) {
-  for (const f of [path.join(home, 'Library', 'Application Support', 'Syncthing', 'config.xml'), path.join(home, '.local', 'state', 'syncthing', 'config.xml'), path.join(home, '.config', 'syncthing', 'config.xml')]) {
+  for (const f of [path.join(home, 'Library', 'Application Support', 'Syncthing', 'config.xml'), path.join(home, '.local', 'state', 'syncthing', 'config.xml'), path.join(home, '.config', 'syncthing', 'config.xml'), path.join(process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local'), 'Syncthing', 'config.xml')]) {
     let x; try { x = fs.readFileSync(f, 'utf8'); } catch { continue; }
     for (const m of x.matchAll(/<folder\b[^>]*>/g)) {
       const fid = (m[0].match(/\bid="([^"]*)"/) || [])[1], fp = (m[0].match(/\bpath="([^"]*)"/) || [])[1];
@@ -82,7 +82,7 @@ export function syncthingFolder(home, id) {
   }
   return null;
 }
-// Shared sync data lives in one subfolder of the Syncthing "default" folder, on every Mac.
+// Shared sync data lives in one subfolder of the Syncthing "default" folder, on every computer.
 export const SHARED_SUBDIR = '0000.codesync';
 export function defaultSharedRoot(home) {
   const d = syncthingFolder(home, 'default');

@@ -1,6 +1,16 @@
 # Changelog
 
 ## 2.2.7
+- Windows support, merged 2026-12-15 (first labelled 2.2.4 on the GitHub copy):
+  - Windows and Linux: the kit now installs and passes its gate on Windows; the Linux paths were already in place and stay unchanged.
+  - `.gitattributes` keeps LF line endings on every OS. Windows git checked files out with CRLF, so `rules.mjs --check` and `skills.mjs docs --check` reported every generated file as stale.
+  - `run()` quotes arguments on Windows, where the shell joins them with plain spaces. Before, `git ship` was saved as `!node` and `claude -p` prompts were split into words. `slot.mjs` and `worker.mjs` quote the same way, the program path included (`C:Program Files
+  odejs
+  ode.exe` broke skill sync and doctor). On Windows `worker.mjs` passes the worker prompt with `--append-system-prompt-file`, because cmd.exe ends an argument at a newline.
+  - `secrets.mjs` tests that symlinks work before it moves a secret. On Windows without Developer Mode it used to delete the file and then fail to link it; now it stops and says how to turn symlinks on.
+  - Syncthing's Windows config (`%LOCALAPPDATA%\Syncthing`) is found for the shared root.
+  - Paths in installer and worker output use forward slashes on every OS.
+  - README: PowerShell install commands, the GitHub copy, and what happens without the `claude` CLI. Installer and README wording says computers, not Macs.
 - Process fixes (owner 2026-12-14): P13 caps fix rounds at two, P14 checks brief facts, P15 sets director reporting and lets it batch up to 4 questions, F28 forbids hand-made Frappe connections, B13 masks by field.
 - The checker runs the full app suite before PASS; the brief template carries hard rules; the route hook message says not to drop the Route line.
 - Session start warns when a project settings file is not valid JSON.

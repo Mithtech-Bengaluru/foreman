@@ -224,6 +224,18 @@ t('inbox rejects secrets', !validate({ ...base, lesson: 'token=ghp_abcdefghijklm
 t('inbox rejects prompt-issue', !validate({ ...base, cause: 'prompt-issue' }).ok);
 t('inbox rejects long text', !validate({ ...base, lesson: 'x '.repeat(120) }).ok);
 
+// Windows shell quoting: one argument stays one argument
+{
+  const { winQuote } = await import(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href);
+  t('winQuote: plain args unchanged, spaces and quotes wrapped', winQuote('status') === 'status' && winQuote('') === '""' && winQuote('Reply with OK only.') === '"Reply with OK only."'
+    && winQuote('!node "C:/k/ship.mjs"') === '"!node \\"C:/k/ship.mjs\\""' && winQuote('C:\\a b\\') === '"C:\\a b\\\\"');
+  if (process.platform === 'win32') {
+    const { run } = await import(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href);
+    const r = run(process.execPath, ['-e', 'console.log(JSON.stringify(process.argv.slice(1)))', 'a b', '!x "y"', '&|<>']);
+    t('run on Windows: arguments with spaces, quotes and shell characters arrive intact', r.out === JSON.stringify(['a b', '!x "y"', '&|<>']), r.out + r.err);
+  }
+}
+
 // conflict scan: real contradictions match; memory links and file names do not
 const C = JSON.parse(fs.readFileSync(path.join(KIT, 'conflicts.json'), 'utf8'));
 const { scanConflicts } = await import('../lib/conflicts.mjs');
@@ -234,14 +246,14 @@ fs.writeFileSync(path.join(memDir, 'good.md'), '---\nname: good\n---\nVerify aga
 fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '- [Bad](bad.md) - x\n- [Good](good.md) - y\n');
 const savedDir = process.env.CLAUDE_CONFIG_DIR;
 t('conflict rules compile', C.rules.every((r) => { try { new RegExp(r.re, 'i'); return true; } catch { return false; } }));
-const scanOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(path.join(KIT, 'lib', 'conflicts.mjs'))}).then(m=>console.log(JSON.stringify(m.scanConflicts({},{dry:true}).map(c=>c.file))))`], { env, encoding: 'utf8' });
+const scanOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'conflicts.mjs')).href)}).then(m=>console.log(JSON.stringify(m.scanConflicts({},{dry:true}).map(c=>c.file))))`], { env, encoding: 'utf8' });
 const hitFiles = (() => { try { return JSON.parse(scanOut.stdout); } catch { return []; } })();
 t('conflict scan finds the contradicting memory', hitFiles.some((f) => f.endsWith('bad.md')));
 t('conflict scan ignores memory links', !hitFiles.some((f) => f.endsWith('good.md')), scanOut.stderr.trim());
 void scanConflicts; void savedDir;
 // permission rules that skip a kit ask/deny are found; harmless ones are kept
 fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(cd * && git push:*)', 'Bash(git -C * push:*)', 'Bash(cd * && npm publish:*)', 'Bash(git -C * worktree remove:*)', 'Bash(ls *)'] } }));
-const permOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(path.join(KIT, 'lib', 'conflicts.mjs'))}).then(m=>console.log(JSON.stringify(m.scanConflicts({},{dry:true}).filter(c=>c.rule==='permission-skips-kit').map(c=>c.old))))`], { env, encoding: 'utf8' });
+const permOut = spawnSync(process.execPath, ['-e', `import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'conflicts.mjs')).href)}).then(m=>console.log(JSON.stringify(m.scanConflicts({},{dry:true}).filter(c=>c.rule==='permission-skips-kit').map(c=>c.old))))`], { env, encoding: 'utf8' });
 const permHits = (() => { try { return JSON.parse(permOut.stdout); } catch { return []; } })();
 t('conflict scan finds allow rules that skip asks', permHits.length === 3 && permHits.includes('Bash(cd * && npm publish:*)'), permOut.stderr.trim() || JSON.stringify(permHits));
 t('conflict scan keeps harmless allow rules', !permHits.includes('Bash(ls *)') && !permHits.includes('Bash(git -C * worktree remove:*)'));

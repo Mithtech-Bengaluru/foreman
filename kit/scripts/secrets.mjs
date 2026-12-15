@@ -29,11 +29,22 @@ function ensureIgnored(top, rel) {
   fs.appendFileSync(ex, `/${rel}\n`);
   return true;
 }
+// Windows makes file symlinks only with Developer Mode on (or as administrator). Test once in `dir`
+// before anything moves, so a secret is never deleted and then left without its link.
+export const SYMLINK_HELP = 'this computer cannot create symlinks. On Windows turn on Developer Mode (Settings > System > For developers), or run as administrator, then retry.';
+export function symlinksWork(dir) {
+  const probe = path.join(dir, `.symlink-probe-${process.pid}`), target = `${probe}.target`;
+  try {
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(target, '');
+    fs.symlinkSync(target, probe); return true;
+  } catch { return false; } finally { fs.rmSync(probe, { force: true }); fs.rmSync(target, { force: true }); }
+}
 // Move untracked secret files of one repo into Shared and leave links behind.
 export function adopt(top, root, shared, { dryRun = false } = {}) {
   const rel = path.relative(root, top).split(path.sep).join('/');
   const dest = secretsDir(shared, rel);
   const res = { moved: [], tracked: [], skipped: [] };
+  if (!dryRun && !symlinksWork(shared)) throw new Error(`secrets: ${SYMLINK_HELP}`);
   for (const f of walk(top, top, 0, [])) {
     const abs = path.join(top, f);
     if (fs.lstatSync(abs).isSymbolicLink()) continue;
@@ -56,6 +67,7 @@ export function link(top, root, shared, { check = false } = {}) {
   const rel = path.relative(root, top).split(path.sep).join('/');
   const src = secretsDir(shared, rel);
   const res = { linked: [], ok: [], conflict: [], missing: [] };
+  if (!check && !symlinksWork(shared)) throw new Error(`secrets: ${SYMLINK_HELP}`);
   const files = [];
   const w = (d) => { let ents; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of ents) { const p = path.join(d, e.name); if (e.isDirectory()) w(p); else if (e.name !== '.DS_Store') files.push(path.relative(src, p).split(path.sep).join('/')); } };
   w(src);
@@ -80,6 +92,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const tops = all ? findRepos(c.root).map((r) => path.join(c.root, r)) : [repoInfo(path.resolve(args.find((a, i) => i > 0 && !a.startsWith('--')) || process.cwd()))?.dir].filter(Boolean);
   if (!tops.length) { console.error('secrets: not inside a git repo'); process.exit(1); }
   let bad = 0;
+  if (cmd !== 'check' && !dry && !symlinksWork(c.shared)) { console.error(`secrets: ${SYMLINK_HELP}`); process.exit(1); }
   for (const top of tops) {
     const rel = path.relative(c.root, top);
     if (cmd === 'adopt') {

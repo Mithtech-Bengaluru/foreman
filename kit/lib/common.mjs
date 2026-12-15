@@ -46,8 +46,13 @@ export function recordCreated(p) {
   writeJSON(MANIFEST, m);
 }
 
+// Windows needs the shell to find .cmd shims (claude, gh, npm), but the shell joins arguments with
+// plain spaces. Quote each argument that has spaces, quotes or shell characters, so a value like
+// `!node "C:/kit/ship.mjs"` or `Reply with OK only.` reaches the program as one argument. The program
+// path is quoted too (process.execPath is often C:\Program Files\nodejs\node.exe).
+export const winQuote = (a) => (a === '' ? '""' : /[\s"&|<>^()%!,;=]/.test(a) ? `"${String(a).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"` : a);
 export function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: 'utf8', shell: IS_WIN, timeout: opts.timeout ?? 60000, ...opts });
+  const r = spawnSync(IS_WIN ? winQuote(cmd) : cmd, IS_WIN ? args.map(winQuote) : args, { encoding: 'utf8', shell: IS_WIN, timeout: opts.timeout ?? 60000, ...opts });
   return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
 }
 export const git = (cwd, ...args) => run('git', ['-C', cwd, ...args]);

@@ -1,0 +1,6 @@
+# Keep LF line endings on every OS. Windows git (core.autocrlf=true) would otherwise check files out
+# with CRLF, and the generated-file checks (rules.mjs --check, skills.mjs docs --check) report them stale.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

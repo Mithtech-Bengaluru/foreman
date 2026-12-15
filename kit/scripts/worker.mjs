@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { KIT, readText, readJSON, exists, git, localConfig, IS_WIN } from '../lib/common.mjs';
+import { KIT, readText, readJSON, exists, git, localConfig, IS_WIN, winQuote } from '../lib/common.mjs';
 import { loadRouting, resolve, escalate, logRoute, floorIds } from '../lib/route.mjs';
 import { diskCheck } from '../lib/slots.mjs';
 import { check as healthCheck } from '../lib/health.mjs';
@@ -67,7 +67,7 @@ const wt = path.join(wtRoot, u.unit);
 if (flag('--merged')) {
   // delete the unit's own build output (Rust target folders hold a CACHEDIR.TAG); keep the worktree for the cleanup agent
   const gone = [];
-  const walk = (d, depth) => { if (depth > 3 || !exists(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (!e.isDirectory() || e.name === '.git' || e.name === 'node_modules') continue; const p = path.join(d, e.name); if (e.name === 'target' && exists(path.join(p, 'CACHEDIR.TAG'))) { fs.rmSync(p, { recursive: true, force: true }); gone.push(path.relative(wt, p)); } else walk(p, depth + 1); } };
+  const walk = (d, depth) => { if (depth > 3 || !exists(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (!e.isDirectory() || e.name === '.git' || e.name === 'node_modules') continue; const p = path.join(d, e.name); if (e.name === 'target' && exists(path.join(p, 'CACHEDIR.TAG'))) { fs.rmSync(p, { recursive: true, force: true }); gone.push(path.relative(wt, p).split(path.sep).join('/')); } else walk(p, depth + 1); } };
   walk(wt, 0);
   console.log(`${u.unit} | done | build output removed: ${gone.join(', ') || 'none'} | 0 | none`);
   process.exit(0);
@@ -95,8 +95,12 @@ const prompt = `You are the worker for unit "${u.unit}" of program "${slug}". Yo
   + `Contracts (read-only): ${u.contracts.join(', ') || 'none'}. Gate: ${u.gate || 'see brief'}. Write questions to .claude/tasks/${slug}/questions.md. `
   + `Commit early: make a first commit within your first few steps, then commit as you go. Run the full gate once, in the foreground, through \`node ${KIT}/scripts/slot.mjs run --label ${u.unit} -- <gate>\`.`
   + (val('--answer') ? `\nAnswer from the user to your earlier question: ${val('--answer')}\nContinue the unit.` : '');
-const cmd = ['-p', prompt, '--model', model, '--effort', u.effort, '--permission-mode', 'bypassPermissions', '--output-format', 'stream-json', '--verbose',
-  '--append-system-prompt', readText(promptFile).replace(/^---[\s\S]*?---\n/, '')];
+// Windows runs claude (a .cmd shim) through cmd.exe, which ends an argument at a newline: pass the
+// multi-line worker prompt as a file there, and keep the one-line prompt on one line.
+const sysText = readText(promptFile).replace(/^---[\s\S]*?---\n/, '');
+const sysFile = path.join(wt, '.claude', 'tasks', slug, 'worker-system.md');
+const cmd = ['-p', IS_WIN ? prompt.replace(/\r?\n/g, ' ') : prompt, '--model', model, '--effort', u.effort, '--permission-mode', 'bypassPermissions', '--output-format', 'stream-json', '--verbose',
+  ...(IS_WIN ? ['--append-system-prompt-file', sysFile] : ['--append-system-prompt', sysText])];
 // lean start (P10): no MCP servers and no Chrome for headless workers unless the local config turns it off
 if (cfg.leanWorkers !== false) cmd.push('--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--no-chrome');
 if (flag('--dry-run')) { console.log(`routing ${model}/${u.effort}: ${u.reason}\nworktree ${wt} (branch ${branch})\nclaude ${cmd.slice(0, 1).join(' ')} "<prompt>" ${cmd.slice(2, 11).join(' ')} --append-system-prompt <worker agent>`); process.exit(0); }
@@ -116,7 +120,8 @@ fs.copyFileSync(path.join(briefsDir, `${u.unit}.md`), path.join(wt, '.claude', '
 logRoute({ cwd: root, program: slug, label: u.unit, model, effort: u.effort, reason: u.reason });
 // own build folder and capped build jobs per worktree (P02); the unit name for slot labels
 const childEnv = { ...process.env, CARGO_TARGET_DIR: path.join(wt, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', MITHTECH_UNIT: u.unit, MITHTECH_PROGRAM: slug };
-const child = spawn('claude', cmd, { cwd: wt, shell: IS_WIN, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
+if (IS_WIN) fs.writeFileSync(sysFile, sysText);
+const child = spawn('claude', IS_WIN ? cmd.map(winQuote) : cmd, { cwd: wt, shell: IS_WIN, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
 fs.writeFileSync(path.join(running, u.unit), String(child.pid));
 let used = 0, cost = 0, result = '', paused = false, buf = '';
 const perMsg = new Map(); // message id -> tokens (last usage seen wins)
