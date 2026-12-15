@@ -530,6 +530,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const o = run();
   t('session start prints STATUS.md, cut at 40 lines', /- item 38\n/.test(o) && !/- item 39\n/.test(o) && /has 61 lines/.test(o) && !/read first/.test(o), o);
   fs.writeFileSync(path.join(sr, '.claude', 'owns.txt'), 'src/**\n');
+  t('session start says what to load and not to re-ask', /load mithtech:rust-dev; add mithtech:enterprise-core/.test(o) && /Never re-ask/.test(o), o);
   t('session start prints no STATUS.md for a worker', !/- item 1\n/.test(run()));
 }
 

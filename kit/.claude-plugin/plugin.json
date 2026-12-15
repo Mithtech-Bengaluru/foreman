@@ -1,6 +1,6 @@
 {
   "name": "mithtech",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Mithtech kit: orchestrate with approval gates, reuse-first stack skills, guardrail hooks, self-update.",
   "author": {
     "name": "Mithtech"

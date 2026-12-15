@@ -82,6 +82,7 @@ if (!worker && has('STATUS.md')) {
   const read = ['HANDOFF.md', 'pending_work'].filter(has);
   if (read.length) out.push(`read first: ${read.join(', ')} (no STATUS.md yet)`);
 }
+if (!worker && inRepo) out.push(`before you change code: load ${'mithtech:' + skill}; add mithtech:enterprise-core for money, permissions or data. Read only the docs the task needs.${status.length ? ' Never re-ask a point under Decided; finish open items that belong to the task.' : ''}`);
 if (worker) safety.push('worker session: edit only files in .claude/owns.txt; questions go to questions.md');
 const body = out.slice(0, 5);
 process.stdout.write([...safety, ...body, ...notes.slice(0, Math.max(0, 5 - body.length)), ...status].join('\n') + '\n');

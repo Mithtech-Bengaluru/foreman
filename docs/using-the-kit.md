@@ -1,6 +1,6 @@
 # Using the Mithtech kit
 
-This guide covers kit 2.3.0. It is for anyone who builds with Claude Code at Mithtech.
+This guide covers kit 2.4.0. It is for anyone who builds with Claude Code at Mithtech.
 In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/mithtech-kit/kit`.
 
 ## 1. What the kit does
@@ -224,7 +224,7 @@ node ~/mithtech-kit/kit/scripts/contribute.mjs flush
 ```
 
 ## 13. Change a rule
-Rules live in `kit/rules/`, one file per group. The rules that every session loads are limited to 20 rules and 900 words. Edit the file, then regenerate the other copies:
+Rules live in `kit/rules/`, one file per group. The rules that every session loads are limited to 20 rules and 750 words. Edit the file, then regenerate the other copies:
 
 ```bash
 node kit/scripts/rules.mjs

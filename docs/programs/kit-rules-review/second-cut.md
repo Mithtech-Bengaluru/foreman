@@ -1,4 +1,4 @@
-# Second cut of the global rules (proposal, not approved)
+# Second cut of the global rules (approved and applied in 2.4.0)
 Taken over on 2026-12-15 from the sessions "Mithtech kit rules review", "btw: Repository rules and workflow storage" and "btw: Build process optimization". `sorting.md` has one row per instruction; this file is what I recommend from it.
 
 ## Owner's words

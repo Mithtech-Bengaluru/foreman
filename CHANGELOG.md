@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.4.0
+Second cut of the global rules (owner approved 2026-12-15).
+- Global rules: 17 to 16, 900 to about 730 words; `rules.mjs` now refuses more than 750.
+- E22 retired: "show diffs" moves to C02; skills say to search the index; the brief template says never to paste code.
+- E17: session start prints what to load, what not to re-ask and what to finish. E20: the Route and Floor part goes; the route guard fills a missing route, and enterprise-core and orchestrate say when to set a Floor.
+- C02: "no narration, recap or repeated question" and the noun-cluster limit go. Other rules: shorter wording, same duties.
 - `/mithtech:tidy [work|rules|deps|disk|lessons]`: a user-only command with a read-only scan (`kit/scripts/tidy.mjs`). It replaces `TIDY <project>` in consolidate; its description stays out of context.
 - Each guard block says to tell the user and not work around it. `health.mjs` prints what to do at hold and pause.
 - README: where an instruction goes, and which built-in commands to use.

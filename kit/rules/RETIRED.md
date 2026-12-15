@@ -29,3 +29,4 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - O03: merged in v2
 - B11: merged in v2
 - E34: merged into E33 (2.3.0)
+- E22: split in 2.4.0: show diffs is in C02, index search in the stack skills, no pasted code in the brief template

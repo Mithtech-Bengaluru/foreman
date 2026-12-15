@@ -1,10 +1,10 @@
 # mithtech-kit: status
 
 ## Now
-- 2.3.0 (kit rules review) is on Forgejo `main` (pushed 2026-12-15), gate green. Not installed on any computer yet.
+- 2.4.0 (second cut of the global rules) is on `main`, gate green. Forgejo has 2.3.0. Neither is installed on any computer yet.
 
 ## Next
-- Owner: approve or change the second cut of the global rules: `docs/programs/kit-rules-review/second-cut.md` (also holds the open suggestions; per-rule table in `sorting.md`).
+- Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
 - Owner: start the TonalDepth screen generator in the `tonaldepth` repo: `docs/programs/tonaldepth-screen-generator/prompt.md`.
 - Owner: push `main` to the private GitHub copy if wanted; reinstall on both Macs (the Air runs 1.6.6).
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
