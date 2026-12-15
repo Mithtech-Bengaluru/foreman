@@ -38,11 +38,10 @@
 - {{criteria}}
 
 ## Worker tests
-<!-- test-changed.mjs picks the tests. Name here what it cannot find, plus lint and types. -->
-`{{lint, types, extra tests}}`
+`node <kit>/scripts/test-changed.mjs`, then `{{lint, types, tests it cannot find}}`
 
 ## Gate command
-<!-- The app's full suite. The checker runs it once; the worker does not. -->
+<!-- The app's full suite, for the checker. -->
 `{{command}}`
 
 ## Dupcheck intended (optional)

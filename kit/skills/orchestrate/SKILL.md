@@ -45,7 +45,7 @@ Two or more programs at once: read `director.md` and `reference.md` (P07, P08, P
 - A UI unit merges only after the screen approvals the user chose. Show screenshots next to the approved wireframe and flow at each UI milestone.
 - Only you run tests on a shared bench site or test database. Give drift fixes to the unit that changed the behaviour.
 - At wave end, show what merged against the sprint goal, mark the sprint in `tracker.md`, and write a retro of at most 3 bullets: Keep, Change, Action.
-- Ask once per wave: "Remove the merged units' worktrees, branches and sessions?" After a yes, the cleanup agent (route `light`) cleans each unit once it is merged and checked. Keep a unit that is blocked, running or unmerged. Never delete `feat/<slug>`, main or your own session.
+- Ask once per wave: "Remove the merged units' worktrees, branches and sessions?" After a yes, the cleanup agent (route `light`) cleans each unit that is merged and checked, and keeps the rest.
 - Ship: merge the remote main into `feat/<slug>` first (keep the approved version), run `gate.mjs --reuse`, then ask for the push yes (E07). Push `feat/<slug>` and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.
 - At program end the checker records lessons. Then run the consolidate skill; if the user did not ask to close the program, offer it.
 - Add tokens used against the budget (sum of `tokens.log`) to the final report.
@@ -53,12 +53,12 @@ Two or more programs at once: read `director.md` and `reference.md` (P07, P08, P
 ## Rules for parallel work
 <!-- kit-rules:parallel:start -->
 - P01: Run full gates, Rust builds and full test suites inside a machine-wide heavy slot: `node <kit>/scripts/slot.mjs run --label <unit> -- <command>` (`gate.mjs` takes one itself). Wait on lock files only, never on a process-name search.
-- P02: Give each worktree its own build folder with capped build jobs. Delete a unit's build output as soon as it merges (`node <kit>/scripts/worker.mjs <slug> <unit> --merged`), before the close gate.
+- P02: Give each worktree its own build folder. Delete a unit's build output as soon as it merges (`node <kit>/scripts/worker.mjs <slug> <unit> --merged`), before the close gate.
 - P03: Start no unit when the drive has less than `minFreeGB` free (default 60); free merged units' build output first.
 - P04: Give each program its own test site. Run release gates on a fresh private copy; the approved plan names that copy, and its approval is the E28 yes. Let tests count only the rows they create. Migrate a shared dev site only from the bench checkout.
 - P05: Never start a second session for one unit. After a failed start, fix the cause and wait. Count deleted files before every merge.
 - P06: Stop only processes you started, by process id or your own port, never by name pattern. Give coordinator scripts unique names; workers keep scripts and temp files in their own worktree.
-- P09: Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. A worker runs `node <kit>/scripts/test-changed.mjs`, plus lint and types. The checker runs the full suite once per unit, before PASS, in the unit's own worktree. After a merge, run the affected tests. After the batch, run the full gate once. Never switch branches in a shared checkout.
+- P09: Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. Order of test runs: the worker tests its changed files, the checker runs the full suite once per unit, a merge gets the affected tests, and the batch gets one full gate. Never switch branches in a shared checkout.
 - P10: Workers commit early, run their tests in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
 - P11: Estimate a cross-cutting rebuild at three times a feature unit and split it in two. Before reviewing a resumed unit, check each brief item against the diff.
 - P12: Check machine health with `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no new session and queue the units. At pause (exit 2), stop sessions in this order: read-only sessions, then the newest worker that has committed, then coordinators. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md` and tell the user in one line. Resume one unit at a time, oldest first, when the check is ok.

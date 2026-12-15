@@ -12,6 +12,8 @@ export function deriveGate(top, cfg = {}) {
     return { cmd: `bench --site ${dev[0]} run-tests --app ${app}`, from: 'worked out: Frappe app', derived: true };
   }
   if (has('Cargo.toml')) parts.push('cargo fmt --all -- --check', 'cargo clippy --workspace --all-targets -- -D warnings', 'cargo test --workspace -q');
+  if (has('go.mod')) parts.push('go vet ./...', 'go test ./...');
+  if (has('pubspec.yaml')) parts.push('flutter analyze', 'flutter test');
   if (has('package.json')) {
     const s = readJSON(path.join(top, 'package.json'), {}).scripts || {};
     const pm = has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'yarn' : 'npm';

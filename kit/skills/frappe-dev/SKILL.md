@@ -18,8 +18,8 @@ The customer app name comes from the local config `customerApps`; else propose o
 `node <kit>/driftcheck.mjs <site>` lists Custom Fields, Property Setters, Server/Client Scripts, Print Formats, Reports and Workspaces that live in no app, with a suggested app. Then apply rules F10, F11 and F13. Pattern: `<kit>/patterns/package-site-customisations.md`.
 
 ## Gate
-- Targeted tests: `bench --site <dev-site> run-tests --app <app> --module <module>`. Full gate: `bench --site <dev-site> run-tests --app <app>`.
-- Back up, then migrate: `bench --site <site> backup`, then `bench --site <site> migrate`.
+- Tests: `node <kit>/scripts/test-changed.mjs --site <dev-site>`. In a worktree, or for a full gate: `bench --site <dev-site> run-tests --app <app> [--module <module>]`.
+- Migrate: `bench --site <site> backup`, then `bench --site <site> migrate`.
 - Build: `bench build --app <app>`.
 
 ## Rules
@@ -37,7 +37,7 @@ The customer app name comes from the local config `customerApps`; else propose o
 - F16: Apply B02 in every whitelisted method. Use ignore_permissions only with a comment that says why. Use roles and User Permissions, never hardcoded users. Respect company filters.
 - F17: Never write GL or stock ledger entries by hand; use the ERPNext controllers. Respect submit, cancel and amend, accounting dimensions and fiscal years.
 - F21: Apply E06 with FrappeTestCase tests for every DocType you touch.
-- F22: Migrate only on dev and test sites, after a backup (E28). The guard enforces both.
+- F22: Migrate only on dev and test sites (E28).
 - F23: Run `bench build --app <app>` only for the app you changed.
 - F26: Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it, or for a program (P04).
 - F27: Before you plan or build on Frappe, ERPNext, HRMS or another Frappe app, read the current official docs for the feature. Never plan a Frappe feature from memory. Run `node <kit>/scripts/frappe-docs.mjs search <term>`: it lists same-name apps and core folders on the bench, then matching docs pages. Read only those pages with `get <url>`, once per session. Name the pages and the installed Frappe version in the plan. If core or an installed app has the feature or the same name, reuse it (rule E01) and say how ours differs. If docs.frappe.io is unreachable, use the bench source and say so.

@@ -5,7 +5,7 @@
 // install.mjs runs setup. A tool that fails is reported and never stops the kit install.
 import fs from 'node:fs';
 import path from 'node:path';
-import { KIT, HOME, CLAUDE_DIR, IS_WIN, run, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
+import { KIT, HOME, CLAUDE_DIR, IS_WIN, backup, run, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
 
 const D = readJSON(path.join(KIT, 'devtools.json')), cfg = localConfig(), setup = process.argv[2] === 'setup';
 if (process.argv[2] && !setup) { console.error('usage: devtools.mjs [setup]'); process.exit(2); }
@@ -54,15 +54,20 @@ items.push({ n: 'git merge attributes', when: mergiraf, ok: () => D.mergeFiles.e
   fs.writeFileSync(ATTR, `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}# Mergiraf: syntax-aware merges (Mithtech kit)\n${add.join('\n')}\n${cur.includes('package-lock.json merge') ? '' : 'package-lock.json merge\n'}`);
   return { code: 0 };
 } });
-// sccache works only when Cargo is told to use it; an existing [build] section is left to its owner
+// Cargo: share builds through sccache and cap the build jobs (4), so parallel builds do not overload the computer
 const CARGO = path.join(process.env.CARGO_HOME || path.join(HOME, '.cargo'), 'config.toml');
-if (on('cargo') && !(cfg.toolsExclude || []).includes('sccache')) items.push({ n: 'Cargo uses sccache', when: () => ver('sccache'), ok: () => !!process.env.RUSTC_WRAPPER || [CARGO, path.join(HOME, '.cargo', 'config.toml')].some((f) => /rustc-wrapper/.test(readText(f))), fix: () => {
-  const cur = readText(CARGO);
-  if (/^\s*\[build\]/m.test(cur)) return { code: 1, err: `add rustc-wrapper = "sccache" under [build] in ${CARGO}` };
+const cargoSet = (k) => [CARGO, path.join(HOME, '.cargo', 'config.toml')].some((f) => new RegExp(`^\\s*(build\\.)?${k}\\s*=`, 'm').test(readText(f)));
+const cargoItem = (n, k, v, env, when = () => true) => items.push({ n, when, ok: () => !!process.env[env] || cargoSet(k), fix: () => {
+  const cur = readText(CARGO), line = `${k} = ${v}\n`;
   fs.mkdirSync(path.dirname(CARGO), { recursive: true });
-  fs.writeFileSync(CARGO, `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}[build]\nrustc-wrapper = "sccache"\n`);
+  if (cur) backup(CARGO);
+  fs.writeFileSync(CARGO, /^\[build\][ \t]*\r?$/m.test(cur) ? cur.replace(/^\[build\][ \t]*\r?\n?/m, (m) => `${m.trimEnd()}\n${line}`) : `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}[build]\n${line}`);
   return { code: 0 };
 } });
+if (on('cargo')) {
+  cargoItem('Cargo build jobs capped at 4', 'jobs', '4', 'CARGO_BUILD_JOBS');
+  if (!(cfg.toolsExclude || []).includes('sccache')) cargoItem('Cargo uses sccache', 'rustc-wrapper', '"sccache"', 'RUSTC_WRAPPER', () => ver('sccache'));
+}
 const plugins = () => readText(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'));
 for (const n of D.plugins) items.push({ n: `Claude plugin ${n}`, ok: () => plugins().includes(`${n}@claude-plugins-official`), fix: () => { run('claude', ['plugin', 'marketplace', 'add', 'anthropics/claude-plugins-official'], LONG); return run('claude', ['plugin', 'install', `${n}@claude-plugins-official`, '--scope', 'user', '-y'], LONG); } });
 

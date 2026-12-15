@@ -8,7 +8,7 @@ Run full gates, Rust builds and full test suites inside a machine-wide heavy slo
 - check: gate.mjs and slot.mjs (heavySlots in the local config, default 2)
 
 ## P02
-Give each worktree its own build folder with capped build jobs. Delete a unit's build output as soon as it merges (`node <kit>/scripts/worker.mjs <slug> <unit> --merged`), before the close gate.
+Give each worktree its own build folder. Delete a unit's build output as soon as it merges (`node <kit>/scripts/worker.mjs <slug> <unit> --merged`), before the close gate.
 - why: Shared build folders made builds link another branch's crate; separate 16 GB build folders filled the disk and killed every gate.
 - check: worker.mjs sets CARGO_TARGET_DIR and CARGO_BUILD_JOBS
 
@@ -43,7 +43,7 @@ Give every shared resource (shared site or stack, design system, production site
 - ref: true
 
 ## P09
-Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. A worker runs `node <kit>/scripts/test-changed.mjs`, plus lint and types. The checker runs the full suite once per unit, before PASS, in the unit's own worktree. After a merge, run the affected tests. After the batch, run the full gate once. Never switch branches in a shared checkout.
+Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. Order of test runs: the worker tests its changed files, the checker runs the full suite once per unit, a merge gets the affected tests, and the batch gets one full gate. Never switch branches in a shared checkout.
 - why: One full run per unit and one per batch find the same breaks as a full run at every step, in a third of the time. A checker once switched branches under other sessions.
 - check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
 

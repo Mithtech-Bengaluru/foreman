@@ -11,7 +11,7 @@ description: Rules for Next.js, Payload CMS and other JavaScript or TypeScript s
 
 ## Rules
 <!-- kit-rules:nextjs:start -->
-- N03: The gate runs lint, types and tests. Before every pull request, also run the formatter and the project's accessibility and performance checks.
+- N03: Before every pull request, run the gate, the formatter and the project's accessibility and performance checks.
 - N04: Change no URL on CMS and marketing sites. Keep the SEO checks passing.
 <!-- kit-rules:nextjs:end -->
 

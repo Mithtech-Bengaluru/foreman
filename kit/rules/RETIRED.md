@@ -30,3 +30,4 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - B11: merged in v2
 - E34: merged into E33 (2.3.0)
 - E22: split in 2.4.0: show diffs is in C02, index search in the stack skills, no pasted code in the brief template
+- R04: the kit install, worker.mjs and gate.mjs cap Cargo at 4 build jobs (2.6.0)

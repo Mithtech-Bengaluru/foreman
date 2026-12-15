@@ -58,7 +58,7 @@ Make apps distributable: required_apps, a version branch, README, CHANGELOG, sem
 Apply E06 with FrappeTestCase tests for every DocType you touch.
 
 ## F22
-Migrate only on dev and test sites, after a backup (E28). The guard enforces both.
+Migrate only on dev and test sites (E28).
 - check: guard
 
 ## F23

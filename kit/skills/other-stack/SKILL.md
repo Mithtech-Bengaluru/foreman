@@ -9,12 +9,12 @@ description: Rules for Go, Flutter, Python, Tally TDL, Docker/k3s and any stack 
 1. Check the gate and read the docs (rule O01; route `unfamiliar`).
 2. Grep the index (`.claude/index/other.txt`) and the catalogue first.
 
-## Common gates (verify in the project)
-- Go: `go vet ./...`, `go test ./...`. Flutter: `flutter analyze`, `flutter test`. Python: `ruff check`, `pytest`.
+## Gate
+- `node <kit>/scripts/gate.mjs` works it out for Go, Flutter and Python with pytest. A repo's own gate must include the stack's official linter.
 
 ## Rules
 <!-- kit-rules:other:start -->
-- O01: `gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Follow the stack's official linters, and read the official docs before you use an unfamiliar API.
+- O01: `gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Read the official docs before you use an unfamiliar API.
 <!-- kit-rules:other:end -->
 
 ## Gotchas (from lessons)

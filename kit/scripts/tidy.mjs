@@ -3,7 +3,7 @@
 //   node kit/scripts/tidy.mjs [work|rules|deps|disk|lessons] [--dir <repo>]
 import fs from 'node:fs';
 import path from 'node:path';
-import { KIT, REPO, git, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
+import { KIT, REPO, run, git, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
 import { loadRules, RULES_DIR } from '../lib/rulesrc.mjs';
 import { similar } from '../lib/inbox.mjs';
 
@@ -52,6 +52,10 @@ const scan = {
   },
   deps() {
     const out = [];
+    // Knip knows imports, scripts and config files; the text search below is for computers without it
+    const k = tracked.includes('package.json') && !process.env.MITHTECH_NO_KNIP ? run('knip', ['--dependencies', '--no-exit-code', '--reporter', 'json'], { cwd: top, timeout: 300000, maxBuffer: 64 << 20 }) : null;
+    let found = null; try { found = JSON.parse(k.out).issues; } catch { /* not installed, or it could not read the repo */ }
+    if (found) { for (const x of found) for (const d of [...(x.dependencies || []), ...(x.devDependencies || [])]) out.push(`${x.file}: unused package ${d.name} (Knip)`); return out; }
     for (const f of tracked.filter((x) => /(^|\/)package\.json$/.test(x)).slice(0, 40)) {
       const dir = path.dirname(f), p = readJSON(path.join(top, f), {}), scripts = JSON.stringify(p.scripts || {});
       for (const d of Object.keys({ ...p.dependencies, ...p.devDependencies })) {

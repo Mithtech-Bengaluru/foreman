@@ -10,14 +10,13 @@ description: Rules for Rust work, including Tauri desktop and mobile apps, serve
 2. Find the owning crate (rules E03 and R01).
 
 ## Gate
-- While working: `cargo check -p <crate>` and `cargo test -p <crate>`.
-- Before push: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings` (respect the repo config), `cargo test --workspace`.
+- While working: `cargo check -p <crate>`, then `node <kit>/scripts/test-changed.mjs`.
+- Before push: `node <kit>/scripts/gate.mjs`. A repo's own gate must cover format, Clippy (repo config, no warnings) and all tests.
 
 ## Rules
 <!-- kit-rules:rust:start -->
 - R01: Keep core crates free of network and connector dependencies.
-- R02: Use no unwrap or todo!() on feature paths. Keep clippy clean with the repo's config.
-- R04: Limit build parallelism with `CARGO_BUILD_JOBS=4` (or `-j 4`).
+- R02: Use no unwrap or todo!() on feature paths.
 - R05: Keep Tauri commands as thin wrappers over core. Commit the generated TypeScript types.
 <!-- kit-rules:rust:end -->
 

@@ -6,7 +6,7 @@ Purpose: {{PURPOSE}}
 - Package: {{PACKAGE}}
 
 ## Gate (must pass before "done")
-- `{{PM}} run lint`, `{{PM}} run typecheck` (if present), `{{PM}} test`
+- `node <kit>/scripts/gate.mjs` (`.claude/gate`, else the lint, type and test scripts)
 - Plugins: `npx medusa plugin:build`
 - `node <kit>/dupcheck.mjs` before commit
 

@@ -5,7 +5,8 @@ Purpose: {{PURPOSE}}
 - {{FRAMEWORK}} {{FRAMEWORK_VERSION}}, Node {{NODE}}, package manager {{PM}}
 
 ## Gate (must pass before "done")
-- `{{PM}} run lint`, `{{PM}} run typecheck` (if present), `{{PM}} test` (if present), `{{PM}} run build` once before push
+- `node <kit>/scripts/gate.mjs` (`.claude/gate`, else the lint, type and test scripts)
+- Also: `{{PM}} run build` once before push
 
 ## Where things live
 - Routes: {{ROUTES}}. Components: {{COMPONENTS}}. Index: `.claude/index/web.txt`.

@@ -53,7 +53,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - F17: Never write GL or stock ledger entries by hand; use the ERPNext controllers. Respect submit, cancel and amend, accounting dimensions and fiscal years.
 - F20: Make apps distributable: required_apps, a version branch, README, CHANGELOG, semver, and clean after_install and before_uninstall hooks. *(reference)*
 - F21: Apply E06 with FrappeTestCase tests for every DocType you touch.
-- F22: Migrate only on dev and test sites, after a backup (E28). The guard enforces both. *Enforced by: guard.*
+- F22: Migrate only on dev and test sites (E28). *Enforced by: guard.*
 - F23: Run `bench build --app <app>` only for the app you changed.
 - F24: Run the drift check (`node <kit>/driftcheck.mjs <site>`) before every production release and weekly on live customer sites. *(reference)*
 - F25: Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested. This is the exception to E32. *(reference)*
@@ -73,19 +73,19 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - M11: Publish plugins as `@mithtech-medusa/mithusa-<name>` to the private registry, with your own npm config. Use semver, @medusajs/* as peerDependencies, a README and a CHANGELOG. *(reference)*
 
 ## Next.js and JS sites (skill nextjs-js)
-- N03: The gate runs lint, types and tests. Before every pull request, also run the formatter and the project's accessibility and performance checks.
+- N03: Before every pull request, run the gate, the formatter and the project's accessibility and performance checks.
 - N04: Change no URL on CMS and marketing sites. Keep the SEO checks passing.
 
 ## Parallel work (skill orchestrate)
 - P01: Run full gates, Rust builds and full test suites inside a machine-wide heavy slot: `node <kit>/scripts/slot.mjs run --label <unit> -- <command>` (`gate.mjs` takes one itself). Wait on lock files only, never on a process-name search. *Why: Many parallel sessions running full suites pushed load past 400 and twice crashed the database on its external drive.* *Enforced by: gate.mjs and slot.mjs (heavySlots in the local config, default 2).*
-- P02: Give each worktree its own build folder with capped build jobs. Delete a unit's build output as soon as it merges (`node <kit>/scripts/worker.mjs <slug> <unit> --merged`), before the close gate. *Why: Shared build folders made builds link another branch's crate; separate 16 GB build folders filled the disk and killed every gate.* *Enforced by: worker.mjs sets CARGO_TARGET_DIR and CARGO_BUILD_JOBS.*
+- P02: Give each worktree its own build folder. Delete a unit's build output as soon as it merges (`node <kit>/scripts/worker.mjs <slug> <unit> --merged`), before the close gate. *Why: Shared build folders made builds link another branch's crate; separate 16 GB build folders filled the disk and killed every gate.* *Enforced by: worker.mjs sets CARGO_TARGET_DIR and CARGO_BUILD_JOBS.*
 - P03: Start no unit when the drive has less than `minFreeGB` free (default 60); free merged units' build output first. *Why: A full disk stops every gate and session at once.* *Enforced by: worker.mjs.*
 - P04: Give each program its own test site. Run release gates on a fresh private copy; the approved plan names that copy, and its approval is the E28 yes. Let tests count only the rows they create. Migrate a shared dev site only from the bench checkout. *Why: Sessions sharing one site undid each other's rows and failed each other's gates.* *Enforced by: programs.mjs register refuses a site another live program holds.*
 - P05: Never start a second session for one unit. After a failed start, fix the cause and wait. Count deleted files before every merge. *Why: A duplicate worker deleted 182 tracked files on the work branch.* *Enforced by: worker.mjs refuses a unit that is already running.*
 - P06: Stop only processes you started, by process id or your own port, never by name pattern. Give coordinator scripts unique names; workers keep scripts and temp files in their own worktree. *Why: Kill patterns stopped sibling sessions' browsers and jobs, and a worker overwrote the coordinator's gate script.*
 - P07: When several programs run at once, one director session starts one coordinator per program and registers it (`node <kit>/scripts/programs.mjs register`). Only the user or the director briefs a coordinator. A coordinator briefs only its own workers. *Why: A side chat re-tasked a session the coordinator also briefed, and two sessions set up the same production site.* *(reference)*
 - P08: Give every shared resource (shared site or stack, design system, production site, shared contract) one owning program: `node <kit>/scripts/programs.mjs claim <resource> --program <slug>`. Only the owner's coordinator writes to it or briefs a production writer. *Why: Parallel programs shipping layers on one shared stack reverted each other.* *Enforced by: programs.mjs claim refuses a resource another live program owns.* *(reference)*
-- P09: Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. A worker runs `node <kit>/scripts/test-changed.mjs`, plus lint and types. The checker runs the full suite once per unit, before PASS, in the unit's own worktree. After a merge, run the affected tests. After the batch, run the full gate once. Never switch branches in a shared checkout. *Why: One full run per unit and one per batch find the same breaks as a full run at every step, in a third of the time. A checker once switched branches under other sessions.* *Enforced by: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit).*
+- P09: Merge one unit at a time into the program branch; the wave approval covers these merges, also when the director relays it. Order of test runs: the worker tests its changed files, the checker runs the full suite once per unit, a merge gets the affected tests, and the batch gets one full gate. Never switch branches in a shared checkout. *Why: One full run per unit and one per batch find the same breaks as a full run at every step, in a third of the time. A checker once switched branches under other sessions.* *Enforced by: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit).*
 - P10: Workers commit early, run their tests in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers. *Why: Workers spent up to 1.2M tokens and committed nothing; background test runs finished after the worker stopped; fixed start-up context was 58 percent of one program's tokens.* *Enforced by: worker.mjs (leanWorkers, default on).*
 - P11: Estimate a cross-cutting rebuild at three times a feature unit and split it in two. Before reviewing a resumed unit, check each brief item against the diff. *Why: A cross-cutting unit estimated at 110k tokens took 350k, and a paused unit looked finished from its history.*
 - P12: Check machine health with `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no new session and queue the units. At pause (exit 2), stop sessions in this order: read-only sessions, then the newest worker that has committed, then coordinators. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md` and tell the user in one line. Resume one unit at a time, oldest first, when the check is ok. *Why: Seventeen sessions ran at once on one Mac with nothing that watched memory; heavy slots and the disk floor do not stop memory pressure or swap.* *Enforced by: health.mjs; worker.mjs refuses a start at hold or pause.*
@@ -99,12 +99,11 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 
 ## Rust (skill rust-dev)
 - R01: Keep core crates free of network and connector dependencies.
-- R02: Use no unwrap or todo!() on feature paths. Keep clippy clean with the repo's config.
-- R04: Limit build parallelism with `CARGO_BUILD_JOBS=4` (or `-j 4`).
+- R02: Use no unwrap or todo!() on feature paths.
 - R05: Keep Tauri commands as thin wrappers over core. Commit the generated TypeScript types.
 
 ## Other stacks (Go, Flutter, Python, Tally TDL, Docker/k3s) (skill other-stack)
-- O01: `gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Follow the stack's official linters, and read the official docs before you use an unfamiliar API.
+- O01: `gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Read the official docs before you use an unfamiliar API.
 
 ## Business software (all stacks) (skill enterprise-core)
 - B01: Take the tenant from the logged-in session, never from the request.

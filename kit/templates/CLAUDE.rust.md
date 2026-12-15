@@ -5,8 +5,8 @@ Purpose: {{PURPOSE}}
 - Rust {{RUST_VERSION}} (edition {{EDITION}}); workspace crates: {{CRATES}}
 
 ## Gate (must pass before "done")
-- While working: `cargo test -p <crate>`
-- Before push: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
+- `node <kit>/scripts/gate.mjs` (`.claude/gate`, else format, Clippy and all tests)
+- Also: {{EXTRA_CHECKS}}
 
 ## Where things live
 - Crates: {{CRATE_MAP}}. Index: `.claude/index/rust.txt`.
