@@ -21,7 +21,7 @@
 - Parked by the owner 2026-12-15: MCP servers from the kit (proposal: context7 for all, mlx-whisper and audio-analysis optional, infisical flagged against E10).
 - Owner: kit commits use a Gmail address that the public GitHub copy shows; the doctor fails on it. Choose noreply or drop the check.
 - Owner: version for the Foreman release (3.0 proposed, not confirmed). The Mac mini's untracked `pending_work/instructions-manager.md` is the same request as Foreman and stops `clean-install.py` there.
-- **Foreman**: built; pushed up to 26c8a3c, newer commits local: Work, AI and models, Instructions (sources, filters, Fix, hooks and blockers, a view per type), What Claude reads here, Analytics, removal of outside skills, plugins and MCP servers, a start shortcut, "Out of date" and "Twice" problems. Tested on macOS only. Open: the Claude tagging pass (needs the owner's go-ahead), update and release (needs the tag and signing decision). Plan: `docs/programs/foreman/plan.md`.
+- **Foreman**: built and pushed (bac78d2, 2026-12-15): Work, AI and models, Instructions (sources, filters, Fix, hooks and blockers, a view per type), What Claude reads here, Analytics, removal of outside skills, plugins and MCP servers, a start shortcut, "Out of date" and "Twice" problems. Tested on macOS only. Open: the Claude tagging pass (needs the owner's go-ahead), update and release (needs the tag and signing decision). Plan: `docs/programs/foreman/plan.md`.
 
 ## Decided
 - 2026-12-15: owner approved the Foreman wireframes (`preview.html`, `wireframe-instructions.html`) and the recommendations: a synced skill is removed on this computer only; ccusage only for cost; the installer makes a Foreman shortcut; models stay preset per kind of work.
