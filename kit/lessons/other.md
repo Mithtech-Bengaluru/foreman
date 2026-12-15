@@ -125,3 +125,8 @@ Walk back from the end by index or use trimEnd, and test by growth ratio with tw
 List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension was linked to two Chrome browsers, and the admin sign-in was in the browser not in use.
 - source: mithtech-books
 - added: 2026-12-11
+
+## OG26
+In Node, write a large answer to a pipe with process.stdout.write(text, () => process.exit(0)), never console.log then process.exit. The parent read only the first 64 KB and failed to parse the JSON.
+- source: mithtech-kit
+- added: 2026-12-15

@@ -20,5 +20,5 @@ description: Rules for Go, Flutter, Python, Tally TDL, Docker/k3s and any stack 
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:other:start -->
-- Search: before you build and when something fails, search the 25 lessons by topic: `rg -i '<topic>' <kit>/skills/other-stack/reference.md`.
+- Search: before you build and when something fails, search the 26 lessons by topic: `rg -i '<topic>' <kit>/skills/other-stack/reference.md`.
 <!-- kit-lessons:other:end -->
