@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "other",
+  "cause": "kit-gap",
+  "lesson": "Secret guard E10 blocked a git diff of a lock file piped to grep as dumping the whole environment; likely cause: the filter text (swc|env) contains |env, read as a pipe to env",
+  "fix": "Match env dumps by the command word, not by text in a grep pattern or package name",
+  "project": ".",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-13T17:31:44.731Z"
+}

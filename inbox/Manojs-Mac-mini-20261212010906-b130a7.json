@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "Screenshot runs that record facts per shot (tab rows, selected tab in view, title count) catch layout faults the eye misses",
+  "fix": "Record measured facts in a report.json next to every shot set",
+  "project": "framith_setter",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-12T01:09:06.475Z"
+}

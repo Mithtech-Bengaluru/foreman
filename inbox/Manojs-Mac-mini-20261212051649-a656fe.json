@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "stack-gotcha",
+  "lesson": "Frappe safe eval normalises its source again with NFKC, so a checked tree written back as text can turn an escaped fullwidth quote into a real quote.",
+  "fix": "Parse the normalised text again and run it only when it equals the checked tree.",
+  "project": "framith_cr8",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-12T05:16:49.670Z"
+}

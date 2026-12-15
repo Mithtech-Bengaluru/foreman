@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "The old package manager sends the private registry token only to a known scope registry, so private packages are refused in fresh worktrees.",
+  "fix": "Commit a package manager config file that names the scope registry, without a token, before starting units, and test one install first.",
+  "project": "framith_quotematch",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-10T07:19:52.717Z"
+}

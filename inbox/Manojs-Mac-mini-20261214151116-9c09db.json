@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "other",
+  "cause": "kit-gap",
+  "lesson": "Guard approval prompts raised by tidy-up actions in probes stalled unattended units for hours.",
+  "fix": "Brief template should tell workers to use fresh scratch folders and report leftovers for later tidy-up.",
+  "project": "framith_bridge",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-14T15:11:16.152Z"
+}

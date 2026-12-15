@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "Checkers that ran only the named test modules passed a change that broke another module.",
+  "fix": "Checker template: run the app full test suite once before PASS.",
+  "project": "framith_bridge",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-14T15:11:10.502Z"
+}

@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "A delete on a column with no index scans and locks the whole InnoDB table, so concurrent saves hit errors 1020 and 1213.",
+  "fix": "Find the rows with an indexed read, then delete them by primary key, and prove the plan in a test with two real processes.",
+  "project": "framith_cr8",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-10T16:02:57.013Z"
+}

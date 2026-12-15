@@ -1,0 +1,10 @@
+{
+  "type": "lesson",
+  "stack": "frappe",
+  "cause": "kit-gap",
+  "lesson": "A plain dependency resolve for a third-party app on a live bench can downgrade shared packages used by every app.",
+  "fix": "Dry-run the dependency install first and pin every package version that would change before the real install.",
+  "project": "frappe16",
+  "machine": "Manojs-Mac-mini",
+  "created": "2026-12-09T05:48:58.224Z"
+}
