@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman wireframe: fewer screens</title>
+<!-- Wireframe for the owner: 11 screens become 9 (Analytics, Home, Suggestions, Work). Made-up data; nothing is saved. Foreman's own styles. -->
+<link rel="stylesheet" href="../../../kit/foreman/app.css">
+<!-- TonalDepth, served by Foreman at /td/; the page still works without it -->
+<link rel="stylesheet" href="/td/tokens.css"><link rel="stylesheet" href="/td/base.css"><link rel="stylesheet" href="/td/selection.css"><link rel="stylesheet" href="/td/button.css"><link rel="stylesheet" href="/td/select.css">
+<style>
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; } .filters .td-combobox { min-width: 180px; }
+.doc { font: 13px/1.6 var(--mono); background: var(--s2); border-radius: 10px; padding: 8px; box-shadow: var(--in); } .doc div { padding: 1px 6px; border-radius: 6px; white-space: pre-wrap; }
+.doc .hit { background: var(--td-warning-soft, var(--s3)); color: var(--td-warning-soft-text, var(--ink)); } .doc .del { text-decoration: line-through; opacity: .6; } .doc .add { background: var(--td-success-soft, var(--s3)); color: var(--td-success-soft-text, var(--ink)); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } td, th { text-align: left; padding: 7px 6px; box-shadow: inset 0 -1px 0 var(--edge); vertical-align: top; } th { font-size: 12px; color: var(--ink3); }
+.split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0; } .split i { display: block; } .k { background: var(--td-series-1, var(--bar)); } .c { background: var(--td-series-2, var(--ink3)); } .p { background: var(--td-series-3, var(--ink2)); }
+.note { font-size: 13px; color: var(--ink2); border-left: 3px solid var(--bar); padding-left: 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<header><div class="top"><span class="brand">Foreman</span><button class="soft" id="proj" type="button">All projects ▾</button><input class="field" id="q" type="search" placeholder="Go to a screen, project or instruction (Ctrl K)" aria-label="Go to"></div></header>
+<div class="shell"><nav id="tabs" aria-label="Screens"></nav><main id="main"></main></div>
+<div id="say" role="status" hidden></div>
+<script>
+'use strict';
+const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const say = (x) => { const s = $('say'); s.textContent = x; s.hidden = false; setTimeout(() => { s.hidden = true; }, 3500); };
+const b = (x, f, main) => { const e = el('button', main ? 'main-btn' : 'soft', x); e.type = 'button'; e.onclick = f || (() => say('Wireframe: nothing is saved.')); return e; };
+const card = (t, ...k) => { const c = el('section', 'card'); if (t) c.append(el('h2', '', t)); c.append(...k); return c; };
+const line = (t, s, ...x) => { const l = el('div', 'line'), d = el('div'); d.append(el('b', '', t)); if (s) d.append(el('small', '', s)); l.append(d, ...x); return l; };
+const tag = (x, k) => el('span', `tag ${k || ''}`, x);
+// TonalDepth's Select, through the same module Foreman uses (rule E25: no native select)
+const sel = (label, opts) => { const root = el('div', 'td-combobox td-react-selectbox'), wrap = el('div', 'td-select-wrap td-react-select td-react-select--sm'), t = el('button', 'td-select'), v = el('span', 'td-select-value', opts[0]), ul = el('ul', 'td-combobox-list'); let i = 0, open = false;
+  t.type = 'button'; t.setAttribute('role', 'combobox'); t.setAttribute('aria-label', label); t.setAttribute('aria-haspopup', 'listbox'); ul.setAttribute('role', 'listbox'); ul.hidden = true; t.append(v); wrap.append(t); root.append(wrap, ul);
+  const show = (x) => { open = x; ul.hidden = !x; t.setAttribute('aria-expanded', String(x)); ul.replaceChildren(...opts.map((o, k) => { const li = el('li', 'td-combobox-option'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(k === i)); li.append(el('span', '', o)); li.onpointerdown = (e) => { e.preventDefault(); i = k; v.textContent = o; show(false); }; return li; })); };
+  t.onclick = () => show(!open); t.onblur = () => show(false); t.onkeydown = (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; v.textContent = opts[i]; if (open) show(true); } if (e.key === 'Escape') show(false); };
+  return root; };
+const table = (head, rows) => { const t = el('table'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(typeof c === 'string' ? document.createTextNode(c) : c); tr.append(td); } t.append(tr); } return t; };
+const S = { tab: 'stats', sk: 'ideas', st: 'ready' };
+const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['reads', 'What Claude reads here'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['stats', 'Analytics'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
+const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'reads', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['stats']], ['Upkeep', ['tools', 'clean']]], COUNT = { work: 4, list: 5, sug: 9 };
+const CHANGED = { home: 1, work: 1, sug: 1, stats: 1 };
+const states = (t) => { const c = card('States on this screen (for review)'); c.className = 'card'; c.append(...t.map(([k, v]) => line(k, v))); return c; };
+const note = (x) => el('p', 'note', x);
+const bars = (rows) => { const w = el('div', 'stack'); const max = Math.max(...rows.map((r) => r[1])); for (const [n, v, s] of rows) { const l = line(n, s), bar = el('div'); bar.style.cssText = `height:8px;border-radius:4px;background:var(--bar);width:${Math.round(v / max * 100)}%;min-width:4px;margin-top:4px`; l.firstChild.append(bar); w.append(l); } return w; };
+const draw = () => { const name = Object.fromEntries(TABS); $('tabs').replaceChildren(...MENU.flatMap(([h, ids]) => [el('h3', '', h), ...ids.map((id) => { const x = el('button', '', name[id] + (CHANGED[id] ? ' •' : '')); x.type = 'button'; if (COUNT[id]) x.append(el('span', 'badge', String(COUNT[id]))); if (S.tab === id) x.setAttribute('aria-current', 'page'); x.onclick = () => { S.tab = id; location.hash = id; draw(); scrollTo(0, 0); }; return x; })])); const m = $('main'); m.replaceChildren(); (V[S.tab] || V.other)(m); };
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([id]) => id === t) && t !== S.tab) { S.tab = t; draw(); } });
+
+const V = {
+  other(m) { m.append(el('h1', '', 'Unchanged screen'), el('p', 'sub', 'Screens with a dot (•) in the menu change. "Time and tokens" is gone: its parts are now in Analytics. 11 screens become 10, and the menu group "Numbers" has one screen.')); },
+
+  home(m) {
+    m.append(el('h1', '', 'This computer'), el('p', 'sub', 'Mac mini. Pick a project at the top to see only that one.'), note('Change: the box "What Claude reads at the start" becomes one line. The full list is on "What Claude reads here", which also works without a project.'));
+    const g = el('div', 'halves'), l = el('div', 'stack'), r = el('div', 'stack');
+    l.append(card('Needs you', line('9 suggestions', '3 ideas, 4 lesson proposals, 2 kinds of problems to fix', b('Look', () => { S.tab = 'sug'; draw(); }, true))), card('Do now', line('Check the kit', 'Version, login, hooks and skills of this computer.', b('Run')), line('Memory, load and disk', 'Is there room for more work?', b('Run')), line('What waits for me', 'Approvals and questions of every program.', b('Run'))));
+    r.append(card('Read at every session start', line('2,060 words, about 2,750 tokens', 'Global rules 725 · Coding folder 329 · Your own 995 · Output style 11', b('Open', () => { S.tab = 'reads'; draw(); }))), states([['Loading', 'Each card shows "Reading your files…" until its numbers arrive.'], ['Empty', '"Needs you" says "Nothing. All clear."'], ['Error', 'A card that cannot load says why, with a Retry button. The other cards still show.']]));
+    g.append(l, r); m.append(g);
+  },
+
+  work(m) {
+    m.append(el('h1', '', 'Work'), el('p', 'sub', 'What is going on and what waits in every project, with the kit or without it. Newest first.'), note('Change: each project row shows what can be cleaned up there, as one tag that opens Clean up for that project. Old handoff files count too. Clean up stays the only place that removes things.'));
+    const c = card(''), rows = [['shop-backend', 'Kit', 'main', ['2 changed files', '1 commit not pushed'], 'Clean up: 2 merged branches, 3 old handoff files'], ['billing-app', 'Kit', 'main', [], 'Clean up: 1 worktree'], ['website', 'No kit', 'main', ['5 changed files'], '']];
+    for (const [n, k, br, w, cl] of rows) { const h = el('div', 'meta'); h.append(tag(k, k === 'Kit' ? 'good' : ''), tag(`Branch ${br}`), ...w.map((x) => tag(x, 'warn'))); if (cl) { const t = b(cl, () => { S.tab = 'clean'; draw(); }); h.append(t); } c.append(line(n, 'Now: coupons module built. Next: owner approves the wireframe.'), h, el('p')); }
+    m.append(c, states([['Loading', '"Reading 157 projects…" with a count; cached for 5 minutes.'], ['Empty', 'No cleanup tag when nothing can go.'], ['Error', 'A project that cannot be read shows "Could not read" and its folder; the rest still show.']]));
+  },
+
+  sug(m) {
+    m.append(el('h1', '', 'Suggestions'), el('p', 'sub', 'Everything that waits for your yes, in one place. Nothing changes until you accept.'), note('Change: one inbox for three things that were in three places: ideas (as now), lesson proposals (were under Instructions, Lesson) and problems to fix in batches (were "Fix all" buttons under Instructions). A single Fix on one line stays under Instructions, next to the line.'));
+    const seg = el('div', 'seg'); for (const [id, n] of [['ideas', 'Ideas (3)'], ['lessons', 'Lesson proposals (4)'], ['fix', 'Problems to fix (5)']]) { const x = el('button', '', n); x.type = 'button'; x.setAttribute('aria-pressed', String(S.sk === id)); x.onclick = () => { S.sk = id; draw(); }; seg.append(x); } m.append(seg);
+    if (S.sk === 'ideas') m.append(card('Run Frappe tests for the changed module only', el('div', 'meta', ''), el('p', '', 'test-changed.mjs picks the module from the changed files.'), line('How it helps', 'About 6 hours less test time in 14 days.'), line('How it could slow you down', 'A cross-module bug shows up only at the gate.'), el('div', 'btns', '')));
+    if (S.sk === 'ideas') m.lastChild.lastChild.append(b('Accept', null, true), b('Not now'));
+    if (S.sk === 'lessons') m.append(card('Lesson proposals', el('p', 'sub', 'Each lesson can become a check, a path rule, or retire after 60 unused days. Records start 2026-11-18, so no "retire" before 2027-01-17.'), table(['Lesson', 'Looked up', 'Proposal', ''], [['FG03 Run bench migrate after a DocType change…', '12', 'Path rule: **/doctype/**', b('Accept', null, true)], ['ME07 Link modules with defineLink…', '3', 'Check in the guard', b('Accept', null, true)], ['JS11 Pin the Node version…', '0', 'Keep, look again later', b('Dismiss')]])));
+    if (S.sk === 'fix') m.append(card('Problems to fix, by kind', el('p', 'sub', 'One button per kind fixes every line of that kind, after a preview. A copy is kept; one undo.'), line('2 repeats of a kit rule', 'In 2 memories', b('Preview the fix', null, true)), line('3 files too long', 'Polemarch_app/CLAUDE.md 2,372 words, and 2 more', b('Copy for Claude')), el('p', 'sub', 'Each line on its own: open it under Instructions.')));
+    m.append(states([['Loading', 'Each tab shows "Reading…" until its list arrives.'], ['Empty', '"Nothing waits for you here." To get ideas from Claude, type /mithtech:suggest in a session.'], ['Error', 'A fix that would change a file edited since the preview is refused: "This file changed. Look again."']]));
+  },
+
+  stats(m) {
+    m.append(el('h1', '', 'Analytics'), el('p', 'sub', 'Per project, from the session records on this computer. One small index reads only new records.'), note('Change: "Time and tokens" joins Analytics. Both read the same records; now one index feeds both, so the screen opens faster. "This computer now" moves to Scripts and tools.'));
+    const f = el('div', 'filters'); f.append(sel('Project', ['All projects', 'shop-backend', 'billing-app']), sel('Period', ['Last 14 days', 'Last 30 days', 'Last 90 days'])); m.append(f);
+    const g = el('div', 'halves');
+    g.append(card('Time by kind of run', bars([['Frappe migrate (196)', 840, '14.0 hours, 3 failed'], ['Frappe tests (911)', 642, '10.7 hours, 41 failed'], ['New or restored sites (52)', 444, '7.4 hours'], ['Other tests', 330, '5.5 hours']])),
+      card('Waiting for you', line('268 questions, 71.6 hours', 'Half answered within 4 minutes. 31 waited over 10 minutes. Nights count too.')),
+      card('Tokens written', el('h3', '', 'Per day'), bars([['Mon', 410, '410k'], ['Tue', 620, '620k'], ['Wed', 380, '380k']]), el('h3', '', 'By project'), bars([['frappe16', 900, '900k'], ['mithtech-kit', 640, '640k']])),
+      card('Use of skills, commands, agents and MCP servers', table(['Name', 'Kind', 'Used', 'Last used'], [['mithtech:frappe-dev', 'Skill', '41', 'today'], ['/mithtech:suggest', 'Command', '3', '2 days ago'], ['context7', 'MCP server', '19', 'today']])),
+      card('What the guard stopped or asked', table(['Why', 'Blocked', 'Asked'], [['Reading a secret file (E10)', '51', '0'], ['Push to main (E07)', '0', '12']])),
+      card('Last test runs', line('Gate: mithtech-kit', 'kit tests, today 15:40', tag('Passed, 38 s', 'good'))),
+      card('Before and after a change', sel('Change', ['2026-12-15 rule E06 shortened', '2026-12-08 guard: ssh push']), table(['Measure', 'Week before', 'Week after'], [['Questions', '140', '96'], ['Guard blocks', '22', '9']])));
+    m.append(g, states([['Loading', '"Reading new session records…" with how many files; the first run on a computer takes longest.'], ['Empty', '"No sessions in this period." for a quiet project.'], ['Error', 'An unreadable record is skipped and counted: "2 records could not be read."']]));
+  },
+};
+if (TABS.some(([id]) => id === location.hash.slice(1))) S.tab = location.hash.slice(1);
+draw();
+</script>
+</body>
+</html>
