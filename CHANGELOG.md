@@ -1,9 +1,30 @@
 # Changelog
 
-## Unreleased (kit rules review, ships as 2.3.0)
+## 2.3.0
+Kit rules review (owner approved 2026-12-15).
+- Global rules: 20 to 17, 1,172 to 900 words, in 5 files. `rules.mjs` refuses more than 900 words. Ids stay; only E34 is gone (merged into E33).
+- New skill `ui`: U01 (screen approvals), E25, E26. E14 keeps the duty to ask, for M and L.
+- Changed meanings:
+  - E04, E14: an S task with several points, or on a screen, starts without a question.
+  - E07: a push, merge, publish or branch delete needs the user's yes typed in that session's chat; a relayed yes does not count. E08: a push inside a deploy needs it too.
+  - E17: safety, secret, production and approval rules win over a repo's own workflow.
+  - E32: a side chat starts no work; a session leaves nothing of its own behind.
+  - E25: one TonalDepth version, no copies. E26: not for the built-in browser or simulator.
+  - E06, P09, P10: a worker runs the tests for its files, the checker one full suite per unit, the batch one full gate.
+  - P04, F10, F11, F25, F26, B08: conflicts with other rules settled.
+- New rules P16 to P19 (parallel by default, renames first, dependencies first, parts table for TonalDepth).
+- `STATUS.md` (Now, Next, Decided) replaces HANDOFF.md and `pending_work/`. Session start prints it, cut at 40 lines, and names the skill to load; not for workers. Repos that have not moved keep working.
+- Orchestrate: repeated rules removed; director steps moved to `director.md`, P07, P08 and P15 to `reference.md`.
+- `TIDY <project>` (consolidate skill): cleans a project's AI instructions, only when the user writes it.
+- Stack skills: lessons are searched in `reference.md`; the ten newest no longer load. Repeated steps cut.
+- `gate.mjs --reuse` and `git ship` accept a pass of the same command on the same clean commit, under 2 hours old. `gate.mjs --status` shows the last pass.
+- `rules.mjs` checks every limit before it saves an edit. The gate runs `--strict`; stale check labels on E10 and E25 fixed.
+- Fixed: `skills.mjs docs --check` read the installed kit instead of this checkout; the README's Windows install commands.
+- Inbox: 20 lessons added. Guide added: `docs/using-the-kit.md`.
+- Removed: ClaudeSetup.md, program kit-rules-v2.2, `ste-score.mjs` with its test and word list, the HANDOFF template.
 - Rule sources move from `kit/rules.json` to Markdown: `kit/rules/<NN>-<group>.md` (one group per file) and `kit/lessons/<stack>.md`. Format in `kit/rules/README.md`. Generated files are byte-identical apart from the source-path line.
 - `rules.mjs add | move | retire | show`: next free id, old ids kept in `was`, retired ids reserved in `kit/rules/RETIRED.md` and never reused.
-- `rules.mjs --strict` fails on a check label that names no known hook or script (now: E10 "livesync", E25 "tonaldepth check"; fixed in the per-file review).
+- `rules.mjs --strict` fails on a check label that names no known hook or script.
 - `.githooks/pre-commit` runs `rules.mjs --check` when rule files are staged (`git config core.hooksPath .githooks`).
 - `lib/rulesrc.mjs` is the one loader; `conflicts.mjs`, `ste.mjs` and `maintain.mjs` use it.
 

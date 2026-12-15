@@ -1,9 +1,10 @@
 # mithtech-kit: status
 
 ## Now
-- Kit rules review (2.3.0) in progress on `main`; not pushed. Plan: `docs/programs/kit-rules-review/plan.md`.
+- 2.3.0 (kit rules review) is complete on `main`, gate green. Not pushed, not installed on any computer.
 
 ## Next
+- Owner: review a second cut of the rules in `docs/programs/kit-rules-review/sorting.md` (draft from another session; global rules at about 680 words).
 - Owner: push `main` to Forgejo and the private GitHub copy; reinstall on both Macs (this Mac runs 1.6.6).
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
@@ -17,4 +18,4 @@
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.
 - 2026-12-08: Forgejo is the main remote; the public GitHub mirror stays untouched. No npm package without a yes.
 - 2026-12-14: voice stays on VoiceStudio; no MiniMax speech.
-- 2026-12-15: at most 20 global rules; STATUS.md replaces handoff files; rule ids stay when a text changes.
+- 2026-12-15: at most 20 global rules; STATUS.md replaces handoff files; rule ids stay when a text changes. TIDY runs only when the owner writes it; no clutter line at session start.

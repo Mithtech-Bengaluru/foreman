@@ -10,8 +10,8 @@ node ~/mithtech-kit/kit/install.mjs
 ```
 Windows PowerShell (it does not expand `~` for git or node):
 ```powershell
-git clone https://git.po5.in/mithtech/mithtech-claude-kit.git "$HOMEmithtech-kit"
-node "$HOMEmithtech-kitkitinstall.mjs"
+git clone https://git.po5.in/mithtech/mithtech-claude-kit.git "$HOME\mithtech-kit"
+node "$HOME\mithtech-kit\kit\install.mjs"
 ```
 Without Forgejo access, clone the private GitHub copy `https://github.com/suparikoli/mithtech-claude-kit` instead.
 Then restart Claude Code. Requirements: Node 20+, git, the `claude` CLI (log it in once with `claude auth login`), and git access to the repo. Without the `claude` CLI (for example only the desktop app), the installer registers the plugin in `~/.claude/settings.json` and Claude Code installs it at the next start. On Windows, `secrets.mjs` needs symlinks: turn on Developer Mode (Settings > System > For developers). There is no npm package.
@@ -31,6 +31,7 @@ Remove any older Mithtech kit lines there first. The page is shared by all your 
 Run `node <this folder>/kit/install.mjs` yourself. Then show the user the lines the installer printed, say where to paste them (Settings > Your Claude > Instructions), and tell them to restart Claude Code.
 
 ## Use
+Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).
 - Any task: just ask. Claude sizes it (S/M/L), checks reuse first and follows the gates.
 - Large or parallel work: write `ORCHESTRATE <request>`. Review gates on one page: `node <kit>/review.mjs <slug>`.
 - Frappe docs: `node <kit>/scripts/frappe-docs.mjs search <term>` lists same-name apps on the bench and matching docs pages; `get <url>` prints one page (rule F27).
@@ -59,7 +60,7 @@ This computer's own record is `~/.claude/mithtech-skills.local.json`. Skills the
 - `kit/`: the plugin (`skills/`, `agents/`, `hooks/`, `registry/`), `install.mjs`, `maintain.mjs`, `review.mjs`, `dupcheck.mjs`, `driftcheck.mjs`, `index.mjs`, `routing.json`, `rules/` and `lessons/` (the one home of every rule and lesson; source of `RULES.md`, the global CLAUDE.md template and the skill rule blocks), `templates/`, `patterns/`, `tests/`.
 - `catalog/`: Mithtech apps and plugins (G0 searches it). `docs/naming-audit.md`: naming report.
 - `RULES.md`: the rules for people, generated from `kit/rules/`; other files cite rule ids. `SKILLS.md`: the skill list and how to use each skill, generated from `kit/registry/skills.json`.
-- `ClaudeSetup.md`: the prompt that built this kit; its rules cite ids in `kit/rules/`.
+- `docs/using-the-kit.md`: the usage guide. `STATUS.md`: current state, open items and settled points.
 
 ## Hosting
 The kit lives on Forgejo (`git.po5.in`). Use no paid host features (rule E07). Kit tests: `node kit/tests/run.mjs`.

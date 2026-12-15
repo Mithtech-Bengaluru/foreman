@@ -1,0 +1,244 @@
+# Using the Mithtech kit
+
+This guide covers kit 2.3.0. It is for anyone who builds with Claude Code at Mithtech.
+In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/mithtech-kit/kit`.
+
+## 1. What the kit does
+- Claude follows the same rules in every project: reuse first, ask before risky steps, test before "done".
+- Hooks block or question dangerous commands, whatever the permission mode.
+- Each kind of work runs on a suitable model and effort, so you do not pick them.
+- Large work is split into approved parts and built by parallel sessions.
+
+You mostly just ask for what you want. The sections below say what to expect and what to type.
+
+## 2. Install
+You need Node 20 or later, git, and access to the kit repo. The `claude` command line is optional for the desktop app, but headless workers need it.
+
+macOS or Linux:
+
+```bash
+git clone https://git.po5.in/mithtech/mithtech-claude-kit.git ~/mithtech-kit
+```
+
+```bash
+node ~/mithtech-kit/kit/install.mjs
+```
+
+Windows PowerShell:
+
+```powershell
+git clone https://git.po5.in/mithtech/mithtech-claude-kit.git "$HOME\mithtech-kit"
+node "$HOME\mithtech-kit\kit\install.mjs"
+```
+
+Then:
+
+1. Copy the lines under "ONE STEP FOR YOU" into the Claude app: Settings > Your Claude > Instructions.
+2. Restart Claude Code.
+3. Check the result:
+
+```bash
+node ~/mithtech-kit/kit/install.mjs --doctor
+```
+
+A new session in a repo should start with a line like `project: <name> | stack: <stack> | branch: main | skill: mithtech:<skill>`. The project's `STATUS.md` follows it.
+
+## 3. Everyday work
+Describe the task. Claude sizes it and says what it needs from you.
+
+| Size | Example | What you see |
+|---|---|---|
+| S | Bug fix, one field, a known recipe | A reuse check, then the change. Claude does not wait for a confirmation |
+| M | One feature | Your request as bullets, then one short plan to approve |
+| L | A module, app or program | The orchestrate flow (section 4) |
+
+- **List of points:** for M and L, Claude repeats every point and asks "Correct / Change something". For a small task with 3 or more points, it lists them and starts.
+- **Screens:** for M and L, Claude asks which approvals you want: wireframe and flow, or a UI review as well. For S, it shows before and after screenshots.
+- **Reuse:** if something similar exists, Claude stops and tells you where it is.
+- **Recipes:** common small jobs have steps in `<kit>/patterns/`, such as a new setting, a report or a webhook.
+
+Example requests:
+- "Add a GST number field to the supplier form."
+- "The invoice total is wrong when a discount is applied. Find the cause and fix it."
+- "Plan a service-contract module before you build anything."
+
+## 4. Large work
+Write `ORCHESTRATE <request>`. Claude then works through these gates:
+
+| Gate | You approve |
+|---|---|
+| Confirm first | The list of what you asked for |
+| G0 | Nothing. Claude reports what exists and what is new |
+| G1 | Architecture: where it goes and who owns the data |
+| G2 | Wireframes and screen flow |
+| G3 | Build plan, split into units and waves |
+
+1. Approve G1, G2 and G3 on the review page, not in chat. Claude starts the page and gives you the link. To start it yourself, run this in the project folder:
+
+```bash
+node ~/mithtech-kit/kit/review.mjs <slug>
+```
+
+2. Claude shows the units and asks "Start wave N?". No session starts before your yes.
+3. Workers build the units and run only the tests for their own files. A checker reviews each unit and runs the full suite once. Claude merges units one at a time and runs the full gate once per wave.
+4. At the end, Claude asks before it pushes to main.
+
+To continue later, write `ORCHESTRATE resume <slug>`. The program's files are in `docs/programs/<slug>/`.
+
+**Several programs at once:** ask one session to act as the director. Type each push approval in the program's own session, because a relayed yes does not count. To see what waits for you across programs:
+
+```bash
+node ~/mithtech-kit/kit/scripts/programs.mjs pending
+```
+
+## 5. Close out parallel work
+Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch into one, runs the gate, removes worktrees, deletes finished sessions and pushes.
+
+Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy.
+
+**Tidy AI instructions:** write `TIDY <project>`. Claude merges old handoff files into `STATUS.md` and cuts repeated or outdated lines from `CLAUDE.md`. It shows a diff per file and changes nothing without your yes. It never starts this by itself.
+
+## 6. Set up a project
+Ask Claude: "Set up this repo for the Mithtech kit." It needs these files:
+
+| File | Purpose |
+|---|---|
+| `CLAUDE.md` | Project facts. Start from `<kit>/templates/CLAUDE.<stack>.md` |
+| `.claude/gate` | The test command. The first line that is not a comment runs. An npm `gate` script also works |
+| `.claude/vendored.txt` | Third-party paths that nobody edits, one pattern per line |
+| `STATUS.md` | Now, Next and Decided, in about 30 lines. Start from `<kit>/templates/STATUS.md` |
+
+A repo that still has `HANDOFF.md` or `pending_work/` keeps working: session start names those files until you move them.
+
+Then build the reuse index in the project folder. For a Frappe bench, add `--site <dev-site>`:
+
+```bash
+node ~/mithtech-kit/kit/index.mjs
+```
+
+## 7. Test, ship and deploy
+**Run the gate.** It records a pass for the current commit:
+
+```bash
+node ~/mithtech-kit/kit/scripts/gate.mjs
+```
+
+Add `--reuse` to skip the run when the same command passed on this commit in the last 2 hours and nothing has changed. `git ship` does this by itself.
+
+**Ship a feature branch.** Commit first. This updates the branch from main, runs the gate, opens a pull request, squash-merges it and deletes the branch:
+
+```bash
+git ship
+```
+
+Add `--dry-run` to preview it.
+
+**Deploy.** A recognised deploy command runs without a prompt only when all of these are true. Otherwise the hook asks you.
+- The project's SSH key file is in the project folder.
+- The gate passed on the current commit in the last 2 hours.
+- There are no uncommitted changes to tracked files.
+
+## 8. What the hooks stop
+
+| Action | Result |
+|---|---|
+| Force-push, or push with `--all` or `--mirror` | Blocked |
+| Reading `.env`, key, credential or site config files | Blocked |
+| Editing vendored code | Blocked |
+| Using a protected site (real data) | Blocked; a backup asks first |
+| Migrating a Frappe site that is not a dev site | Blocked |
+| Migrating a dev site with no backup in the last 30 minutes | Asks |
+| Dropping or restoring a database | Asks |
+| Adding a dependency or creating an app | Asks |
+| Publishing a package | Asks |
+| Discarding work, such as `git reset --hard` | Asks |
+| Changing Kubernetes or Docker resources | Asks |
+
+**A normal `git push` is not stopped by a hook.** Claude's rules tell it to get your yes first.
+
+If a hook is wrong, Claude should tell you and wait. Fix the rule in the kit; do not work around it.
+
+## 9. Skills
+Claude loads these by itself. To load one by hand, type `/mithtech:<name>`.
+
+| Skill | Use |
+|---|---|
+| `frappe-dev` | Frappe, ERPNext, HRMS |
+| `medusa-dev` | Medusa v2 |
+| `nextjs-js` | Next.js, Payload, JS sites |
+| `rust-dev` | Rust and Tauri |
+| `other-stack` | Go, Flutter, Python, Tally, Docker |
+| `enterprise-core` | Money, permissions, ledgers, sync |
+| `ui` | Any screen: approvals, TonalDepth, screen tests |
+| `creative` | Marketing, images, video, voice-over |
+| `orchestrate` | Large or parallel work |
+| `consolidate` | Closing out a project |
+
+Third-party skills are listed in [SKILLS.md](../SKILLS.md).
+
+## 10. Useful commands
+Run these in the project folder.
+
+| Need | Command |
+|---|---|
+| Find duplicate fields, DocTypes or models | `node <kit>/dupcheck.mjs` |
+| List Frappe changes that live in no app | `node <kit>/driftcheck.mjs <site>` |
+| Search current Frappe docs | `node <kit>/scripts/frappe-docs.mjs search <term>` |
+| See the model chosen for a task | `node <kit>/scripts/route.mjs "describe:<work>" --no-log` |
+| Check memory, swap, load and disk | `node <kit>/scripts/health.mjs` |
+| See running heavy jobs | `node <kit>/scripts/slot.mjs status` |
+| Link a repo's secrets from the shared folder | `node <kit>/scripts/secrets.mjs link` |
+| Look up a rule | `node <kit>/scripts/rules.mjs show <id>` |
+
+## 11. Settings for one computer
+Edit `~/.claude/mithtech-kit.local.json`. Keep machine, site and customer names here, never in the kit repo.
+
+| Setting | Meaning | Default |
+|---|---|---|
+| `codingRoot` | Folder that holds your projects | Set at install |
+| `heavySlots` | Full test runs allowed at once | 2 |
+| `minFreeGB` | No new worker starts below this free space | 60 |
+| `maxParallel` | Headless workers at once; 0 means no limit | 0 |
+| `devSites` | Extra site names to treat as dev sites | None |
+| `protectedSites` | Extra sites with real data | None |
+| `prodPatterns` | Text that marks a production target; matching commands ask | None |
+| `health` | Limits for the machine health check | Built in |
+
+## 12. Updates and lessons
+- **Updates:** nothing installs by itself. Update with these two commands, then restart Claude Code:
+
+```bash
+git -C ~/mithtech-kit pull --ff-only
+```
+
+```bash
+node ~/mithtech-kit/kit/install.mjs --update
+```
+
+- **Do not use `update.mjs --apply` or `install.mjs --rollback` yet.** No 2.x release has a tag, so the daily check announces nothing and a rollback goes to 1.6.6. The kit also holds no signing key, so `--apply` refuses releases.
+- **Lessons:** Claude saves them on your computer. Entries name the project. To send them to the team:
+
+```bash
+node ~/mithtech-kit/kit/scripts/contribute.mjs flush
+```
+
+## 13. Change a rule
+Rules live in `kit/rules/`, one file per group. The rules that every session loads are limited to 20 rules and 900 words. Edit the file, then regenerate the other copies:
+
+```bash
+node kit/scripts/rules.mjs
+```
+
+Never edit `RULES.md` or the rule blocks in skills by hand. Commands to add, move or retire a rule are in [kit/rules/README.md](../kit/rules/README.md).
+
+## 14. Problems
+
+| Problem | Fix |
+|---|---|
+| No `project:` line at session start | Run `install.mjs --doctor`, then restart Claude Code |
+| "hooks are vX but scripts are vY" | Run `install.mjs --update`, then restart |
+| `gate: none defined` | Add `.claude/gate` |
+| Gate waits for a heavy slot | Another full run is active. Check `slot.mjs status` |
+| Health says `hold` | No new worker starts. Close apps, or adjust `health` in the local settings. By default, any swap use causes a hold |
+| A harmless command is blocked as a push | The hook can misread long text that mentions a forbidden push. Save the text with the file tool and report it |
+| A worker stops as "over budget" | It used 150% of its estimate. Choose continue, simplify or stop |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates RULES.md (for people, with each rule's reason and check), the global CLAUDE.md template, the rule
-// and lesson blocks in the stack skills and each skill's reference.md (rare rules and older lessons, read on
+// and lesson blocks in the stack skills and each skill's reference.md (rare rules and all lessons, searched on
 // demand) from kit/rules/*.md and kit/lessons/*.md, so they never disagree. `--check` exits 1 when anything is
 // stale; `--strict` also fails on a check label that names no known hook or script.
 // Editing commands (each one regenerates everything):

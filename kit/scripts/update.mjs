@@ -43,7 +43,7 @@ if (exists(signers)) {
 }
 
 // what the update changes, for the user to read before it lands
-const changed = git(repo, 'diff', '--stat', `${current}..${newest}`, '--', 'kit/settings.kit.json', 'kit/templates/global-CLAUDE.md', 'kit/hooks', 'kit/lib/guard.mjs', 'kit/rules.json', 'kit/conflicts.json', 'kit/registry').out;
+const changed = git(repo, 'diff', '--stat', `${current}..${newest}`, '--', 'kit/settings.kit.json', 'kit/templates/global-CLAUDE.md', 'kit/hooks', 'kit/lib/guard.mjs', 'kit/rules', 'kit/conflicts.json', 'kit/registry').out;
 const summary = changed ? changed.split('\n').slice(0, -1).map((l) => l.trim().split('|')[0].trim()).join(', ') : 'no rule, hook or permission file';
 if (!apply) done(`kit ${newest} is available (you run ${current}). It changes: ${summary}. Review: git -C ${repo} diff ${current}..${newest} -- kit. Install: node ${path.join(repo, 'kit', 'scripts', 'update.mjs')} --apply`);
 console.log(`Updating ${current} -> ${newest}. Changes:\n${changed || '(none in rule, hook or permission files)'}`);
