@@ -21,8 +21,11 @@ const opt = (k) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 
 let src;
 try { src = loadRules(); } catch (e) { die(e.message); }
 const RETIRED = path.join(RULES_DIR, 'RETIRED.md');
-const retired = () => Object.fromEntries((fs.existsSync(RETIRED) ? readText(RETIRED) : '').split('\n').map((l) => l.match(/^- ([A-Z]+\d+): (.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
-const addRetired = (id, why) => fs.appendFileSync(RETIRED, `- ${id}: ${why}\n`);
+const retired = () => ({ ...Object.fromEntries((fs.existsSync(RETIRED) ? readText(RETIRED) : '').split('\n').map((l) => l.match(/^- ([A-Z]+\d+): (.*)$/)).filter(Boolean).map((m) => [m[1], m[2]])), ...newRetired });
+// edits stay in memory until every check below passes, so a refused edit changes no file
+const dirty = new Set(), newRetired = {}, done = [];
+const addRetired = (id, why) => { newRetired[id] = why; };
+const saveGroups = (...gs) => gs.forEach((g) => dirty.add(g));
 const find = (id) => { for (const g of src.groups) { const r = g.rules.find((x) => x.id === id); if (r) return { g, r }; } return null; };
 const prefixOf = (g) => { const c = {}; for (const r of g.rules) { const p = r.id.replace(/\d+$/, ''); c[p] = (c[p] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0]; };
 const nextId = (p) => { const re = new RegExp(`^${p}(\\d+)$`); const used = [...src.groups.flatMap((g) => g.rules.map((r) => r.id)), ...Object.keys(retired())]; const n = Math.max(0, ...used.map((i) => Number((i.match(re) || [])[1] || 0))) + 1; return `${p}${String(n).padStart(2, '0')}`; };
@@ -44,7 +47,7 @@ if (cmd === 'add' || cmd === 'move' || cmd === 'retire') {
     const r = { id: nextId(prefixOf(g)), text };
     for (const k of ['why', 'check']) if (opt(k)) r[k] = opt(k);
     if (argv.includes('--ref')) r.ref = true;
-    g.rules.push(r); saveGroup(g); console.log(`added ${r.id} to kit/rules/${g.file}`);
+    g.rules.push(r); saveGroups(g); done.push(`added ${r.id} to kit/rules/${g.file}`);
   } else if (cmd === 'move') {
     const [, id, gid] = argv;
     const hit = find(id) || die(`no rule ${id}`);
@@ -53,14 +56,13 @@ if (cmd === 'add' || cmd === 'move' || cmd === 'retire') {
     hit.g.rules = hit.g.rules.filter((x) => x !== hit.r);
     const p = prefixOf(to) || id.replace(/\d+$/, '');
     if (p !== id.replace(/\d+$/, '')) { const nid = nextId(p); hit.r.was = [...(hit.r.was || []), id]; hit.r.id = nid; addRetired(id, `moved to ${nid}`); }
-    to.rules.push(hit.r); saveGroup(hit.g); saveGroup(to); console.log(`moved ${id} to ${hit.r.id} in kit/rules/${to.file}`);
+    to.rules.push(hit.r); saveGroups(hit.g, to); done.push(`moved ${id} to ${hit.r.id} in kit/rules/${to.file}`);
   } else {
     const [, id, why] = argv;
     if (!why) die('usage: rules.mjs retire <id> "<reason>"');
     const hit = find(id) || die(`no rule ${id}`);
-    hit.g.rules = hit.g.rules.filter((x) => x !== hit.r); saveGroup(hit.g); addRetired(id, why); console.log(`retired ${id}`);
+    hit.g.rules = hit.g.rules.filter((x) => x !== hit.r); saveGroups(hit.g); addRetired(id, why); done.push(`retired ${id}`);
   }
-  try { src = loadRules(); } catch (e) { die(e.message); }
 }
 let stale = [];
 const lessons = src.lessons || [];
@@ -99,7 +101,6 @@ md.push('', `Lessons and gotchas (${lessons.length}): \`kit/lessons/*.md\`, show
 const rulesMd = md.join('\n') + '\n';
 const lines = rulesMd.split('\n').length;
 if (lines > 150) die(`RULES.md would be ${lines} lines (limit 150). Merge rules first.`);
-write(path.join(REPO, 'RULES.md'), rulesMd);
 
 // Global CLAUDE.md template: only the rules for every session, one line per concept.
 // install.mjs fills {{VERSION}}, {{KIT}} and <coding root>.
@@ -108,6 +109,11 @@ const MAX_GLOBAL = 20, MAX_LESSONS = 10;
 const nGlobal = always.reduce((n, g) => n + g.rules.length, 0);
 if (nGlobal > MAX_GLOBAL) die(`${nGlobal} global rules (limit ${MAX_GLOBAL}). Merge rules first.`);
 for (const g of always) tpl.push(`- ${g.title.toUpperCase()}: ${g.rules.map((r) => `${r.id} ${r.text}`).join(' ')}`);
+// every check passed: save the edited sources, then the generated files
+for (const g of dirty) saveGroup(g);
+for (const [id, why] of Object.entries(newRetired)) fs.appendFileSync(RETIRED, `- ${id}: ${why}\n`);
+for (const m of done) console.log(m);
+write(path.join(REPO, 'RULES.md'), rulesMd);
 write(path.join(KIT, 'templates', 'global-CLAUDE.md'), tpl.join('\n') + '\n');
 
 for (const g of src.groups.filter((x) => x.skill)) {

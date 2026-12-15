@@ -20,7 +20,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 
 ## Screens and UI
 - E14: Before you change a screen, ask the user which approvals to run. Recommend by size: S, before and after screenshots only; M, wireframe and software flow; L, wireframe, software flow and UI review. The software flow is Mermaid: screens, actions, states, roles, errors, empty, loading. The UI review checks TonalDepth, accessibility, light and dark, and mobile, with screenshots. Get the chosen approvals in that order, then build. A screen change re-opens only the affected approval. *Why: A screen built before its flow is agreed gets rebuilt. Fixed steps on every small change cost the owner more time than they save.*
-- E25: Build every UI with TonalDepth (`<coding root>/tonaldepth`, npm `@mithtech-bengaluru/tonaldepth-*`): its tokens, Mithtech colours, subtle claymorphism, light and dark modes. No raw colours, no outline-only depth, no native `<select>`: use the TonalDepth Select, Combobox or DropdownMenu. Copy this rule into every UI brief. *Why: One design system, one version: raw colours and native controls drift from it at once.* *Enforced by: tonaldepth check (gate).*
+- E25: Build every UI with TonalDepth (`<coding root>/tonaldepth`, npm `@mithtech-bengaluru/tonaldepth-*`): its tokens, Mithtech colours, subtle claymorphism, light and dark modes. No raw colours, no outline-only depth, no native `<select>`: use the TonalDepth Select, Combobox or DropdownMenu. Copy this rule into every UI brief. *Why: One design system, one version: raw colours and native controls drift from it at once.*
 
 ## Git and branches
 - E07: Never force-push or push --all/--mirror. Never push, merge, publish or delete a branch without the user's yes; a request to consolidate is that yes for its own merges and pushes. Run the gate before every push to main and put the result in the PR body; `git ship` does both for a feature branch. Use no paid host features (Actions, required checks, Codespaces, Copilot). *Why: A push or merge cannot be taken back once others have fetched it.* *Enforced by: guard; settings deny; git ship.*
@@ -31,7 +31,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - E28: Back up before every migration (the guard asks when no backup is under 30 minutes old). Never touch a protected site (real data; `protectedSites` in the guard rules and the local config). Never copy, drop or restore a database without asking. *Why: A migration without a backup, or a test run on real books, cannot be undone.* *Enforced by: guard (protected sites, backup age, drop/restore ask).*
 
 ## Secrets
-- E10: Secrets come from environment variables. Keep them out of git, images, logs and shared files. Never read .env, key, credential or site config files. *Why: A secret that enters a transcript, a log or git must be rotated.* *Enforced by: guard; settings deny; livesync.*
+- E10: Secrets come from environment variables. Keep them out of git, images, logs and shared files. Never read .env, key, credential or site config files. *Why: A secret that enters a transcript, a log or git must be rotated.* *Enforced by: guard; settings deny.*
 - E35: Set every test login password and local environment password to 123qwe456. Never use it on production or a site with real data. *Why: The owner signs in to test sites by hand, often on a phone; one known value removes the need to ask.*
 
 ## Third-party code

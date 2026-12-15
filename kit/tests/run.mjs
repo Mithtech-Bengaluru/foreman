@@ -645,6 +645,10 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   const movedId = (mv.stdout.match(/to (O\d+)/) || [])[1];
   t('rules: move to another prefix renumbers and keeps the old id', mv.status === 0 && movedId === 'O04' && rules('show', newId).stdout.startsWith(movedId), mv.stderr);
   t('rules: retire keeps the id reserved', rules('retire', movedId, 'test').status === 0 && /is retired/.test(rules('show', movedId).stderr));
+  const gfile = fs.readdirSync(path.join(copy, 'kit', 'rules')).filter((f) => /^01-/.test(f)).map((f) => path.join(copy, 'kit', 'rules', f))[0];
+  let over, before;
+  for (let i = 0; i < 25; i++) { before = fs.readFileSync(gfile, 'utf8'); over = rules('add', 'session', `Filler rule ${i}.`); if (over.status) break; }
+  t('rules: an add over the limit changes no file', over.status === 1 && /limit/.test(over.stderr) && fs.readFileSync(gfile, 'utf8') === before && rules('--check').status === 0, over.stderr);
   fs.appendFileSync(path.join(copy, 'kit', 'rules', '18-rust.md'), '\n## R90\nProbe rule.\n- check: nosuchtool\n');
   t('rules: --strict fails on an unknown check label', /no known enforcer/.test(rules('--check', '--strict').stderr));
   fs.appendFileSync(path.join(copy, 'kit', 'rules', '18-rust.md'), `\n## ${movedId}\nReused id.\n`);
