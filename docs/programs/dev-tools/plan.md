@@ -1,0 +1,31 @@
+# Developer tools: plan (not approved)
+Taken over 2026-12-15 from the side chat "btw: Git workflow tools suggestion". Nothing is installed.
+Owner's words: "It should help us building stuff and reduce workload on both claude and me." "remove all instructions that now become redundant and also update the instructions that need to be updated and show me the interface."
+Principle: scripts, git and the gate run the tools; no new rules. An instruction goes only when its replacement works.
+
+## Checked on this Mac (Homebrew, 2026-12-15)
+- Already set up: sccache as the Cargo wrapper (10 GB limit, on the external drive) and 4 build jobs; rust-analyzer.
+- Available: mergiraf 0.20.0 (GPL-3.0), ast-grep 0.51.3 (MIT), cargo-nextest 0.9.152 (Apache-2.0), lefthook 2.3.2 (MIT), gitleaks 8.30.1 (MIT), ruff 0.17.7 (MIT), semgrep 1.189.0 (LGPL-2.1), typescript-language-server 6.1.0 (MIT, Apache-2.0), pyright 1.1.414 (MIT), osv-scanner 2.7.1 (Apache-2.0). Squawk is not in Homebrew.
+- Claude's official plugin list has typescript-lsp, pyright-lsp and rust-analyzer-lsp.
+- Gates: of the repos directly under the coding root, only API_endpoint_finder, Nexus, mithtech-kit and tonaldepth have `.claude/gate`; equisynt and equisynt-site have an npm gate. No app in the Frappe bench has `.claude/gate`.
+
+## Steps
+1. Kit only, no install: quiet gate output with a log file; `test-changed`; pattern "rename across apps".
+2. This Mac: git rerere, Mergiraf as merge driver, ast-grep, the TypeScript and Python LSP plugins. Rust LSP later: rust-analyzer needs a lot of memory.
+3. A gate for each active repo. Then one pilot repo per stack: cargo-nextest, Lefthook with gitleaks, Ruff, Semgrep with a baseline, Squawk (PostgreSQL), Turborepo (JS repos with several packages).
+4. Own programs: TonalDepth screen generator (`docs/programs/tonaldepth-screen-generator/prompt.md`), Playwright screenshot comparison, GlitchTip, Uptime Kuma, restic with restore tests.
+- On demand: Knip and OSV-Scanner through `/mithtech:tidy`; Copier; Orval or openapi-typescript. Nice to have: mise, just, git-cliff, difftastic. Skip: Git Town, Graphite, Renovate.
+- Measure three typical small updates before step 2 and after each step. Drop a tool that saves nothing in two weeks.
+
+## Instructions and what replaces them
+| Instruction | Change | When |
+|---|---|---|
+| `worker.md` step 4, worker.mjs prompt, P09 (worker part) | "Run `test-changed`" | Step 1 |
+| P17 | Keep the order of work; the how-to goes to the pattern | Step 1 |
+| `tidy` deps area | Knip and OSV-Scanner do the scan | When added |
+| N03 | Goes where the repo's gate runs lint, types and format | Step 3, per repo |
+| F15, F16, M10, R02 | Shorten the part a check proves | Step 3, after the baseline |
+| R04, P02 | Stay: the 4-job limit is set on this Mac, not checked on others | - |
+| E07, E08, E10, E28, E09 | Stay: gitleaks and the guard do not cover them fully | - |
+
+Conflicts to watch: Lefthook and this repo's `.githooks`; sccache and incremental builds.

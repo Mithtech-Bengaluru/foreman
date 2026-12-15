@@ -5,6 +5,7 @@
 
 ## Next
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
+- Owner: approve step 1 and 2 of the developer tools: `docs/programs/dev-tools/plan.md`.
 - Owner: start the TonalDepth screen generator in the `tonaldepth` repo: `docs/programs/tonaldepth-screen-generator/prompt.md`.
 - Owner: push `main` to the private GitHub copy if wanted; reinstall on both Macs (the Air runs 1.6.6).
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
