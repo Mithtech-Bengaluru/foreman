@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman wireframe: Instructions, What Claude reads here, Analytics</title>
+<!-- Wireframe for the owner (plan.md, "Next", points 1 to 7). Made-up data; nothing is saved. Foreman's own styles. -->
+<link rel="stylesheet" href="../../../kit/foreman/app.css">
+<style>
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; } .filters select { width: auto; min-height: 38px; }
+.doc { font: 13px/1.6 var(--mono); background: var(--s2); border-radius: 10px; padding: 8px; box-shadow: var(--in); } .doc div { padding: 1px 6px; border-radius: 6px; white-space: pre-wrap; }
+.doc .hit { background: var(--td-warning-soft, #5a4a10); } .doc .del { text-decoration: line-through; opacity: .6; } .doc .add { background: var(--td-success-soft, #1d4a2a); }
+table { width: 100%; border-collapse: collapse; font-size: 14px; } td, th { text-align: left; padding: 7px 6px; box-shadow: inset 0 -1px 0 var(--edge); vertical-align: top; } th { font-size: 12px; color: var(--ink3); }
+.split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0; } .split i { display: block; } .k { background: #7aa2f7; } .c { background: #e0af68; } .p { background: #9ece6a; }
+.note { font-size: 13px; color: var(--ink2); border-left: 3px solid var(--bar); padding-left: 10px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<header><div class="top"><span class="brand">Foreman</span><button class="soft" type="button">All projects ▾</button><input class="field" id="q" type="search" placeholder="Search all instructions" aria-label="Search"></div><nav id="tabs"></nav></header>
+<main id="main"></main>
+<div id="say" role="status" hidden></div>
+<script>
+'use strict';
+const $ = (i) => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const say = (x) => { const s = $('say'); s.textContent = x; s.hidden = false; setTimeout(() => { s.hidden = true; }, 3500); };
+const b = (x, f, main) => { const e = el('button', main ? 'main-btn' : 'soft', x); e.type = 'button'; e.onclick = f || (() => say('Wireframe: nothing is saved.')); return e; };
+const card = (t, ...k) => { const c = el('section', 'card'); if (t) c.append(el('h2', '', t)); c.append(...k); return c; };
+const line = (t, s, ...x) => { const l = el('div', 'line'), d = el('div'); d.append(el('b', '', t)); if (s) d.append(el('small', '', s)); l.append(d, ...x); return l; };
+const tag = (x, k) => el('span', `tag ${k || ''}`, x);
+const sel = (label, opts) => { const s = el('select', 'field small'); s.setAttribute('aria-label', label); for (const o of opts) s.append(el('option', '', o)); return s; };
+const table = (head, rows) => { const t = el('table'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(typeof c === 'string' ? document.createTextNode(c) : c); tr.append(td); } t.append(tr); } return t; };
+const S = { tab: 'list', src: 'Projects', type: 'Project file', fix: false };
+const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['reads', 'What Claude reads here'], ['sug', 'Suggestions'], ['ai', 'AI and models'], ['stats', 'Analytics'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
+const SOURCES = {
+  Kit: [['Rule', 97], ['Lesson', 173], ['Skill', 14], ['Command', 3], ['Agent', 6], ['Recipe', 11], ['Template', 11], ['Hook', 1]],
+  'This computer': [['Your global instructions', 1], ['Permission', 3], ['Hook', 4], ['Skill from outside', 37], ['Plugin', 3], ['MCP server', 3], ['Scheduled task', 3], ['Setting', 2]],
+  Projects: [['Project file', 42], ['Memory', 337], ['Path rule', 10], ['Skill', 4], ['Other AI tools', 50], ['Status', 20], ['Old handoff', 366], ['Plan or brief', 2015]],
+};
+const draw = () => { $('tabs').replaceChildren(...TABS.map(([id, n]) => { const x = el('button', '', n); x.type = 'button'; if (S.tab === id) x.setAttribute('aria-current', 'page'); x.onclick = () => { S.tab = id; draw(); }; return x; })); const m = $('main'); m.replaceChildren(); (V[S.tab] || V.other)(m); };
+
+const V = {
+  other(m) { m.append(el('h1', '', 'Unchanged screen'), el('p', 'sub', 'This wireframe shows Instructions, What Claude reads here and Analytics.')); },
+
+  list(m) {
+    m.append(el('h1', '', 'Instructions'), el('p', 'sub', 'Three sources, never mixed. Filters combine. Plans and briefs are hidden unless you ask for them.'));
+    const seg = el('div', 'seg'); for (const k of Object.keys(SOURCES)) { const x = el('button', '', `${k} (${SOURCES[k].filter(([t]) => t !== 'Plan or brief').reduce((n, [, c]) => n + c, 0)})`); x.type = 'button'; x.setAttribute('aria-pressed', String(S.src === k)); x.onclick = () => { S.src = k; S.type = SOURCES[k][0][0]; draw(); }; seg.append(x); } m.append(seg);
+    const f = el('div', 'filters'); f.append(sel('Project', ['All projects', 'shop-backend', 'billing-app', 'website']), sel('When Claude reads it', ['Any time', 'Every session', 'In that project', 'When needed', 'Enforced, not read']));
+    for (const [x, on] of [['Has a problem', true], ['Changed in the last 7 days', false], ['Show plans and briefs', false]]) { const l = el('label', 'ck'), i = el('input'); i.type = 'checkbox'; i.checked = on; l.append(i, el('span', '', x)); f.append(l); } m.append(f);
+    const g = el('div', 'three'), pl = el('div', 'card places'); pl.append(el('h3', '', `${S.src}: by type`));
+    for (const [t, n] of SOURCES[S.src]) { if (t === 'Plan or brief') continue; const x = el('button'); x.type = 'button'; x.append(el('span', '', t), el('span', 'num', String(n))); x.setAttribute('aria-pressed', String(S.type === t)); x.onclick = () => { S.type = t; S.fix = false; draw(); }; pl.append(x); }
+    const mid = el('div', 'stack'), view = TYPE[S.type] || TYPE.generic; view(mid); g.append(pl, mid); g.style.gridTemplateColumns = '250px minmax(0,1fr)'; m.append(g);
+  },
+
+  reads(m) {
+    m.append(el('h1', '', 'What Claude reads here'), el('p', 'sub', 'Pick a project and a kind of task. Worked out from the files alone: path globs, the skill a rule belongs to, hook matchers, permissions. No tokens.'));
+    const f = el('div', 'filters'); f.append(sel('Project', ['shop-backend', 'billing-app', 'website']), sel('Task', ['Frappe feature (DocType change)', 'Screen change', 'Bug fix', 'Push to main'])); m.append(f);
+    const g = el('div', 'halves'), a = card('Read at the start: 9,850 tokens'), sp = el('div', 'split');
+    for (const [k, w] of [['k', 41], ['c', 22], ['p', 37]]) { const i = el('i', k); i.style.width = `${w}%`; sp.append(i); }
+    a.append(sp, el('p', 'sub', 'Kit 4,040 · This computer 2,170 · Project 3,640'));
+    for (const [n, w, t] of [['Kit global rules', '4,040 tokens', 'Every session'], ['Your global instructions', '1,350 tokens', 'Every session'], ['Coding folder CLAUDE.md', '820 tokens', 'Every session'], ['shop-backend/CLAUDE.md', '2,900 tokens', 'In this project'], ['Memory index', '740 tokens', 'In this project']]) a.append(line(n, t, tag(w)));
+    const c = card('Added for this task: 3,300 tokens');
+    for (const [n, w, why] of [['Skill frappe-dev', '1,900 tokens', 'The project is a Frappe app'], ['Path rule doctype-json.md', '420 tokens', 'Matches */doctype/*/*.json'], ['Lessons FG12, FG31', '180 tokens', 'Searched by topic "DocType"'], ['Guard: migrate on dev sites only (F22)', 'enforced', 'Hook matcher Bash(bench *)']]) c.append(line(n, why, tag(w)));
+    c.append(el('p', 'note', 'Two of these say different things about migrate: F22 and line 14 of shop-backend/CLAUDE.md. Open it to fix.'));
+    g.append(a, c); m.append(g);
+  },
+
+  stats(m) {
+    m.append(el('h1', '', 'Analytics'), el('p', 'sub', 'Per project, from the records on this computer. A small index reads only new records. Nothing is added to your sessions.'));
+    const f = el('div', 'filters'); f.append(sel('Project', ['All projects', 'shop-backend', 'billing-app']), sel('Period', ['Last 14 days', 'Last 30 days', 'Last 90 days'])); m.append(f);
+    const g = el('div', 'halves');
+    g.append(card('Instructions read at session start', table(['Project', 'Kit', 'Computer', 'Project', 'Tokens per session'], [['shop-backend', '4,040', '2,170', '3,640', '9,850'], ['billing-app', '4,040', '2,170', '7,900', '14,110'], ['website', '4,040', '2,170', '600', '6,810']]), el('p', 'note', 'billing-app reads 7,900 project tokens: CLAUDE.md is 2,400 words. Trim it under Instructions.')));
+    g.append(card('Use of skills, commands, agents and hooks', table(['Name', 'Kind', 'Used', 'Last used', ''], [['frappe-dev', 'Skill', '41', 'today', ''], ['ui', 'Skill', '12', '2 days ago', ''], ['/mithtech:tidy', 'Command', '0', 'never', tag('Unused 30 days', 'warn')], ['founder-board', 'Skill from outside', '0', 'never', tag('Unused 30 days', 'warn')], ['guard', 'Hook', '2,310', 'today', '']])));
+    g.append(card('Questions and waits', line('268 questions, 71.6 hours', 'Half answered within 6 minutes. 31 waited over a night.'), line('Most asked: approvals of wireframes', '88 questions, rule E14'), line('Second: which dev site', '40 questions; set devSites to skip them')));
+    g.append(card('What the guard stopped, by rule', table(['Rule', 'Blocks', 'Asks', 'Example'], [['E10 secrets', '51', '0', 'ssh -i ~/.ssh/key host'], ['F22 migrate', '3', '12', 'bench --site x migrate'], ['E07 push', '0', '9', 'git push origin main']])));
+    g.append(card('Time on runs, with failures', table(['Kind', 'Runs', 'Hours', 'Failed'], [['Full migrate', '196', '14.0', '11'], ['Frappe tests', '911', '10.7', '140'], ['New or restored sites', '52', '7.4', '3'], ['dev-sync', '0', '0', '0']])));
+    g.append(card('Before and after a change', el('p', 'sub', 'Pick an instruction change; see the week before and the week after.'), sel('Change', ['2026-12-15 Frappe skill: dev-sync while building', '2026-12-15 E04 one approval for M']), table(['Measure', 'Week before', 'Week after'], [['Full migrates', '98', '—'], ['Migrate hours', '7.0', '—'], ['Questions', '134', '—']]), el('p', 'sub', 'The week after fills in as you work.')));
+    m.append(g);
+  },
+};
+
+const TYPE = {
+  generic(d) { d.append(card(S.type, el('p', 'sub', 'List as today, with the combined filters.'))); },
+  Rule(d) { d.append(card('Kit rules', el('p', 'sub', 'Same editor as today: sort by category, edit, move, retire, undo.'), line('E17 Follow the session-start lines…', 'Session · every session · 30 words', b('Open')))); },
+  Lesson(d) {
+    d.append(card('Lessons: a proposal to sort them', el('p', 'sub', 'Nothing changes until you accept. Ids stay. Use counts: searched or cited in the last 60 days.'),
+      table(['Lesson', 'Uses', 'Proposal', ''], [['FG12 A DocType JSON change needs reload-doc…', '14', tag('Path rule: */doctype/*/*.json', 'good'), b('Accept')], ['FG31 Never set in_list_view on Text fields…', '3', tag('Check: check-changed.mjs', 'good'), b('Accept')], ['OG07 Homebrew node path changes…', '0', tag('Retire: unused 60 days', 'warn'), b('Accept')], ['ED04 Idempotency keys per tenant…', '9', tag('Keep'), b('Accept')]]),
+      el('div', 'btns', ''))); d.lastChild.lastChild.append(b('Accept all 173 proposals', null, true), b('Accept only retirements (41)'));
+  },
+  'Project file'(d) {
+    const c = card('shop-backend/CLAUDE.md'); c.append(el('p', 'sub', '1,240 words, read in every session there. 3 problems.'));
+    const doc = el('div', 'doc'), L = [['# Shop backend', ''], ['- Medusa v2 with our wallet plugin.', ''], ['- Always back up before bench migrate.', 'hit'], ['- Run the full test suite after each change.', 'hit'], ['- Rule E34 applies to coupons.', 'hit'], ['- Coupons live in src/modules/coupon.', '']];
+    for (const [t, k] of L) doc.append(el('div', k, t)); c.append(doc);
+    c.append(line('Line 3: conflict with rule E28', 'A local dev site needs no backup.', b('Fix', () => { S.fix = true; draw(); }, true)), line('Line 4: repeats rule E06, and asks for more', 'E06: targeted tests while working, the full gate once.', b('Fix')), line('Line 5: names retired rule E34', 'E34 became E04.', b('Fix')));
+    c.append(el('div', 'btns', '')); c.lastChild.append(b('Fix all 2 repeats in Projects'), b('Shorten this file'));
+    d.append(c);
+    if (S.fix) { const p = card('Preview: fix line 3'), pd = el('div', 'doc'); pd.append(el('div', 'del', '- Always back up before bench migrate.'), el('div', 'add', '- Back up before you migrate anything but a local dev site (E28).')); p.append(pd, el('p', 'sub', 'A copy of the file is kept. One undo.'), el('div', 'btns', '')); p.lastChild.append(b('Save', null, true), b('Delete the line instead'), b('Cancel', () => { S.fix = false; draw(); })); d.append(p); }
+  },
+  Memory(d) { d.append(card('Memories: 3 near copies', el('p', 'sub', 'Same fact in three projects. Merge keeps one in the coding folder memory and links the others.'), line('"Test logins use 123qwe456"', 'shop-backend, billing-app, website', b('Merge', null, true)), line('"Forgejo is the main remote"', 'mithtech-kit, website', b('Merge', null, true)))); },
+  'Path rule'(d) { const c = card('doctype-json.md'), i = el('input', 'field'); i.value = '**/doctype/*/*.json'; c.append(el('p', 'sub', 'Loaded when Claude touches a matching file.'), i, el('h3', '', 'Matches 214 files, for example'), el('p', 'path', 'apps/shop/shop/doctype/coupon/coupon.json'), el('p', 'path', 'apps/shop/shop/doctype/wallet/wallet.json')); d.append(c); },
+  Skill(d) { d.append(card('Skills', table(['Skill', 'When Claude loads it', 'Used 30 days', 'On', ''], [['frappe-dev', 'Any change in a Frappe app', '41', '✓', ''], ['ui', 'Before any screen change', '12', '✓', '']]))); },
+  'Skill from outside'(d) { d.append(card('Skills from outside', table(['Skill', 'When Claude loads it', 'Used 30 days', 'On', ''], [['founder-board', 'A business idea in front of a board', '0', '✓', b('Remove')], ['brag', 'A launch video', '1', '✓', b('Remove')], ['figma', 'A Figma link in a video', '0', '✓', b('Remove')]]))); },
+  Hook(d) {
+    const c = card('Hooks and permissions: what is caught'), i = el('input', 'field'), out = el('div');
+    i.placeholder = 'Type a command, e.g. bench --site erp.example.com migrate';
+    c.append(el('p', 'sub', 'Type a command to see what would happen. Nothing runs.'), i, out, b('Check', () => { out.replaceChildren(line(i.value || 'bench --site erp.example.com migrate', 'Guard: migrate on a non-dev site (rule F22)', tag('Blocked', 'bad'))); }, true));
+    c.append(table(['Catches', 'Answer', 'From'], [['git push --force', 'Blocked', 'Guard, E07'], ['reading .env files', 'Blocked', 'Guard, E10'], ['bench migrate on a dev site', 'Allowed', 'Guard, F22'], ['npm publish', 'Asks', 'settings.json']]));
+    d.append(c);
+  },
+  Permission(d) { TYPE.Hook(d); },
+  'MCP server'(d) { d.append(card('MCP servers and plugins', table(['Name', 'Tools', 'From', 'On', ''], [['infisical', '6', 'Every project', '✓', b('Remove')], ['minimax', '9', 'Kit', '✓', ''], ['pyright-lsp', '1', 'Plugin, claude-plugins-official', '✓', b('Remove')]]))); },
+  Plugin(d) { TYPE['MCP server'](d); },
+};
+draw();
+</script>
+</body>
+</html>
