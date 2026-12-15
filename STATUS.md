@@ -8,6 +8,7 @@
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
 - Developer tools: measure again on 2026-12-29; run the 2.6.0 install once on a Windows computer (tool setup is untested there); restic is installed but has no backup target yet; GlitchTip and Uptime Kuma need hosting choices: `docs/programs/dev-tools/plan.md`.
 - Frappe apps get no worked-out gate until `devSites` names one dev site in the local config.
+- TonalDepth screen generator: owner wants it to cover everything (all platforms, page types, phones and devices). Prompt: `docs/programs/tonaldepth-screen-generator/prompt-extend.md`; run it in the tonaldepth repo. Foreman screen merges (wireframe `docs/programs/foreman/wireframe-merge.html`) are parked until then.
 - TonalDepth screen generator: plan approved 2026-12-15 (branch `air/screen-generator-plan-df2108` in the `tonaldepth` repo); building runs on the Mac mini; no code pushed yet. When its page templates exist, change U01: approve each template once, then only a screenshot check, no wireframe.
 - Owner: push `main` to the private GitHub copy if wanted.
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
