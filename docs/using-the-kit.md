@@ -100,7 +100,7 @@ node ~/mithtech-kit/kit/scripts/programs.mjs pending
 ## 5. Close out parallel work
 Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch into one, runs the gate, removes worktrees, deletes finished sessions and pushes.
 
-Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy.
+Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy. The last step is a script that removes merged branches and their worktrees. It keeps anything unsaved, unmerged or in use.
 
 **Tidy a project:** type `/mithtech:tidy`. Add an area to limit it: `work` (branches, worktrees), `rules` (AI instructions, old handoff files), `deps`, `disk` or `lessons`. A script looks for leftovers, then Claude asks before each change. Claude never starts this by itself.
 

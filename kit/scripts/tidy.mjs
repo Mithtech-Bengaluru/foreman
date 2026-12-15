@@ -2,6 +2,9 @@
 // Tidy one repo and this computer's old kit files. A person runs it in a terminal, so it uses no tokens.
 //   node kit/scripts/tidy.mjs [work|rules|deps|disk|lessons|kit] [--dir <repo>]           findings only, changes nothing
 //   node kit/scripts/tidy.mjs --apply [work|disk|kit] [--dir <repo>]   asks y/n per area, then cleans what is safe
+//   node kit/scripts/tidy.mjs --merged [--dir <repo>]      last step of consolidate: no questions, one line of output
+// --merged removes only merged branches and clean worktrees of merged work that no program uses. The user's request to
+// consolidate is the yes for that; nothing else may call it.
 // --apply removes only: merged branches, clean worktrees of merged branches, ignored build folders, Rust builds older
 // than 30 days, and old kit copies (the newest three stay). It never touches stashes, unmerged or uncommitted work,
 // packages or instruction text: those are findings for you, or for /mithtech:tidy. It needs a real terminal.
@@ -61,6 +64,27 @@ function mergedWork() {
   return { trees, branches: [...merged].filter((b) => !held.has(b)) };
 }
 
+// folders that running programs work in (a live Claude session keeps its worktree as its current folder)
+function busyFolders() {
+  if (process.platform === 'linux') { const out = []; for (const p of fs.readdirSync('/proc').filter((x) => /^\d+$/.test(x))) try { out.push(fs.readlinkSync(`/proc/${p}/cwd`)); } catch { /* not ours */ } return out; }
+  if (process.platform === 'darwin') return run('lsof', ['-a', '-d', 'cwd', '-F', 'n']).out.split('\n').filter((l) => l[0] === 'n').map((l) => l.slice(1));
+  return []; // Windows refuses to remove a folder that a program uses
+}
+function removeMerged({ trees, branches }) {
+  let n = 0; const kept = [];
+  for (const [d] of trees) { const r = git(top, 'worktree', 'remove', d); if (r.code) kept.push(`${d}: ${r.err.split('\n')[0]}`); else n++; }
+  for (const b of branches) { const r = git(top, 'branch', '-d', b); if (r.code) kept.push(`${b}: ${r.err.split('\n')[0]}`); else n++; }
+  return { n, kept };
+}
+function merged() {
+  const busy = busyFolders(), real = (d) => { try { return fs.realpathSync(d); } catch { return d; } };
+  const w = mergedWork(), used = w.trees.filter(([d]) => busy.some((b) => b === real(d) || b.startsWith(real(d) + path.sep)));
+  const held = new Set(used.map(([, b]) => b));
+  const { n, kept } = removeMerged({ trees: w.trees.filter((x) => !used.includes(x)), branches: w.branches.filter((b) => !held.has(b)) });
+  const left = scan.work().filter((l) => !/^merged branch/.test(l)).length;
+  console.log(`tidy: ${n} merged branch(es) and worktree(s) removed${held.size ? `; in use, kept: ${[...held].join(', ')}` : ''}${kept.length ? `; kept: ${kept.join('; ')}` : ''}${left ? `; ${left} left to look at: node ${KIT}/scripts/tidy.mjs work` : ''}`);
+}
+
 async function apply(areas) {
   if (!process.stdin.isTTY && !process.env.MITHTECH_TIDY_TEST) { console.error('tidy --apply asks you before each step, so run it yourself in a terminal'); process.exit(2); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -76,8 +100,7 @@ async function apply(areas) {
     const { trees, branches } = mergedWork();
     if (trees.length || branches.length) {
       if (await yes('Merged work', [...trees.map(([d, b]) => `worktree ${d} (${b})`), ...branches.map((b) => `branch ${b}`)])) {
-        for (const [d] of trees) { const r = git(top, 'worktree', 'remove', d); if (r.code) console.log(`kept ${d}: ${r.err.split('\n')[0]}`); else n++; }
-        for (const b of branches) { const r = git(top, 'branch', '-d', b); if (r.code) console.log(`kept ${b}: ${r.err.split('\n')[0]}`); else n++; }
+        const r = removeMerged({ trees, branches }); n += r.n; for (const k of r.kept) console.log(`kept ${k}`);
       }
     }
   }
@@ -161,6 +184,7 @@ const scan = {
     return out;
   },
 };
+if (args.includes('--merged')) { merged(); process.exit(0); }
 if (args.includes('--apply')) {
   const can = ['work', 'disk', 'kit'], no = pick.find((x) => !can.includes(x));
   if (no) { console.error(`--apply cannot clean ${no}: it needs your judgement. Run the scan, or /mithtech:tidy ${no}`); process.exit(2); }

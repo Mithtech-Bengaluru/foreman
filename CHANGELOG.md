@@ -3,6 +3,7 @@
 ## 2.6.1
 - `clean-install.py` (macOS, Linux, Windows; Python standard library only): removes an old kit and installs the current one. It previews first, asks once, keeps copies in `~/.claude/mithtech-kit-old`, and keeps your own rules, memories and local settings. Old kit folders with unsaved or unpushed work stay.
 - `tidy.mjs --apply`: cleans without Claude, so without tokens. It asks y/n for merged work, build folders, old Rust builds and old kit copies, and runs only in a terminal. New area `kit`.
+- Consolidate ends with `tidy.mjs --merged`: a script, not Claude, removes merged branches and clean worktrees after the push, and skips any in use.
 
 ## 2.6.0
 Faster workflow (owner approved 2026-12-15). Blocks for secrets, real data, force-push, production and database drops are unchanged.

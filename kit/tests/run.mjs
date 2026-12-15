@@ -490,6 +490,14 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const go = (input, test = true) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--apply', 'work', 'kit', '--dir', tr], { env: { ...env, CLAUDE_CONFIG_DIR: home, ...(test ? { MITHTECH_TIDY_TEST: '1' } : {}) }, input, encoding: 'utf8' });
   const branches = () => gg('branch', '--format=%(refname:short)').stdout.split('\n').filter(Boolean).sort().join(), baks = () => fs.readdirSync(home).filter((f) => /bak/.test(f)).length;
   t('tidy --apply refuses without a terminal', go('y\ny\ny\n', false).status === 2 && branches() === 'clean,dirty,main,merged,open,secret');
+  // --merged, for consolidate: no questions; a folder in use stays
+  gg('branch', 'm1'); gg('worktree', 'add', '-q', wt('free'), '-b', 'free'); gg('worktree', 'add', '-q', wt('busy'), '-b', 'busy');
+  if (process.platform !== 'win32') {
+    const { spawn } = await import('node:child_process'), hold = spawn('sleep', ['30'], { cwd: wt('busy') });
+    const m = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--merged', '--dir', tr], { env, encoding: 'utf8' }); hold.kill();
+    t('tidy --merged removes merged work, keeps what is in use, unsaved or secret', branches() === 'busy,dirty,main,open,secret' && /in use, kept: busy/.test(m.stdout) && m.stdout.trim().split('\n').length === 1, branches() + m.stdout + m.stderr);
+    gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'busy'); gg('branch', 'merged'); gg('worktree', 'add', '-q', wt('clean'), '-b', 'clean');
+  } else { gg('worktree', 'remove', wt('free')); gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'm1', 'free', 'busy'); }
   go('n\n\n\n'); t('tidy --apply removes nothing without a yes', branches() === 'clean,dirty,main,merged,open,secret' && baks() === 6);
   const o = go('y\ny\ny\n');
   t('tidy --apply removes merged work and keeps the rest', branches() === 'dirty,main,open,secret' && !fs.existsSync(wt('clean')) && fs.existsSync(path.join(wt('dirty'), 'work')) && fs.existsSync(path.join(wt('secret'), '.env')), branches() + o.stdout + o.stderr);

@@ -28,7 +28,7 @@ The user's request to consolidate, typed in this session, is the yes for the mer
 ## 4. Merge into one branch
 - Merge each branch and worktree branch into the target, one at a time, oldest first. After a merge that touched code, run the affected tests; skip them when the branch's last commit has a full-gate pass (`node <kit>/scripts/gate.mjs --status` in its worktree). Fix what breaks before the next merge.
 - A branch that fails its tests and cannot be fixed stays unmerged: report it and leave its session and worktree alone.
-- After a branch is merged and its tests pass: remove its worktree (`git worktree remove`, no `--force`) and delete the branch (`git branch -d`, never `-D`), locally and on the remotes.
+- Leave merged branches and worktrees in place for now; step 7 removes them.
 - Stashes: apply each to a branch and commit it, or list it for the user. Never drop one.
 
 ## 5. Delete finished sessions
@@ -39,6 +39,11 @@ The user's request to consolidate, typed in this session, is the yes for the mer
 - Run the full gate once on the target branch: `node <kit>/scripts/gate.mjs --reuse` (a fresh pass on this commit counts). Stop and report if it fails.
 - Push the target branch to every git remote the repo has (GitHub and the server). Plain push only: never `--force`, `--all` or `--mirror`.
 - "Push" means git remotes. It never means a deploy; production deploys keep their own approval.
+
+## 7. Tidy
+- Only after the gate passed and the push worked: run `node <kit>/scripts/tidy.mjs --merged` in the main checkout. It removes merged branches and clean worktrees, skips any that a program uses, and prints one line. Put that line in the report.
+- Then delete the merged branches on the remotes: plain `git push <remote> --delete <branch>`.
+- Remove nothing else. Stashes, unmerged work and packages only go into the report. For instruction files, name `/mithtech:tidy`; do not start it.
 
 ## Never
 - Never touch a protected site, drop or restore a database, or edit vendored code.
