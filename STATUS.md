@@ -17,7 +17,7 @@
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 - Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
-- Instructions manager: wireframe in `docs/programs/instructions-manager/wireframe.html` waits for the owner. Plan: extend `review.mjs`'s server, view and problems first, editing second.
+- Kit manager (instructions, tools, scripts and cleanup on one local page): wireframe in `docs/programs/kit-manager/wireframe.html` waits for the owner. Plan: extend `review.mjs`'s server, look, run and clean up first, editing second.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.

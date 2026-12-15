@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Instructions manager wireframe</title>
-<meta name="claude:search" content="Greyscale wireframe of a local page that lists every instruction Claude reads on a computer, shows problems such as repeats and conflicts, and lets the owner edit, move or retire them. Four screens with their steps, states and errors, waiting for approval.">
+<title>Kit manager wireframe</title>
+<meta name="claude:search" content="Greyscale wireframe of a local control panel for a developer kit: it lists every instruction Claude reads, shows problems, lets the owner edit them, shows the installed tools, and runs checks, scripts and cleanup with a preview first. Six screens with their steps, states and errors, waiting for approval.">
 <style>
 /* Low-fidelity, greyscale only: layout and behaviour, no design. Counts are examples from one computer. */
 :root { --ink: #222; --soft: #595959; --line: #8a8a8a; --fill: #e9e9e9; --dark: #cfcfcf; --page: #f5f5f5; --card: #fff; }
@@ -35,14 +35,14 @@ table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid var
 </head>
 <body>
 <main>
-  <h1>Instructions manager</h1>
-  <p>One page that shows every instruction Claude reads on this computer, where it is, what it costs and what is wrong with it. It runs on your computer only and uses no tokens. Grey boxes show layout, not the final look.</p>
+  <h1>Kit manager</h1>
+  <p>One place to see and manage every instruction, tool and script of the kit, and to run checks and cleanup. It runs on your computer only and uses no tokens. Grey boxes show layout, not the final look.</p>
 
   <section class="page">
     <h2>1. All instructions</h2>
     <p>The start screen. Pick a place on the left, an instruction in the middle, and read it on the right.</p>
     <div class="frame">
-      <div class="bar"><b>Instructions</b><span class="in">Search all text</span><span class="btn">Problems (14)</span><span class="btn">Refresh</span></div>
+      <div class="bar"><b>Kit manager</b><span class="btn main">Instructions</span><span class="btn">Problems (14)</span><span class="btn">Tools</span><span class="btn">Scripts</span><span class="btn">Cleanup</span><span class="in">Search all text</span></div>
       <div class="bar"><span>Every session loads <b>731 words</b> from the kit, plus this project's file</span><span class="tag">Loads: always</span><span class="tag">Loads: when needed</span><span class="tag">Enforced by a hook</span><span class="tag">Has a problem</span></div>
       <div class="cols">
         <div class="box nav">
@@ -121,15 +121,102 @@ Every push needs the user's yes…</pre></div>
   </section>
 
   <section class="page">
-    <h2>4. Narrow window</h2>
-    <p>One column: first the places, then the list, then the instruction, each with a Back button. Problems and search stay at the top.</p>
+    <h2>4. Tools</h2>
+    <p>Every tool the kit installs, and whether it works on this computer.</p>
+    <div class="frame">
+      <div class="bar"><b>Tools, 27 of 27 ready</b><span class="btn">Check again</span><span class="btn main">Install what is missing</span></div>
+      <table>
+        <tr><th>Tool</th><th>What it does</th><th>Version</th><th>State</th><th>Action</th></tr>
+        <tr><td>Semgrep</td><td>Finds Frappe mistakes in changed lines</td><td>1.189.0</td><td><span class="tag">Ready</span></td><td><span class="btn">Turn off here</span></td></tr>
+        <tr><td>restic</td><td>Encrypted backups</td><td>0.20.0</td><td><span class="tag warn">Needs a backup place</span></td><td><span class="btn">Show how</span></td></tr>
+        <tr><td>Knip</td><td>Finds unused JavaScript</td><td>none</td><td><span class="tag warn">Missing</span></td><td><span class="btn">Install</span></td></tr>
+      </table>
+    </div>
+    <table>
+      <tr><th>Steps</th><td>Look at the state, install or turn off a tool. "Turn off here" changes this computer only and does not uninstall the program.</td></tr>
+      <tr><th>Loading</th><td>Each row shows "Checking" until its answer arrives. An install shows its progress in the row.</td></tr>
+      <tr><th>Errors</th><td>A failed install shows the reason and a "Try again" button. The other tools carry on.</td></tr>
+    </table>
+  </section>
+
+  <section class="page">
+    <h2>5. Scripts</h2>
+    <p>Run the kit's scripts with a click. Pick the project first.</p>
+    <div class="frame">
+      <div class="bar"><b>Project</b><span class="in">mithtech-kit</span><span class="muted">Branch main, 6 commits not pushed</span></div>
+      <div class="cols">
+        <div class="box nav">
+          <h3>Checks, change nothing</h3>
+          <div class="on"><span>Run the gate</span></div>
+          <div><span>Tests for changed files</span></div>
+          <div><span>Findings on changed lines</span></div>
+          <div><span>Type check</span></div>
+          <div><span>Compare screens</span></div>
+          <div><span>Duplicate fields and DocTypes</span></div>
+          <div><span>Site changes in no app</span></div>
+          <h3>This computer</h3>
+          <div><span>Kit health check</span></div>
+          <div><span>Memory, load and disk</span></div>
+          <div><span>Running heavy jobs</span></div>
+          <div><span>Waiting approvals</span></div>
+          <div><span>Claude usage per day</span></div>
+        </div>
+        <div class="box">
+          <h3>Run the gate</h3>
+          <p>Runs the project's full test command. About 23 seconds last time.</p>
+          <div class="bar"><span class="btn main">Run</span><span class="btn">Stop</span><span class="btn">Copy the command</span></div>
+          <pre>gate: PASS, 387 of 387 tests, 23 s</pre>
+        </div>
+        <div class="box"><h3>Last runs</h3><p class="muted">Gate, passed, 11:40<br>Changed files, passed, 11:12<br>Kit health check, 3 to look at, 10:58</p></div>
+      </div>
+    </div>
+    <table>
+      <tr><th>Steps</th><td>Pick a project and a script, read what it does, run it, read the result. A script that needs a choice, such as a Frappe dev site, asks for it first.</td></tr>
+      <tr><th>While running</th><td>Shows the output and a Stop button. Full test runs wait their turn, as they do now.</td></tr>
+      <tr><th>Errors</th><td>Shows only the failures, with a link to the full log.</td></tr>
+      <tr><th>Not here</th><td>Push, publish, release and deploy. Those still need your yes in Claude. There is no box to type your own command.</td></tr>
+    </table>
+  </section>
+
+  <section class="page">
+    <h2>6. Cleanup</h2>
+    <p>See what can go, tick it, then remove it. Nothing is ticked for you.</p>
+    <div class="frame">
+      <div class="bar"><b>Cleanup</b><span class="in">All projects</span><span class="btn">Scan</span><span class="tag">18 items, 2.4 GB</span></div>
+      <div class="two">
+        <div class="box"><h3>Can be removed</h3>
+          <div class="item">☐ <b>Merged branch: unit/forms</b><span class="muted">framith_example</span></div>
+          <div class="item">☐ <b>Build folder: target, 1.9 GB</b><span class="muted">Comes back with the next build</span></div>
+          <div class="item">☐ <b>Old kit copies, 15 files</b><span class="muted">The newest three of each stay</span></div>
+          <div class="item">☐ <b>Old plugin versions: 1.6.3, 1.6.6, 2.5.0</b><span class="muted">Close Claude Code first</span></div>
+        </div>
+        <div class="box"><h3>Needs you, never removed here</h3>
+          <div class="item"><b>Unmerged branch: feat/reports</b><span class="muted">4 commits of its own</span></div>
+          <div class="item"><b>Stash from 2 December</b></div>
+          <div class="item"><b>Unused package: left-pad</b></div>
+        </div>
+      </div>
+      <div class="bar"><span class="btn main">Remove 3 ticked</span><span class="muted">Asks once more, with the full list</span></div>
+      <div class="box"><h3>Replace an old kit</h3><p>Removes what older kits left and installs the current one. Shows the list first.</p><span class="btn">Preview</span> <span class="btn">Copy the command</span></div>
+    </div>
+    <table>
+      <tr><th>Steps</th><td>Scan, tick, remove, confirm. Afterwards: what was removed, what was kept and why.</td></tr>
+      <tr><th>Empty</th><td>"Nothing to clean up."</td></tr>
+      <tr><th>Always kept</th><td>Unsaved or unmerged work, folders in use, and folders with .env, key or database files. Each item is checked again just before it is removed.</td></tr>
+      <tr><th>Replace an old kit</th><td>The preview runs here. The replacement itself runs in a terminal with Claude Code closed, because it also replaces this page.</td></tr>
+    </table>
+  </section>
+
+  <section class="page">
+    <h2>7. Narrow window</h2>
+    <p>One column: first the places, then the list, then the instruction, each with a Back button. The menu and search stay at the top.</p>
   </section>
 
   <section class="page">
     <h2>What you approve</h2>
     <table>
-      <tr><th>First version</th><td>Screens 1 and 2 without the fix buttons: see, search and find problems.</td></tr>
-      <tr><th>Second version</th><td>Screen 3 and the fix buttons.</td></tr>
+      <tr><th>Step 1</th><td>Instructions and Problems to look at, Tools, Scripts, and Cleanup. Saves you the most time first.</td></tr>
+      <tr><th>Step 2</th><td>Editing instructions, and the fix buttons in Problems.</td></tr>
       <tr><th>Who can use it</th><td>Only you, on this computer. The page answers only to your own browser.</td></tr>
       <tr><th>Not included</th><td>Editing over the network, the other computer's files, and rewriting text for you. Claude still does that with <code>/mithtech:tidy rules</code>.</td></tr>
     </table>
