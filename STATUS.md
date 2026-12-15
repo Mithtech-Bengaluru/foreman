@@ -1,14 +1,14 @@
 # mithtech-kit: status
 
 ## Now
-- 2.5.0 is on Forgejo and installed on the MacBook Air (clone `~/mithtech-kit`). 2.6.0 (developer tools steps 2 and 3) is on local `main`; push it when step 4 is settled (owner, 2026-12-15).
+- 2.5.0 is on Forgejo and installed on the MacBook Air (clone `~/mithtech-kit`). 2.6.0 (developer tools steps 2 and 3) is on local `main`; no push, release or install until step 4 is finished too (owner, 2026-12-15).
 
 ## Next
 - Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
 - Developer tools: measure again on 2026-12-29; run `devtools.mjs setup` on the Mac mini; step 4 (GlitchTip, Uptime Kuma, restic) needs hosting choices: `docs/programs/dev-tools/plan.md`.
 - Guard tests: add the here-doc and `ssh`/`eval`/`xargs` force-push cases to `kit/tests/run.mjs` once 2.6.0 is installed (the 2.5.0 guard blocks writing them).
 - Frappe apps get no worked-out gate until `devSites` names one dev site in the local config.
-- Owner: start the TonalDepth screen generator in the `tonaldepth` repo: `docs/programs/tonaldepth-screen-generator/prompt.md`.
+- TonalDepth screen generator: planning session started 2026-12-15 in the `tonaldepth` repo (program `screen-generator`, branch cut from `main`); approvals belong in that session. When its page templates exist, change U01: approve each template once, then only a screenshot check.
 - Owner: push `main` to the private GitHub copy if wanted; install the newest release on the Mac mini.
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md; cut the TonalDepth and branch sections of the coding root CLAUDE.md to pointers. Needs a yes per repo.
