@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // SessionStart: print the last self-update result once, start a background update check
-// (at most once a day), then the safety lines (never cut) and at most 5 lines about the current project.
+// (at most once a day), then the safety lines (never cut), at most 5 lines about the current project and
+// its STATUS.md. A worker session (.claude/owns.txt) gets no STATUS.md: its brief holds what it needs.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -39,10 +40,11 @@ const stack = has('apps') && has('sites') ? 'frappe bench'
   : /"next"/.test(readPkg(top)) ? 'nextjs'
   : has('Cargo.toml') ? 'rust' : has('go.mod') ? 'go' : has('pubspec.yaml') ? 'flutter'
   : has('pyproject.toml') ? 'python' : has('package.json') ? 'js' : 'other';
+const skill = /^frappe/.test(stack) ? 'frappe-dev' : stack === 'medusa' ? 'medusa-dev' : /^(nextjs|js)$/.test(stack) ? 'nextjs-js' : stack === 'rust' ? 'rust-dev' : 'other-stack';
 const inRepo = !!git(cwd, 'rev-parse', '--show-toplevel').out;
 const childRepos = inRepo ? [] : subRepos(top);
 if (!inRepo && stack === 'other' && childRepos.length) out.push(`project: none (${path.basename(top)} holds ${childRepos.length} repos, for example ${childRepos.slice(0, 3).join(', ')}). Name the repo you work in; skip project steps until then.`);
-else out.push(`project: ${path.basename(top)} | stack: ${stack} | branch: ${branch}${stack === 'frappe bench' ? ' | each app under apps/ is its own repo' : ''}`);
+else out.push(`project: ${path.basename(top)} | stack: ${stack} | branch: ${branch} | skill: mithtech:${skill}${stack === 'frappe bench' ? ' | each app under apps/ is its own repo' : ''}`);
 // hooks run from the plugin cache, scripts from the clone: say so when they differ
 const cfg0 = localConfig();
 const cloneV = cfg0.kitPath ? readText(path.join(cfg0.kitPath, 'kit', 'VERSION')).trim() : '';
@@ -69,11 +71,20 @@ if (exists(tasks)) {
     out.push(`program: ${progs[0].d} | gate: ${gate} | resume: ORCHESTRATE resume ${progs[0].d}`);
   }
 }
-const read = ['CLAUDE.md', 'HANDOFF.md'].filter(has);
-if (read.length) out.push(`read first: ${read.join(', ')}`);
-if (has('.claude/owns.txt')) safety.push('worker session: edit only files in .claude/owns.txt; questions go to questions.md');
+// STATUS.md is the one state file (Now / Next / Decided); a repo that has not moved yet names its old files
+const MAX_STATUS = 40, worker = has('.claude/owns.txt');
+let status = [];
+if (!worker && has('STATUS.md')) {
+  const all = readText(path.join(top, 'STATUS.md')).trimEnd().split(/\r?\n/);
+  status = ['STATUS.md:', ...all.slice(0, MAX_STATUS)];
+  if (all.length > MAX_STATUS) status.push(`(STATUS.md has ${all.length} lines; ${MAX_STATUS} shown. Cut it to about 30.)`);
+} else if (!worker) {
+  const read = ['HANDOFF.md', 'pending_work'].filter(has);
+  if (read.length) out.push(`read first: ${read.join(', ')} (no STATUS.md yet)`);
+}
+if (worker) safety.push('worker session: edit only files in .claude/owns.txt; questions go to questions.md');
 const body = out.slice(0, 5);
-process.stdout.write([...safety, ...body, ...notes.slice(0, Math.max(0, 5 - body.length))].join('\n') + '\n');
+process.stdout.write([...safety, ...body, ...notes.slice(0, Math.max(0, 5 - body.length)), ...status].join('\n') + '\n');
 
 function readPkg(d) { try { return fs.readFileSync(path.join(d, 'package.json'), 'utf8'); } catch { return ''; } }
 function subRepos(d) { try { return fs.readdirSync(d).filter((x) => !x.startsWith('.') && exists(path.join(d, x, '.git'))); } catch { return []; } }

@@ -19,7 +19,8 @@ const has = (f) => args.includes(f);
 const vals = (f) => args.flatMap((a, i) => (a === f ? [args[i + 1]] : []));
 const val = (f) => vals(f)[0];
 const cfg = localConfig();
-const repo = cfg.kitPath || REPO;
+// docs works on the checkout this script runs in (the gate checks it there), everything else on the installed clone
+const repo = process.argv[2] === 'docs' ? REPO : cfg.kitPath || REPO;
 const machine = (cfg.machine || os.hostname().split('.')[0]).replace(/[^\w.-]/g, '-');
 const die = (m) => { console.error(m); process.exit(1); };
 const quiet = has('--background');
@@ -95,7 +96,7 @@ if (cmd === 'list') {
 }
 
 if (cmd === 'docs') {
-  const r = loadRegistry(cfg, { fetch: false });
+  const r = loadRegistry({ kitPath: REPO }, { fetch: false });
   const want = renderDoc(r.reg) + '\n';
   const file = path.join(repo, DOC_REL);
   if (has('--check')) { if (readText(file) !== want) die('SKILLS.md is out of sync: run node kit/scripts/skills.mjs docs'); console.log('SKILLS.md in sync'); process.exit(0); }

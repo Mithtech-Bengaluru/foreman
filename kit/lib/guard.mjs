@@ -81,7 +81,7 @@ function gitCall({ w, dir }) {
   }
   return { sub: w[i], args: w.slice(i + 1), dir: d };
 }
-// Force-push and --all/--mirror are blocked (rule E07). Pushes to main are allowed (pending_work/push-main-block.md).
+// Force-push and --all/--mirror are blocked (rule E07). Plain pushes to main are allowed (owner, 2026-11-18).
 function gitPush(c) {
   const g = gitCall(c);
   if (!g || g.sub !== 'push') return null;

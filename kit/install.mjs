@@ -134,8 +134,7 @@ function projectBlock(skill) {
   return [`${PS} skill=${skill} v=${kitVersion()} -->`, '## Kit',
     `- Follow the Mithtech kit rules (global CLAUDE.md) and the ${skill} skill.`,
     '- Vendored paths are listed in `.claude/vendored.txt`; the kit guard blocks edits there (rule E09).',
-    '- Production deploys and production data changes need explicit approval (rule E08).',
-    '- Current state and history: [HANDOFF.md](HANDOFF.md).', KE].join('\n');
+    '- Production deploys and production data changes need explicit approval (rule E08).', KE].join('\n');
 }
 const skillOf = (text) => (text.match(/skill=([\w-]+)/) || text.match(/and the ([\w-]+) skill/) || [, 'other-stack'])[1];
 function refreshProjectMd(text, { adopt = false } = {}) {

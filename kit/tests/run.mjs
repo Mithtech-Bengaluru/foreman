@@ -477,6 +477,22 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// STATUS.md: printed at session start, cut at 40 lines, not for workers; old files named until a repo moves
+{
+  const sr = path.join(tmp, 'status-repo');
+  fs.mkdirSync(path.join(sr, '.claude'), { recursive: true }); spawnSync('git', ['init', '-q', '-b', 'main', sr]);
+  fs.writeFileSync(path.join(sr, 'Cargo.toml'), ''); fs.writeFileSync(path.join(sr, 'HANDOFF.md'), 'old\n');
+  const run = () => hook('session-start.mjs', { cwd: sr, hook_event_name: 'SessionStart' }).out;
+  const before = run();
+  t('session start names the skill to load', /skill: mithtech:rust-dev/.test(before), before);
+  t('session start names the old handoff file without STATUS.md', /read first: HANDOFF\.md \(no STATUS/.test(before), before);
+  fs.writeFileSync(path.join(sr, 'STATUS.md'), ['# x: status', ...Array.from({ length: 60 }, (_, i) => `- item ${i}`)].join('\n') + '\n');
+  const o = run();
+  t('session start prints STATUS.md, cut at 40 lines', /- item 38\n/.test(o) && !/- item 39\n/.test(o) && /has 61 lines/.test(o) && !/read first/.test(o), o);
+  fs.writeFileSync(path.join(sr, '.claude', 'owns.txt'), 'src/**\n');
+  t('session start prints no STATUS.md for a worker', !/- item 1\n/.test(run()));
+}
+
 // project CLAUDE.md updater: marked blocks refresh, old template files need --adopt, other files stay
 {
   const cr = path.join(tmp, 'coding');
@@ -495,7 +511,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('project md free-form file untouched', rd('c') === '# C\nfree notes\n');
   up('--adopt', path.join(cr, 'b', 'CLAUDE.md'));
   const b = rd('b');
-  t('project md adopt wraps the kit lines', b.includes('<!-- mithtech-kit:project skill=rust-dev') && b.includes('- Keep crate x small.') && (b.match(/HANDOFF\.md\]/g) || []).length === 1 && !b.includes('blocks edits there.\n'), b);
+  t('project md adopt wraps the kit lines', b.includes('<!-- mithtech-kit:project skill=rust-dev') && b.includes('- Keep crate x small.') && !/HANDOFF\.md\]/.test(b) && !b.includes('blocks edits there.\n'), b);
   t('project md backup kept', fs.readdirSync(path.join(cr, 'b')).some((f) => f.startsWith('CLAUDE.md.bak-')));
   mk('d', '# D\n<!-- mithtech-kit:project skill=rust-dev v=0.1.0 -->\nold\n<!-- mithtech-kit:end -->\n');
   spawnSync('git', ['-C', path.join(cr, 'd'), 'add', 'CLAUDE.md']); spawnSync('git', ['-C', path.join(cr, 'd'), '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'x']);

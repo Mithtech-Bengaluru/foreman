@@ -7,7 +7,7 @@ Purpose: the Mithtech Claude Code kit (rules, hooks, skills, installer). This re
 3. Tell them to restart Claude Code. Check with `node <this folder>/kit/install.mjs --doctor`.
 
 ## Gate (must pass before "done")
-- `.claude/gate`: `node kit/tests/run.mjs --quiet && node kit/scripts/rules.mjs --check && node kit/scripts/skills.mjs docs --check`
+- `.claude/gate`: `node kit/tests/run.mjs --quiet && node kit/scripts/rules.mjs --check --strict && node kit/scripts/skills.mjs docs --check`
 
 ## Where things live
 - `kit/rules/*.md` (one group per file) and `kit/lessons/*.md`: the one source of every rule and lesson; format and commands in `kit/rules/README.md`. Use `node kit/scripts/rules.mjs add|move|retire|show`, or edit a file and run `node kit/scripts/rules.mjs`; never edit `RULES.md`, the global template or skill rule blocks by hand.
@@ -19,7 +19,3 @@ Purpose: the Mithtech Claude Code kit (rules, hooks, skills, installer). This re
 - One branch, `main`. Remote: Forgejo `mithtech/mithtech-claude-kit`. Push only with the owner's yes.
 - No machine names, hostnames, customer names or secrets in this repo; they go in `~/.claude/mithtech-kit.local.json`.
 - Bump `kit/VERSION` and `kit/.claude-plugin/plugin.json` together, and add a CHANGELOG entry.
-
-## Handoff and pending work
-- `HANDOFF.md`: current state, what is next, known risks. Update it when a task ends.
-- `pending_work/`: one short file per unfinished item.
