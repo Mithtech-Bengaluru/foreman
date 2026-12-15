@@ -835,6 +835,8 @@ if (PY) {
   t('install in a cloud session writes rules and the plugin, skips machine setup', r.status === 0 && /cloud session: machine setup/.test(r.stdout) && /plugin (marketplace add|install)/.test(calls) && fs.existsSync(path.join(dc, 'CLAUDE.md')) && !/ONE STEP FOR YOU|Foreman shortcut:|developer tools:/.test(r.stdout) && !fs.existsSync(path.join(home, '.gitconfig')), r.stdout + r.stderr);
 }
 
+t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user may be away, send one PushNotification/.test(fs.readFileSync(path.join(KIT, 'scripts', 'gate.mjs'), 'utf8')));
+
 // tidy scan: reports, changes nothing
 {
   const tr = path.join(tmp, 'tidy'); fs.mkdirSync(tr);

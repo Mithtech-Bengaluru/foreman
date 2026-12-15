@@ -19,6 +19,7 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - Confirm the points first: list every point, then scope in and out, placement, assumptions and done when, and ask: Correct / Change something. Headless: print them with the question, then stop.
 - Then write G0, G1, G2 and G3 for every module without stopping. Read `gates.md` in this skill folder for the pack contents.
 - The user approves the whole program once, on the review page: run `node <kit>/review.mjs <slug>` in the background from the project root and give the user its localhost URL. Never treat chat as approval for L gates.
+- When the program stops to wait for the user's approval or answer, send one PushNotification (`<slug>: waits for your approval`), so a user away from the Mac sees it through Remote Control.
 - That approval covers every wave, its sessions and the merges into `feat/<slug>`. It covers no push, publish, deploy or production change.
 - After it the plan is frozen. A change request re-opens only the affected pack and brief.
 - Large spec (hundreds of pages): never read it yourself. An `intake` unit splits it into modules and gives every requirement an ID with a one-line index in `requirements.md`. One `architecture` pass reads only the packs and merges the shared data model and placement.

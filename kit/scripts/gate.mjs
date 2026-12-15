@@ -60,7 +60,7 @@ const r = gate.stages && !args.includes('--verbose') ? await staged(gate.stages)
 release(lock);
 record({ kind: 'Full gate', project: path.basename(info.dir), what: gate.from, ok: r.code === 0, secs: r.secs || 0 });
 const where = args.includes('--verbose') ? '' : `log: ${log}`;
-if (r.code !== 0) { if (r.text) console.log(failures(r.text)); console.error(`gate: FAILED (exit ${r.code}); no pass recorded${where ? ` (${where})` : ''}`); process.exit(r.code); }
+if (r.code !== 0) { if (r.text) console.log(failures(r.text)); console.error(`gate: FAILED (exit ${r.code}); no pass recorded${where ? ` (${where})` : ''}`); console.error(`gate: if the user may be away, send one PushNotification: "${path.basename(info.dir)}: gate failed" and the first failure`); process.exit(r.code); }
 const st = stampGate(info.dir, gate.cmd, gate.derived);
 console.log(`gate: PASS recorded for ${st.head.slice(0, 7)}${[summary(r.text), r.secs === undefined ? '' : `${r.secs} s`, where].filter(Boolean).map((x) => `, ${x}`).join('')}`);
 try {
