@@ -42,8 +42,11 @@ label.ck { display: flex; gap: 10px; align-items: flex-start; min-height: 40px; 
 /* Work, AI and models */
 .effects.four { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); margin: 0 0 4px; } .stat { border: 0; text-align: left; background: var(--s1); box-shadow: var(--up); border-radius: 12px; padding: 10px 12px; } .stat:hover { background: var(--s3); } .stat small { display: block; color: var(--ink3); } .stat b { font-size: 17px; }
 .sub.tight { margin: 8px 0 0; } .small-list { margin: 0; padding-left: 18px; } .small-list li { margin: 2px 0; overflow-wrap: anywhere; }
-.routes { display: grid; gap: 2px; margin-bottom: 8px; } .route { display: grid; grid-template-columns: minmax(0, 1fr) 110px 104px; gap: 8px; align-items: center; padding: 7px 0; box-shadow: inset 0 1px 0 var(--edge); } .route:first-child { box-shadow: none; } .route small { display: block; }
+.routes { display: grid; gap: 2px; margin-bottom: 8px; } .route { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; padding: 7px 0; box-shadow: inset 0 1px 0 var(--edge); } .route:first-child { box-shadow: none; } .route small { display: block; }
 select.field.small { min-height: 38px; padding: 0 8px; font-size: 14px; } select.field:disabled { opacity: .7; }
 .agent { padding: 8px 0; box-shadow: inset 0 1px 0 var(--edge); } .agent label:not(.ck) { display: block; } details summary { cursor: pointer; min-height: 32px; font-weight: 600; } label.ck small { display: block; }
 @media (max-width: 560px) { .route { grid-template-columns: 1fr 1fr; } .route > div { grid-column: 1 / -1; } }
 .find { max-width: 320px; margin: 0 0 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 12px; } .bar .find, .bar .seg { margin: 0; }
+.wrow + .wrow { box-shadow: inset 0 1px 0 var(--edge); } .wrow .row[aria-expanded="true"] { background: var(--s2); } .wtop { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.wdetail { padding: 4px 14px 14px; } .wdetail .btns { margin-top: 10px; }

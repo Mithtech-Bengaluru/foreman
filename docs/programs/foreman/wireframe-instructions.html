@@ -6,12 +6,14 @@
 <title>Foreman wireframe: Instructions, What Claude reads here, Analytics</title>
 <!-- Wireframe for the owner (plan.md, "Next", points 1 to 7). Made-up data; nothing is saved. Foreman's own styles. -->
 <link rel="stylesheet" href="../../../kit/foreman/app.css">
+<!-- TonalDepth, served by Foreman at /td/; the page still works without it -->
+<link rel="stylesheet" href="/td/tokens.css"><link rel="stylesheet" href="/td/base.css"><link rel="stylesheet" href="/td/selection.css"><link rel="stylesheet" href="/td/button.css"><link rel="stylesheet" href="/td/select.css">
 <style>
-.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; } .filters select { width: auto; min-height: 38px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; } .filters .td-combobox { min-width: 180px; }
 .doc { font: 13px/1.6 var(--mono); background: var(--s2); border-radius: 10px; padding: 8px; box-shadow: var(--in); } .doc div { padding: 1px 6px; border-radius: 6px; white-space: pre-wrap; }
-.doc .hit { background: var(--td-warning-soft, #5a4a10); } .doc .del { text-decoration: line-through; opacity: .6; } .doc .add { background: var(--td-success-soft, #1d4a2a); }
+.doc .hit { background: var(--td-warning-soft, var(--s3)); color: var(--td-warning-soft-text, var(--ink)); } .doc .del { text-decoration: line-through; opacity: .6; } .doc .add { background: var(--td-success-soft, var(--s3)); color: var(--td-success-soft-text, var(--ink)); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; } td, th { text-align: left; padding: 7px 6px; box-shadow: inset 0 -1px 0 var(--edge); vertical-align: top; } th { font-size: 12px; color: var(--ink3); }
-.split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0; } .split i { display: block; } .k { background: #7aa2f7; } .c { background: #e0af68; } .p { background: #9ece6a; }
+.split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0; } .split i { display: block; } .k { background: var(--td-series-1, var(--bar)); } .c { background: var(--td-series-2, var(--ink3)); } .p { background: var(--td-series-3, var(--ink2)); }
 .note { font-size: 13px; color: var(--ink2); border-left: 3px solid var(--bar); padding-left: 10px; margin: 10px 0; }
 </style>
 </head>
@@ -27,7 +29,12 @@ const b = (x, f, main) => { const e = el('button', main ? 'main-btn' : 'soft', x
 const card = (t, ...k) => { const c = el('section', 'card'); if (t) c.append(el('h2', '', t)); c.append(...k); return c; };
 const line = (t, s, ...x) => { const l = el('div', 'line'), d = el('div'); d.append(el('b', '', t)); if (s) d.append(el('small', '', s)); l.append(d, ...x); return l; };
 const tag = (x, k) => el('span', `tag ${k || ''}`, x);
-const sel = (label, opts) => { const s = el('select', 'field small'); s.setAttribute('aria-label', label); for (const o of opts) s.append(el('option', '', o)); return s; };
+// TonalDepth's Select, through the same module Foreman uses (rule E25: no native select)
+const sel = (label, opts) => { const root = el('div', 'td-combobox td-react-selectbox'), wrap = el('div', 'td-select-wrap td-react-select td-react-select--sm'), t = el('button', 'td-select'), v = el('span', 'td-select-value', opts[0]), ul = el('ul', 'td-combobox-list'); let i = 0, open = false;
+  t.type = 'button'; t.setAttribute('role', 'combobox'); t.setAttribute('aria-label', label); t.setAttribute('aria-haspopup', 'listbox'); ul.setAttribute('role', 'listbox'); ul.hidden = true; t.append(v); wrap.append(t); root.append(wrap, ul);
+  const show = (x) => { open = x; ul.hidden = !x; t.setAttribute('aria-expanded', String(x)); ul.replaceChildren(...opts.map((o, k) => { const li = el('li', 'td-combobox-option'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(k === i)); li.append(el('span', '', o)); li.onpointerdown = (e) => { e.preventDefault(); i = k; v.textContent = o; show(false); }; return li; })); };
+  t.onclick = () => show(!open); t.onblur = () => show(false); t.onkeydown = (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : opts.length - 1)) % opts.length; v.textContent = opts[i]; if (open) show(true); } if (e.key === 'Escape') show(false); };
+  return root; };
 const table = (head, rows) => { const t = el('table'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(typeof c === 'string' ? document.createTextNode(c) : c); tr.append(td); } t.append(tr); } return t; };
 const S = { tab: 'list', src: 'Projects', type: 'Project file', fix: false };
 const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['reads', 'What Claude reads here'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['stats', 'Analytics'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];

@@ -213,7 +213,9 @@ function reviewPage(slug) {
 // ---------- server ----------
 const TD = [path.join(HOME, '.cache', 'mithtech-kit', 'tonaldepth', 'node_modules')].map((d) => path.join(d, '@mithtech-bengaluru', 'tonaldepth-core', 'dist')).find(exists);
 const STATIC = { '/app.js': [path.join(UI, 'app.js'), 'text/javascript'], '/app.css': [path.join(UI, 'app.css'), 'text/css'] };
-if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css', 'compat.css'], ['selection.css', 'components/selection.css'], ['button.css', 'components/button.css']]) STATIC[`/td/${u}`] = [path.join(TD, f), 'text/css'];
+if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css', 'compat.css'], ['selection.css', 'components/selection.css'], ['button.css', 'components/button.css'], ['select.css', 'components/select.css']]) STATIC[`/td/${u}`] = [path.join(TD, f), 'text/css'];
+// TonalDepth's Select: its state and keyboard logic, drawn by the page (rule E25: no native select)
+if (TD) STATIC['/td/select.mjs'] = [path.join(path.dirname(TD), 'src', 'behaviour', 'select', 'select.mjs'), 'text/javascript'];
 const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const server = http.createServer(async (req, res) => {
   const send = (code, type, body, h = {}) => { res.writeHead(code, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'", ...h }); res.end(body); };
@@ -226,7 +228,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/') {
       const cookie = (req.headers.cookie || '').match(/(?:^|;\s*)foreman=([\w-]+)/)?.[1];
       if (!same(u.searchParams.get('k'), key) && !same(cookie, key)) return send(403, 'text/html', '<!doctype html><title>Foreman</title><p>Open Foreman with the address that its start command prints.</p>');
-      const html = readText(path.join(UI, 'index.html')).replace('__KEY__', key).replace('<!--td-->', TD ? Object.keys(STATIC).filter((x) => x.startsWith('/td/')).map((x) => `<link rel="stylesheet" href="${x}">`).join('') : '');
+      const html = readText(path.join(UI, 'index.html')).replace('__KEY__', key).replace('<!--td-->', TD ? Object.keys(STATIC).filter((x) => /^\/td\/.*\.css$/.test(x)).map((x) => `<link rel="stylesheet" href="${x}">`).join('') : '');
       return send(200, 'text/html', html, { 'set-cookie': `foreman=${key}; HttpOnly; SameSite=Strict; Path=/` });
     }
     if (STATIC[u.pathname]) return send(200, STATIC[u.pathname][1], fs.readFileSync(STATIC[u.pathname][0]));

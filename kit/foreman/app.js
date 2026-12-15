@@ -31,13 +31,41 @@ const S = { tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', 
 const ago = (t) => { if (!t) return 'never'; const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const plural = (n, a, b) => `${num(n)} ${n === 1 ? a : b || `${a}s`}`;
 const check = (label, on, sub) => { const l = el('label', 'ck'), i = el('input'), s = el('span'); i.type = 'checkbox'; i.checked = !!on; s.append(el('b', '', label)); if (sub) s.append(el('small', 'path', sub)); l.append(i, s); return [l, i]; };
-const choose = (label, list, v) => { const s = el('select', 'field small'); s.setAttribute('aria-label', label); for (const x of list) { const o = el('option', '', x); o.value = x; s.append(o); } s.value = v; return s; };
+// A choice from a short list: TonalDepth's Select (its logic, drawn here). Returns an element with .value and .disabled.
+let TDS = null, selN = 0;
+const set = (n, a) => { for (const [k, x] of Object.entries(a)) { if (k === 'class') n.setAttribute('class', [].concat(x).filter(Boolean).join(' ')); else if (x === undefined || x === false) n.removeAttribute(k); else n.setAttribute(k, x === true ? '' : x); } };
+function choose(label, list, v) {
+  const T = TDS, root = el('div');
+  if (!T) { const s = el('select', 'field small'); s.setAttribute('aria-label', label); for (const x of list) { const o = el('option', '', x); o.value = x; s.append(o); } s.value = v; return s; } // only without the TonalDepth package
+  const opts = list.map((x) => ({ value: x, label: x })), ctx = { options: opts }, id = `sel${++selN}`, wrap = el('div'), trig = el('button'), val = el('span', 'td-select-value'), ul = el('ul');
+  const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); chev.setAttribute('viewBox', '0 0 12 12'); chev.innerHTML = '<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  let st = T.initialState(v), off = false;
+  const draw1 = () => {
+    set(root, T.rootAttrs(st)); set(wrap, T.wrapperAttrs({ disabled: off, size: 'sm' })); set(trig, { ...T.triggerAttrs(st, { id, disabled: off }), 'aria-label': label }); set(chev, T.chevronAttrs()); val.textContent = st.value ?? '';
+    set(ul, T.listAttrs(id)); ul.hidden = !st.open;
+    if (st.open) ul.replaceChildren(...opts.map((o, i) => { const li = el('li'); li.append(el('span', '', o.label)); set(li, T.optionAttrs(st, i, o, id)); li.onpointerdown = (e) => { e.preventDefault(); step({ type: 'pick', index: i }); }; li.onpointermove = () => { if (st.active !== i) step({ type: 'hover', index: i }); }; return li; }));
+  };
+  const run = (r) => {
+    const was = st.value; st = r.state;
+    for (const f of r.effects) {
+      if (f.type === 'place') { const b = trig.getBoundingClientRect(); st = T.transition(st, { type: 'place', ...T.placement({ triggerTop: b.top, triggerBottom: b.bottom, viewportHeight: innerHeight }) }, ctx).state; }
+      if (f.type === 'emit' && f.value !== was) root.dispatchEvent(new Event('change'));
+    }
+    draw1(); if (st.open && st.active >= 0) ul.children[st.active]?.scrollIntoView({ block: 'nearest' });
+  };
+  const step = (ev) => run(T.transition(st, ev, ctx));
+  trig.onclick = () => step({ type: 'toggle' }); trig.onblur = () => step({ type: 'blur' });
+  trig.onkeydown = (e) => { const r = T.keydown(st, { key: e.key, altKey: e.altKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, now: Date.now() }, ctx); if (r.preventDefault) e.preventDefault(); run(r); };
+  trig.append(val); wrap.append(trig, chev); root.append(wrap, ul);
+  Object.defineProperty(root, 'value', { get: () => st.value }); Object.defineProperty(root, 'disabled', { get: () => off, set: (x) => { off = !!x; draw1(); } });
+  draw1(); return root;
+}
 let st = null, L = null, P = null;
 
 const mine = (e) => !S.proj || e.project === S.proj || (e.when === 'start' && !e.project) || (e.type === 'Rule' && e.when === 'start');
 const keys = (e) => (S.by === 'type' ? [e.type] : S.by === 'when' ? [WHEN[e.when]] : S.by === 'topic' ? (e.topics.length ? e.topics : ['No clear topic']) : S.by === 'project' ? [e.project || 'This computer'] : S.by === 'cat' ? (e.cat ? [e.cat] : []) : [...new Set(P.items.filter((p) => p.id === e.id).map((p) => p.kind))]);
 const seen = () => L.entries.filter((e) => mine(e) && (!S.hits || S.hits.has(e.id)));
-async function load(fresh) { [st, L, P] = await Promise.all([get('state'), get('list', fresh ? { fresh: 1 } : {}), get('problems')]); }
+async function load(fresh) { if (!TDS) TDS = await import('/td/select.mjs').catch(() => null); [st, L, P] = await Promise.all([get('state'), get('list', fresh ? { fresh: 1 } : {}), get('problems')]); }
 const open = (by, at, id) => { S.tab = 'list'; S.by = by; S.at = at; S.sel = id || null; S.mode = ''; S.max = 60; S.hits = null; $('q').value = ''; return draw(); };
 const openRule = (k) => { const e = L.entries.find((x) => x.type === 'Rule' && x.key === k); return e ? open('cat', e.cat, e.id) : say(`Rule ${k} is not here.`); };
 
@@ -88,14 +116,17 @@ const V = {
         const seg = el('div', 'seg'); for (const [id, n, f] of F) { const b = el('button', '', `${n} (${P2.filter(f).length})`); b.type = 'button'; b.setAttribute('aria-pressed', String(S.wf === id)); b.onclick = () => { S.wf = id; draw2(); }; seg.append(b); }
         const fq = el('input', 'field find'); fq.type = 'search'; fq.placeholder = 'Find a project'; fq.setAttribute('aria-label', 'Find a project'); fq.value = S.wq || ''; fq.oninput = () => { S.wq = fq.value; clearTimeout(fq.t); fq.t = setTimeout(() => { draw2(); const n = box.querySelector('.find'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 200); };
         const named = (p) => !S.wq || `${p.name} ${p.place}`.toLowerCase().includes(S.wq.trim().toLowerCase());
-        box.append(sum, seg, fq); const g = el('div', 'halves'), all = P2.filter(F.find((x) => x[0] === S.wf)[2]).filter(named), still = all.filter(quiet), l = S.quiet || S.wq ? all : all.filter((p) => !quiet(p));
+        const vw = el('div', 'seg'); for (const [id, n] of [['list', 'List'], ['cards', 'Cards']]) { const x = el('button', '', n); x.type = 'button'; x.setAttribute('aria-pressed', String((S.wview || 'list') === id)); x.onclick = () => { S.wview = id; draw2(); }; vw.append(x); }
+        const bar = el('div', 'bar'); bar.append(fq, vw);
+        box.append(sum, seg, bar); const g = el('div', S.wview === 'cards' ? 'halves' : 'card rows'), all = P2.filter(F.find((x) => x[0] === S.wf)[2]).filter(named), still = all.filter(quiet), l = S.quiet || S.wq ? all : all.filter((p) => !quiet(p));
         if (!l.length) box.append(el('p', 'sub', 'No project here.'));
         for (const p of l) {
-          const c = el('section', 'card'), h = el('div', 'meta'); c.append(el('h2', '', p.name), el('span', 'path', p.place));
+          const c = el('div'), h = el('div', 'meta'), open = S.wview === 'cards' || S.wopen === p.path;
           h.append(el('span', `tag ${p.kit ? 'good' : ''}`, p.kit ? 'Kit' : 'No kit'), el('span', `tag ${/^(main|master)$/.test(p.branch) ? '' : 'warn'}`, `Branch ${p.branch}`));
           for (const [n, a, b] of [[p.changed, 'changed file'], [p.unpushed, 'commit not pushed', 'commits not pushed'], [p.stashes, 'stash', 'stashes'], [p.worktrees.length, 'worktree'], [p.unmerged.length, 'unmerged branch', 'unmerged branches']]) if (n) h.append(el('span', 'tag warn', plural(n, a, b)));
           if (p.noRemote) h.append(el('span', 'tag', 'No remote'));
-          c.append(h, el('p', 'sub tight', p.last ? `Last commit ${ago(p.last.at)}: ${p.last.subject}` : 'No commits yet'));
+          const lastP = el('p', 'sub tight', p.last ? `Last commit ${ago(p.last.at)}: ${p.last.subject}` : 'No commits yet');
+          if (need(p)) h.prepend(el('span', 'tag bad', 'Waits for you'));
           for (const [k, x] of [['Now', p.now], ['Next', p.next]]) if (x.length) { const u = el('ul', 'small-list'); for (const t of x.slice(0, 3)) u.append(el('li', '', t)); if (x.length > 3) u.append(el('li', 'sub', `and ${x.length - 3} more in STATUS.md`)); c.append(el('h3', '', k), u); }
           if (p.ask.length) { const u = el('ul', 'small-list'); for (const t of p.ask.slice(0, 3)) u.append(el('li', '', t)); c.append(el('h3', '', 'Waits for you (STATUS.md)'), u); }
           for (const pr of p.programs) c.append(line(`Program ${pr.slug}`, `${pr.waiting.length ? `Waits for your approval: ${pr.waiting.join(', ')}` : 'No approval waits'}. ${plural(pr.questions, 'open question')}.`, btn('Review', () => { window.open(`/review?s=${encodeURIComponent(pr.slug)}`, '_blank', 'noopener'); }, !!pr.waiting.length)));
@@ -104,7 +135,12 @@ const V = {
           const b = el('div', 'btns'); b.append(btn('Open folder', () => send('openProject', { path: p.path })));
           if (p.inRoot) b.append(btn('Its instructions', () => { S.proj = p.name; S.tab = 'home'; draw(); }));
           if (p.cleanup.n && p.inRoot) b.append(btn('Clean up', () => { S.proj = p.name; S.tab = 'clean'; draw(); }, true));
-          c.append(b); g.append(c);
+          c.append(b);
+          if (S.wview === 'cards') { const k = el('section', 'card'); k.append(el('h2', '', p.name), el('span', 'path', p.place), h, lastP, c); g.append(k); continue; }
+          // list: one row per project; a click opens its details under it
+          const w = el('div', 'wrow'), r = el('button', 'row'); r.type = 'button'; r.setAttribute('aria-expanded', String(open));
+          const top = el('span', 'wtop'); top.append(el('b', '', p.name), el('span', 'num', p.last ? ago(p.last.at) : '')); r.append(top, el('span', 'path', p.place), h);
+          r.onclick = () => { S.wopen = open ? '' : p.path; draw2(); }; w.append(r); if (open) { c.className = 'wdetail'; c.prepend(lastP); w.append(c); } g.append(w);
         }
         box.append(g);
         if (still.length && !S.quiet && !S.wq) box.append(btn(`Show ${plural(still.length, 'quiet project')}: nothing open, no work for 30 days`, () => { S.quiet = true; draw2(); }));
