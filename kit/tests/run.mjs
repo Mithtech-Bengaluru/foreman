@@ -824,6 +824,17 @@ if (PY) {
   t('install --dry-run runs no plugin command and writes no file', r.status === 0 && /plugin: would install/.test(r.stdout) && !/plugin (marketplace|install|update)/.test(fs.existsSync(called) ? fs.readFileSync(called, 'utf8') : '') && fs.readFileSync(path.join(dc, 'settings.json'), 'utf8') === '{}\n' && !fs.existsSync(path.join(dc, 'CLAUDE.md')), r.stdout + r.stderr);
 }
 
+// a cloud install (claude.ai/code setup script) writes the rules and plugin but skips the machine setup
+{
+  const dc = path.join(tmp, 'cloudclaude'), home = path.join(tmp, 'cloudhome'), binDir = path.join(tmp, 'cloudbin'), called = path.join(tmp, 'cloud-called');
+  fs.mkdirSync(path.join(dc, 'plugins'), { recursive: true }); fs.mkdirSync(home); fs.mkdirSync(binDir);
+  fs.writeFileSync(path.join(binDir, 'claude'), `#!/bin/sh\necho "$*" >> "${called}"\n`); fs.chmodSync(path.join(binDir, 'claude'), 0o755);
+  fs.writeFileSync(path.join(dc, 'settings.json'), '{}\n');
+  const r = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--coding-root', tmp], { env: { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, CLAUDE_CODE_REMOTE: 'true', GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), PATH: `${binDir}${path.delimiter}${process.env.PATH}` }, encoding: 'utf8', timeout: 300000 });
+  const calls = fs.existsSync(called) ? fs.readFileSync(called, 'utf8') : '';
+  t('install in a cloud session writes rules and the plugin, skips machine setup', r.status === 0 && /cloud session: machine setup/.test(r.stdout) && /plugin (marketplace add|install)/.test(calls) && fs.existsSync(path.join(dc, 'CLAUDE.md')) && !/ONE STEP FOR YOU|Foreman shortcut:|developer tools:/.test(r.stdout) && !fs.existsSync(path.join(home, '.gitconfig')), r.stdout + r.stderr);
+}
+
 // tidy scan: reports, changes nothing
 {
   const tr = path.join(tmp, 'tidy'); fs.mkdirSync(tr);

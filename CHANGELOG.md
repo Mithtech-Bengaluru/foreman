@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Cloud sessions (claude.ai/code): `install.mjs --cloud` (on by itself when `CLAUDE_CODE_REMOTE=true`) installs the plugin, rules and skills and skips the machine setup. The setup script for the cloud environment is in `docs/cloud-sessions.md`.
 - Fix: the installer fetches TonalDepth (look of Foreman) from npm.po5.in. It asked the public registry and failed with a 404 on computers without a scope line in their npm settings.
 - Foreman, first version (`node kit/foreman.mjs`): see, sort, search and edit every instruction of a computer, with suggestions, workflow, time and tokens, scripts, tools and cleanup in the browser. Answers only to this computer, with a key per start. Command `/mithtech:suggest` adds suggestions.
 - `test-changed.mjs`: runners side by side, one app setup for several Frappe modules, no second run on the same code (`--again`), `--failfast`. Worked-out gates run lint and types first, side by side.

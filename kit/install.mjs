@@ -7,6 +7,7 @@
 //   node kit/install.mjs --rollback     go back to the previous release tag and re-install it
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
+//   node kit/install.mjs --cloud        cloud session setup script (claude.ai/code): plugin, settings, rules, skills; no machine setup
 // Options: --no-tools (skip the developer tools), --no-shortcut (no Foreman shortcut), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
 //   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
@@ -28,6 +29,8 @@ const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
 const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const quiet = has('--quiet'), dry = has('--dry-run');
+// a cloud session (claude.ai/code) is a fresh sandbox: no git aliases, credential helpers, developer tools or shortcut
+const cloud = has('--cloud') || process.env.CLAUDE_CODE_REMOTE === 'true';
 const say = (...m) => { if (!quiet) console.log(...m); };
 const SETTINGS = path.join(CLAUDE_DIR, 'settings.json');
 const GLOBAL_MD = path.join(CLAUDE_DIR, 'CLAUDE.md');
@@ -396,13 +399,13 @@ else {
   out.push(`kit v${kitVersion()} on ${cfg.machine} (${process.platform}); coding root ${cfg.codingRoot}`);
   out.push(`${installPlugin(has('--update'))}; ${mergeSettings()}; ${writeGlobalMd()}`);
   out.push(...conflicts());
-  out.push(machineSetup(cfg));
+  if (cloud) out.push('cloud session: machine setup, developer tools and Foreman shortcut skipped');
+  else out.push(machineSetup(cfg));
   out.push(skillSync());
-  out.push(devTools());
-  out.push(shortcut(cfg));
+  if (!cloud) out.push(devTools(), shortcut(cfg));
 }
 if (!quiet || out.some((l) => l.startsWith('FAIL'))) console.log(out.join('\n'));
-if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--update-projects') && !quiet) {
+if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--update-projects') && !quiet && !cloud) {
   const shown = REPO.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, REPO).split(path.sep).join('/')}` : kitPathFwd;
   console.log([
     '',
