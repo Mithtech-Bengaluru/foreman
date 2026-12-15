@@ -19,6 +19,7 @@ import {
   backup, recordCreated, run, git, localConfig, saveLocalConfig, kitVersion, semverCmp, today,
 } from './lib/common.mjs';
 import { scanConflicts } from './lib/conflicts.mjs';
+import { inventory, problems } from './lib/inventory.mjs';
 import { checkRouting } from './lib/route.mjs';
 import * as LS from './lib/git.mjs';
 import { helperList } from './scripts/gh-credential.mjs';
@@ -199,8 +200,10 @@ function conflicts() {
   const apply = has('--apply-conflicts') && !dry;
   const ch = scanConflicts(localConfig(), { dry: !apply });
   const out = [`conflicts: ${ch.length} ${apply ? `handled (log: ${CONFLICT_LOG})` : 'found (report only; nothing changed)'}`];
+  // the same count Foreman shows: every kind of problem, not only conflicts
+  try { const P = problems(inventory()), n = {}; for (const x of P) n[x.kind] = (n[x.kind] || 0) + 1; out.unshift(`instructions: ${P.length} problems${P.length ? ` (${Object.entries(n).map(([k, v]) => `${k} ${v}`).join(', ')}); see Foreman, Instructions` : ''}`); } catch { /* report only */ }
   for (const c of ch.slice(0, 4)) out.push(`  ${c.scope} ${path.basename(path.dirname(c.file)) === 'memory' ? path.basename(path.dirname(path.dirname(c.file))) + '/' : ''}${path.basename(c.file)}: "${c.old.slice(0, 70)}" -> ${c.new.slice(0, 50)}`);
-  return out.slice(0, 5);
+  return out.slice(0, 6);
 }
 
 // ---------- skills (master list on main -> this computer) ----------

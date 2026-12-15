@@ -96,10 +96,10 @@ function script(s, box) {
 // ---------- screens ----------
 const V = {
   home(m) {
-    const all = L.entries.filter(mine), pr = P.items.filter((p) => all.some((e) => e.id === p.id)), old = all.filter((e) => e.type === 'Old handoff').length;
+    const all = L.entries.filter(mine), pr = P.items.filter((p) => all.some((e) => e.id === p.id));
     m.append(title(S.proj || 'This computer', S.proj ? 'Everything Claude reads and runs in this project.' : `${st.computer}. Pick a project at the top to see only that one.`));
     const a = card('Needs you'), b = card('What Claude reads at the start'), c = card('Do now'), out = el('div');
-    wait(a, get('suggestions'), ({ items }) => { const n = items.filter((s) => s.state === 'new').length; if (n) a.append(line(`${n} suggestions`, 'Faster work, better hooks, new tools', btn('Look', () => { S.tab = 'sug'; draw(); }, true))); if (pr.length) a.append(line(`${pr.length} problems in instructions`, 'Repeats, conflicts, out-of-date copies or long files', btn('Look', () => open('problem', pr[0].kind)))); if (old) a.append(line(`${old} old handoff files`, 'They can become one short STATUS.md per project', btn('Look', () => open('type', 'Old handoff')))); if (a.children.length === 1) a.append(el('p', 'sub', 'Nothing. All clear.')); });
+    wait(a, get('suggestions'), ({ items }) => { const n = items.filter((s) => s.state === 'new').length; if (n) a.append(line(`${n} suggestions`, 'Faster work, better hooks, new tools', btn('Look', () => { S.tab = 'sug'; draw(); }, true))); if (pr.length) a.append(line(`${pr.length} problems in instructions`, 'Repeats, conflicts, out-of-date copies or long files', btn('Look', () => open('problem', pr[0].kind)))); if (a.children.length === 1) a.append(el('p', 'sub', 'Nothing. All clear.')); });
     if (S.proj) wait(a, get('project', { p: S.proj }), (g) => a.append(line(`Branch ${g.branch}`, `${g.changed} changed files, ${g.unpushed} commits not pushed. ${g.gate ? `Last gate: ${g.gate.ok ? 'passed' : 'failed'}, ${new Date(g.gate.at).toLocaleString()}` : 'No gate run recorded yet'}`)));
     b.append(line('Global rules', `${num(L.global)} words, limit ${L.limit}`, btn('Open', () => open('cat', L.groups[0]?.title || 'Session'))));
     for (const e of all.filter((x) => x.words && ((x.when === 'start' && x.type !== 'Rule' && x.type !== 'Generated copy') || (S.proj && x.type === 'Project file' && x.when === 'project')))) b.append(line(e.name, `${e.place}, ${num(e.words)} words`, btn('Open', () => open('type', e.type, e.id))));
@@ -326,6 +326,8 @@ const V = {
   clean(m) {
     m.append(title('Clean up', S.proj ? `What can go in ${S.proj}, and old kit files.` : 'Pick a project at the top. Nothing is ticked for you.'));
     m.append(outsiders(), el('p'));
+    { const oh = L.entries.filter((e) => e.type === 'Old handoff' && (!S.proj || e.project === S.proj)), np = new Set(oh.map((e) => e.project)).size;
+      if (oh.length) m.append(card('Old handoff files', line(S.proj ? plural(oh.length, 'file') : `${plural(np, 'project')}, ${plural(oh.length, 'file')}`, 'HANDOFF, STATE and pending_work files. Each project can fold them into one short STATUS.md.', btn('Look', () => open('type', 'Old handoff')))), el('p')); }
     if (!S.proj) { m.append(card('Pick a project first', el('p', 'sub', 'Cleanup works on one project at a time, so you always know what you remove. The Work screen lists the projects that need it.'), el('div', 'btns', ''))); m.lastChild.lastChild.append(btn('Choose a project', () => pick(true), true), btn('Open Work', () => { S.tab = 'work'; S.wfs = ['clean']; draw(); })); return; }
     const box = el('div', 'halves'); m.append(box);
     wait(box, get('clean', { p: S.proj }), (d) => {

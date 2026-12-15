@@ -58,10 +58,11 @@ export function inventory({ cfg = localConfig() } = {}) {
   const add = (type, when, name, file, o = {}) => {
     if (file && secretWhy(file)) return;
     const text = o.text ?? (file && !o.noText ? readText(file).slice(0, 200000) : '');
+    let size = 0; if (o.noText && file) try { size = fs.statSync(file).size; } catch { /* gone */ }
     let mtime = 0; try { mtime = file ? fs.statSync(file).mtimeMs : 0; } catch { /* gone */ }
     // source: the kit, this computer (your own files, settings, things from outside), or one project
     const source = o.source || (file && file.startsWith(kit + path.sep) ? 'kit' : o.project && o.project !== 'mithtech-kit' ? 'project' : o.project === 'mithtech-kit' && !file?.startsWith(kit + path.sep) && type !== 'Rule' && type !== 'Lesson' ? 'project' : 'computer');
-    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', stale: o.stale || [], copy: o.copy || '', key: o.key || '', skill: o.skill || '', source, mtime, text });
+    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: o.noText ? Math.round(size / 6) : words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', nested: !!o.nested, stale: o.stale || [], copy: o.copy || '', key: o.key || '', skill: o.skill || '', source, mtime, text });
   };
 
   // kit rules and lessons, by category
@@ -131,7 +132,7 @@ export function inventory({ cfg = localConfig() } = {}) {
   const walk = (dir, depth) => {
     for (const e of ls(dir)) {
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) { if (depth < 7 && !e.isSymbolicLink() && !SKIP.has(e.name) && !/worktrees$/.test(e.name)) walk(p, depth + 1); continue; }
+      if (e.isDirectory()) { if (depth < 7 && !e.isSymbolicLink() && !SKIP.has(e.name) && !/worktrees$/.test(e.name) && !/^_?archived?(_apps)?([-_].*)?$/i.test(e.name)) walk(p, depth + 1); continue; }
       if (p === path.join(root, 'CLAUDE.md') || listed.has(p)) continue;
       const rel = show(p), pr = owner(show(dir)), o = { project: pr, edit: true, source: 'project' }, inKit = p.startsWith(kit + path.sep);
       if (inKit) continue;
@@ -145,12 +146,15 @@ export function inventory({ cfg = localConfig() } = {}) {
       else if (/\/\.claude\/gate$/.test(rel)) add('Test gate', 'machine', pr, p, { ...o, by: 'gate.mjs' });
       else if (/\/\.githooks\/|\/\.husky\/[^_.]/.test(rel)) add('Hook', 'machine', `Git: ${e.name} (${pr})`, p, { ...o, edit: false, by: 'git' });
       else if (e.name === '.mcp.json') mcp(readJSON(p, {}).mcpServers, p, 'Only in this project.', pr);
-      else if (e.name === 'STATUS.md') add('Status', 'state', rel, p, o);
+      else if (e.name === 'STATUS.md') add('Status', 'state', rel, p, { ...o, nested: show(dir) !== pr });
       else if (/^(HANDOFF|STATE)\.md$/.test(e.name) || /\/pending_work\/.*\.md$/.test(rel)) add('Old handoff', 'state', rel, p, o);
-      else if (/docs\/programs\/[^/]+\/(plan\.md|briefs\/.*\.md)$/.test(rel)) add('Plan or brief', 'state', rel, p, { ...o, edit: false, note: 'Work notes of a program.' });
+      else if (/docs\/programs\/[^/]+\/(plan\.md|briefs\/.*\.md)$/.test(rel)) add('Plan or brief', 'state', rel, p, { ...o, edit: false, noText: true, note: 'Work notes of a program. Open the file to read it.' });
     }
   };
   if (root) walk(root, 0);
+  const same = new Map();
+  for (const e of out) if (e.source === 'project' && /^(Project file|Other AI tools)$/.test(e.type) && e.words > 50) { const k = hash(e.text); (same.get(k) || same.set(k, []).get(k)).push(e); }
+  for (const l of same.values()) if (new Set(l.map((e) => e.project)).size > 1) for (const e of l) Object.assign(e, { edit: false, template: l.length, note: `The same file is in ${l.length} places: a copy of a template. Change it where it comes from, not here.` });
   return { entries: out, projects, root, source: src, show };
 }
 
@@ -165,7 +169,8 @@ export function problems(inv) {
   const seen = new Map(); // sentence -> first place it was found, for "Twice"
   for (const e of inv.entries) {
     for (const why of e.stale || []) out.push({ kind: 'Out of date', id: e.id, text: why, save: 0 });
-    if (!['Project file', 'Path rule', 'Memory', 'Other AI tools'].includes(e.type)) { if (e.type === 'Status' && e.text.trimEnd().split('\n').length > 40) out.push({ kind: 'Too long', id: e.id, text: `${e.text.trimEnd().split('\n').length} lines; about 30 is the aim`, save: 0 }); continue; }
+    if (e.template) continue; // a template copy is changed at its source (E09)
+    if (!['Project file', 'Path rule', 'Memory', 'Other AI tools'].includes(e.type)) { if (e.type === 'Status' && !e.nested && e.text.trimEnd().split('\n').length > 40) out.push({ kind: 'Too long', id: e.id, text: `${e.text.trimEnd().split('\n').length} lines; about 30 is the aim`, save: 0 }); continue; }
     const at = e.text.split('\n'); let inKit = false;
     at.forEach((l, i) => {
       // the kit's own block in a CLAUDE.md is generated: never a problem to fix there
