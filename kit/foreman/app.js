@@ -21,6 +21,9 @@ const field = (label, v, rows, code) => { const l = el('label'), a = el(rows ? '
 const wc = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 
 const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
+// the menu, in groups; a number beside a screen says how much waits there
+const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['use']], ['Upkeep', ['tools', 'clean']]];
+const COUNT = {};
 const WHEN = { start: 'Every session', project: 'In that project', needed: 'When needed', machine: 'Enforced, not read', state: 'Work notes' };
 const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['when', 'When Claude reads it'], ['topic', 'Topic'], ['project', 'Project'], ['problem', 'Problems']];
 const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
@@ -83,7 +86,9 @@ const V = {
         box.replaceChildren();
         const sum = el('div', 'effects four'); for (const [h, v, f] of [['Active this week', plural(P2.filter((p) => Date.now() - new Date(p.last?.at || 0) < 6048e5).length, 'project'), 'all'], ['Wait for you', plural(P2.filter(need).length, 'project'), 'need'], ['Not committed or pushed', plural(P2.filter(open).length, 'project'), 'open'], ['Need cleanup', `${plural(P2.filter(dirty).length, 'project')}, ${plural(P2.reduce((n, p) => n + p.worktrees.length, 0), 'worktree')}`, 'clean']]) { const b = el('button', 'stat'); b.type = 'button'; b.append(el('small', '', h), el('b', '', v)); b.onclick = () => { S.wf = f; draw2(); }; sum.append(b); }
         const seg = el('div', 'seg'); for (const [id, n, f] of F) { const b = el('button', '', `${n} (${P2.filter(f).length})`); b.type = 'button'; b.setAttribute('aria-pressed', String(S.wf === id)); b.onclick = () => { S.wf = id; draw2(); }; seg.append(b); }
-        box.append(sum, seg); const g = el('div', 'halves'), all = P2.filter(F.find((x) => x[0] === S.wf)[2]), still = all.filter(quiet), l = S.quiet ? all : all.filter((p) => !quiet(p));
+        const fq = el('input', 'field find'); fq.type = 'search'; fq.placeholder = 'Find a project'; fq.setAttribute('aria-label', 'Find a project'); fq.value = S.wq || ''; fq.oninput = () => { S.wq = fq.value; clearTimeout(fq.t); fq.t = setTimeout(() => { draw2(); const n = box.querySelector('.find'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 200); };
+        const named = (p) => !S.wq || `${p.name} ${p.place}`.toLowerCase().includes(S.wq.trim().toLowerCase());
+        box.append(sum, seg, fq); const g = el('div', 'halves'), all = P2.filter(F.find((x) => x[0] === S.wf)[2]).filter(named), still = all.filter(quiet), l = S.quiet || S.wq ? all : all.filter((p) => !quiet(p));
         if (!l.length) box.append(el('p', 'sub', 'No project here.'));
         for (const p of l) {
           const c = el('section', 'card'), h = el('div', 'meta'); c.append(el('h2', '', p.name), el('span', 'path', p.place));
@@ -102,7 +107,7 @@ const V = {
           c.append(b); g.append(c);
         }
         box.append(g);
-        if (still.length && !S.quiet) box.append(btn(`Show ${plural(still.length, 'quiet project')}: nothing open, no work for 30 days`, () => { S.quiet = true; draw2(); }));
+        if (still.length && !S.quiet && !S.wq) box.append(btn(`Show ${plural(still.length, 'quiet project')}: nothing open, no work for 30 days`, () => { S.quiet = true; draw2(); }));
         if (d.outside) box.append(el('p', 'sub', `${plural(d.outside, 'project')} outside your coding folder came from Claude's session records.`));
       }; draw2();
     });
@@ -294,7 +299,20 @@ function editor(d, g, e, t, saved, back) {
 }
 
 // ---------- frame ----------
-function frame() { $('tabs').replaceChildren(...TABS.map(([id, n]) => { const b = el('button', '', n); b.type = 'button'; if (S.tab === id) b.setAttribute('aria-current', 'page'); b.onclick = () => { S.tab = id; S.mode = ''; draw(); scrollTo(0, 0); }; return b; })); $('proj').textContent = `${S.proj || 'All projects'} ▾`; }
+function frame() {
+  const name = Object.fromEntries(TABS), go = (id) => () => { S.tab = id; S.mode = ''; draw(); scrollTo(0, 0); };
+  $('tabs').replaceChildren(...MENU.flatMap(([h, ids]) => [el('h3', '', h), ...ids.map((id) => { const b = el('button', '', name[id]); b.type = 'button'; if (COUNT[id]) b.append(el('span', 'badge', num(COUNT[id]))); if (S.tab === id) b.setAttribute('aria-current', 'page'); b.onclick = go(id); return b; })]));
+  $('proj').textContent = `${S.proj || 'All projects'} ▾`;
+  // each screen has its own address, so Back and a saved link work
+  const h = `#${S.tab}${S.proj ? `/${encodeURIComponent(S.proj)}` : ''}`; if (location.hash !== h) history[location.hash ? 'pushState' : 'replaceState'](null, '', h);
+}
+function counts() {
+  COUNT.list = P.items.length;
+  get('suggestions').then(({ items }) => { COUNT.sug = items.filter((x) => x.state === 'new').length; frame(); }, () => {});
+  get('work').then((d) => { COUNT.work = d.projects.filter((p) => p.ask.length || p.programs.some((g) => g.waiting.length || g.questions)).length; frame(); }, () => {});
+}
+const fromHash = () => { const [t, p] = location.hash.slice(1).split('/'); if (TABS.some(([id]) => id === t)) S.tab = t; S.proj = p && st?.projects.includes(decodeURIComponent(p)) ? decodeURIComponent(p) : (p ? S.proj : ''); };
+window.addEventListener('popstate', () => { fromHash(); S.mode = ''; draw(); });
 async function draw() { frame(); const y = document.querySelector('.places')?.scrollTop, m = $('main'), n = el('div'); m.replaceChildren(n); V[S.tab](n); const p = document.querySelector('.places'); if (p && y) p.scrollTop = y; }
 function choices() { const q = $('pf').value.trim().toLowerCase(), l = ['', ...st.projects].filter((p) => !q || p.toLowerCase().includes(q)); $('pl').replaceChildren(...l.map((p) => { const i = el('li'), b = el('button', '', p || 'All projects'); b.type = 'button'; b.onclick = () => { S.proj = p; S.sel = null; S.mode = ''; pick(false); draw(); }; i.append(b); return i; })); if (!l.length) $('pl').append(el('li', 'sub', 'No project with that name.')); }
 function pick(v) { $('pop').hidden = !v; $('proj').setAttribute('aria-expanded', String(v)); if (v) { $('pf').value = ''; choices(); $('pf').focus(); } }
@@ -303,5 +321,5 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pick(false
 document.addEventListener('click', (e) => { if (!e.target.closest('.pick') && !e.target.closest('main')) pick(false); });
 let qT; $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(async () => { const q = $('q').value.trim(); try { S.hits = q ? new Set((await get('search', { q })).ids) : null; } catch (e) { return say(e.message); } if (q) { S.tab = 'list'; S.at = ''; } S.sel = null; S.mode = ''; return draw(); }, 250); };
 $('fresh').onclick = async () => { $('fresh').disabled = true; S.wfresh = 1; try { await load(true); await draw(); say('Read again.'); } catch (e) { say(e.message); } $('fresh').disabled = false; };
-if (!DEMO && location.search) history.replaceState(null, '', '/');
-load().then(draw, (e) => { $('main').replaceChildren(el('p', 'sub', e.message)); });
+if (!DEMO && location.search) history.replaceState(null, '', `/${location.hash}`);
+load().then(() => { fromHash(); counts(); return draw(); }, (e) => { $('main').replaceChildren(el('p', 'sub', e.message)); });

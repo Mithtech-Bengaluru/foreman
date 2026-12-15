@@ -16,8 +16,8 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } td, th { text
 </style>
 </head>
 <body>
-<header><div class="top"><span class="brand">Foreman</span><button class="soft" type="button">All projects ▾</button><input class="field" id="q" type="search" placeholder="Search all instructions" aria-label="Search"></div><nav id="tabs"></nav></header>
-<main id="main"></main>
+<header><div class="top"><span class="brand">Foreman</span><button class="soft" id="proj" type="button">All projects ▾</button><input class="field" id="q" type="search" placeholder="Search all instructions" aria-label="Search"></div></header>
+<div class="shell"><nav id="tabs" aria-label="Screens"></nav><main id="main"></main></div>
 <div id="say" role="status" hidden></div>
 <script>
 'use strict';
@@ -30,13 +30,15 @@ const tag = (x, k) => el('span', `tag ${k || ''}`, x);
 const sel = (label, opts) => { const s = el('select', 'field small'); s.setAttribute('aria-label', label); for (const o of opts) s.append(el('option', '', o)); return s; };
 const table = (head, rows) => { const t = el('table'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(typeof c === 'string' ? document.createTextNode(c) : c); tr.append(td); } t.append(tr); } return t; };
 const S = { tab: 'list', src: 'Projects', type: 'Project file', fix: false };
-const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['reads', 'What Claude reads here'], ['sug', 'Suggestions'], ['ai', 'AI and models'], ['stats', 'Analytics'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
+const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['reads', 'What Claude reads here'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['stats', 'Analytics'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
 const SOURCES = {
   Kit: [['Rule', 97], ['Lesson', 173], ['Skill', 14], ['Command', 3], ['Agent', 6], ['Recipe', 11], ['Template', 11], ['Hook', 1]],
   'This computer': [['Your global instructions', 1], ['Permission', 3], ['Hook', 4], ['Skill from outside', 37], ['Plugin', 3], ['MCP server', 3], ['Scheduled task', 3], ['Setting', 2]],
   Projects: [['Project file', 42], ['Memory', 337], ['Path rule', 10], ['Skill', 4], ['Other AI tools', 50], ['Status', 20], ['Old handoff', 366], ['Plan or brief', 2015]],
 };
-const draw = () => { $('tabs').replaceChildren(...TABS.map(([id, n]) => { const x = el('button', '', n); x.type = 'button'; if (S.tab === id) x.setAttribute('aria-current', 'page'); x.onclick = () => { S.tab = id; draw(); }; return x; })); const m = $('main'); m.replaceChildren(); (V[S.tab] || V.other)(m); };
+const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'reads', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['stats', 'use']], ['Upkeep', ['tools', 'clean']]], COUNT = { work: 1, list: 27, sug: 7 };
+const draw = () => { const name = Object.fromEntries(TABS); $('tabs').replaceChildren(...MENU.flatMap(([h, ids]) => [el('h3', '', h), ...ids.map((id) => { const x = el('button', '', name[id]); x.type = 'button'; if (COUNT[id]) x.append(el('span', 'badge', String(COUNT[id]))); if (S.tab === id) x.setAttribute('aria-current', 'page'); x.onclick = () => { S.tab = id; location.hash = id; draw(); scrollTo(0, 0); }; return x; })])); const m = $('main'); m.replaceChildren(); (V[S.tab] || V.other)(m); };
+window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.some(([id]) => id === t) && t !== S.tab) { S.tab = t; draw(); } });
 
 const V = {
   other(m) { m.append(el('h1', '', 'Unchanged screen'), el('p', 'sub', 'This wireframe shows Instructions, What Claude reads here and Analytics.')); },
@@ -110,6 +112,7 @@ const TYPE = {
   'MCP server'(d) { d.append(card('MCP servers and plugins', table(['Name', 'Tools', 'From', 'On', ''], [['infisical', '6', 'Every project', '✓', b('Remove')], ['minimax', '9', 'Kit', '✓', ''], ['pyright-lsp', '1', 'Plugin, claude-plugins-official', '✓', b('Remove')]]))); },
   Plugin(d) { TYPE['MCP server'](d); },
 };
+if (TABS.some(([id]) => id === location.hash.slice(1))) S.tab = location.hash.slice(1);
 draw();
 </script>
 </body>
