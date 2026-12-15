@@ -15,6 +15,7 @@
 - Guard: a package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
 - `git ship` trusts a stale local `origin/HEAD`.
 - Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
+- Owner, not approved yet: loosen checks for local development. No backup check before a dev-site migration (first name the local sites with real data), no question for a local Medusa migration, stopping or removing local containers, `offload down` without `--workspace`, writes in the own Kubernetes dev namespace, or dev-only packages; "name the site" for a site in a variable; full run per unit for money and permissions; disk floor 30 GB. Recommended: all of these, and keep the clean-up question.
 
 ## Decided
 - 2026-11-18: the guard does not block or ask on plain pushes to main. The rule text needs the yes.
