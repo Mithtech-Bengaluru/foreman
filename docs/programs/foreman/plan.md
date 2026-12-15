@@ -23,7 +23,11 @@ Saved 2026-12-15. Foreman is the kit's app: one product, one repo, one install (
 4. Cleanup across all projects at once: a list first, removal per project.
 5. Suggestions from other computers, only if the owner turns sharing on. Never through this repo: it is public.
 6. A desktop shortcut or a simple start command for people who do not use a terminal.
-7. Not tested: Windows, Linux, `dev-sync.mjs` on a real site (only `--dry-run`), phones and narrow windows, keyboard-only use.
+7. From the owner's earlier brief on the other Mac (2026-12-15, "instructions manager", now part of Foreman):
+   - Flag generated copies that differ from their source: the kit block in the global CLAUDE.md, RULES.md, the rule blocks in skills (`rules.mjs --check` finds them), and an installed kit that is older than the source.
+   - Flag the same instruction in two places when neither is a kit rule, for example two project files or a memory and a project file. `problems()` compares with kit rules only.
+   - List STATE files beside HANDOFF and STATUS files.
+8. Not tested: Windows, Linux, `dev-sync.mjs` on a real site (only `--dry-run`), phones and narrow windows, keyboard-only use.
 
 ## Overlaps to settle (check each before cutting)
 | Overlap | Suggested owner |
