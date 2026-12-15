@@ -196,6 +196,7 @@ function benchSite({ w, dir }, cfg) {
   const isDev = site && (rx(R.devSitePattern).test(site) || (cfg.devSites || []).includes(site));
   if (sub === 'migrate') {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
+    if (/[$%]/.test(site)) return deny(`write the site name in the command itself; the guard cannot see what ${site} holds`);
     if (!isDev) return deny(`migrate on non-dev site ${site} is blocked (rule F22)`);
     const age = backupAgeMin(dir, site);
     const limit = R.backupFreshMinutes || 30;

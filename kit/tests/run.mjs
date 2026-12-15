@@ -54,6 +54,7 @@ t('edit contract blocked', tool('Write', path.join(repo, 'contracts', 'api.md'),
 t('edit task status allowed', tool('Write', path.join(repo, '.claude', 'tasks', 's', 'questions.md'), repo).code === 0);
 t('edit vendored blocked', tool('Edit', path.join(repo, 'apps', 'erpnext', 'erpnext', 'x.py'), repo).code === 2);
 t('edit node_modules blocked', tool('Edit', path.join(tmp, 'p', 'node_modules', 'a', 'i.js')).code === 2);
+t('migrate with the site in a variable asks for the name', (() => { const r = bash('bench --site $SITE migrate'); return r.code === 2 && /write the site name/.test(r.err) && !/non-dev/.test(r.err); })());
 t('migrate prod site blocked', bash('bench --site erp.example.com migrate').code === 2);
 t('migrate dev site allowed', bash('bench --site test.localhost migrate').code === 0);
 // v1.0.1: quoted text is data; the real command structure decides

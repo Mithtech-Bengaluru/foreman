@@ -18,6 +18,7 @@ Developer tools, steps 2 and 3. The kit does the work, so no other repo is edite
 - `typecheck.mjs`: quick type check with TypeScript 7. `screens.mjs`: compares screens with approved images (light, dark, phone) and lists only the changes.
 - Fewer false blocks: here-docs, quoted text and file names no longer count as nested shell commands; a search pattern that holds `env` is no environment dump. Swap alone no longer holds back workers; it counts only with under 30 percent memory free.
 - Overlaps removed (owner, 2026-12-15), same duties: how to test is in `worker.md` and the brief, how to check in `checker.md`, stack gate commands in `gate.mjs` (now also Go and Flutter), cleanup steps in the cleanup agent. N03, O01, R02, F22, P02, P09 shortened. R04 retired: the install caps Cargo at 4 build jobs. `tidy` uses Knip for JS repos.
+- Fixed: a site name in a variable (`$SITE`) was refused as "non-dev"; the guard now says to write the name. `git ship` reads the default branch from the server.
 - Fixed: `install.mjs --dry-run` updated the plugin for real. It now calls no plugin command.
 
 ## 2.5.0

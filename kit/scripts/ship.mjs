@@ -82,6 +82,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const info = repoInfo(process.cwd());
   if (!info) die('not inside a git repo');
   const top = info.dir;
+  // the default branch may have changed on the server since this clone was made
+  if (!has('--dry-run')) g(top, 'remote', 'set-head', 'origin', '--auto');
   const main = g(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').out.replace(/^origin\//, '') || 'main';
   const branch = info.branch;
   const dry = has('--dry-run');
