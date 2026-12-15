@@ -42,7 +42,7 @@ table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid var
     <h2>1. All instructions</h2>
     <p>The start screen. Pick a place on the left, an instruction in the middle, and read it on the right.</p>
     <div class="frame">
-      <div class="bar"><b>Kit manager</b><span class="btn main">Instructions</span><span class="btn">Problems (14)</span><span class="btn">Tools</span><span class="btn">Scripts</span><span class="btn">Cleanup</span><span class="in">Search all text</span></div>
+      <div class="bar"><b>Kit manager</b><span class="btn">Project: All ▾</span><span class="btn main">Instructions</span><span class="btn">Problems (14)</span><span class="btn">Tools</span><span class="btn">Scripts</span><span class="btn">Cleanup</span><span class="in">Search all text</span></div>
       <div class="bar"><span>Every session loads <b>731 words</b> from the kit, plus this project's file</span><span class="tag">Loads: always</span><span class="tag">Loads: when needed</span><span class="tag">Enforced by a hook</span><span class="tag">Has a problem</span></div>
       <div class="cols">
         <div class="box nav">
@@ -100,6 +100,40 @@ table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid var
       <tr><th>Left out</th><td>Copies in worktrees, old versions and backups are counted, not listed. Secret files are never listed. Repo documentation shows only when an instruction points to it.</td></tr>
       <tr><th>New places</th><td>The list of places is one small file in the kit, so a new one is added in one line. The page also reports instruction-like files it finds outside the known places.</td></tr>
       <tr><th>Other computers</th><td>Shows this computer only. The Mac mini has its own page.</td></tr>
+    </table>
+  </section>
+
+  <section class="page">
+    <h2>1b. One project</h2>
+    <p>Pick a project at the top, and every screen shows only that project. This view answers "what does Claude read when I work here?"</p>
+    <div class="frame">
+      <div class="bar"><b>Kit manager</b><span class="btn">Project: example-app ▾</span><span class="btn main">Instructions</span><span class="btn">Problems (3)</span><span class="btn">Tools</span><span class="btn">Scripts</span><span class="btn">Cleanup</span><span class="btn">Open folder</span><span class="btn">Open in Claude</span></div>
+      <div class="cols">
+        <div class="box nav">
+          <h3>Read at the start, 2,140 words</h3>
+          <div class="on"><span>Global rules</span><span>731</span></div>
+          <div><span>Coding folder file</span><span>640</span></div>
+          <div><span>Project CLAUDE.md</span><span>485</span></div>
+          <div><span>STATUS.md</span><span>284</span></div>
+          <h3>Read when needed</h3>
+          <div><span>Skill: frappe-dev</span><span>810</span></div>
+          <div><span>Path rules</span><span>2 files</span></div>
+          <div><span>Project skills</span><span>1</span></div>
+          <div><span>Memories</span><span>12</span></div>
+          <h3>Enforced here</h3>
+          <div><span>Test gate</span><span>worked out</span></div>
+          <div><span>Permissions</span><span>4 of its own</span></div>
+          <div><span>Third-party code list</span><span>yes</span></div>
+        </div>
+        <div class="box"><h3>Global rules, 731 words</h3><p>The text opens here, as in screen 1.</p></div>
+        <div class="box"><h3>This project</h3><p class="muted">Branch main, 2 commits not pushed<br>Last gate: passed, yesterday<br>Merged branches: 1<br>Old handoff file: yes</p><span class="btn">Run the gate</span> <span class="btn">Clean up here</span></div>
+      </div>
+    </div>
+    <table>
+      <tr><th>Steps</th><td>Pick a project by typing part of its name. The page remembers the last one. "All" goes back to the whole computer.</td></tr>
+      <tr><th>Which projects</th><td>Every git repo in your coding folder, the apps inside the Frappe bench included. "Add a folder" covers one that lives elsewhere.</td></tr>
+      <tr><th>Word counts</th><td>What the files hold. Claude's own built-in text and connector instructions come on top and are not counted.</td></tr>
+      <tr><th>Errors</th><td>A project on a drive that is not connected shows as "not available".</td></tr>
     </table>
   </section>
 
@@ -163,9 +197,9 @@ Every push needs the user's yes…</pre></div>
 
   <section class="page">
     <h2>5. Scripts</h2>
-    <p>Run the kit's scripts with a click. Pick the project first.</p>
+    <p>Run the kit's scripts with a click, in the project picked at the top.</p>
     <div class="frame">
-      <div class="bar"><b>Project</b><span class="in">mithtech-kit</span><span class="muted">Branch main, 6 commits not pushed</span></div>
+      <div class="bar"><b>Project</b><span class="btn">example-app ▾</span><span class="muted">Branch main, 6 commits not pushed</span></div>
       <div class="cols">
         <div class="box nav">
           <h3>Checks, change nothing</h3>
@@ -204,7 +238,7 @@ Every push needs the user's yes…</pre></div>
     <h2>6. Cleanup</h2>
     <p>See what can go, tick it, then remove it. Nothing is ticked for you.</p>
     <div class="frame">
-      <div class="bar"><b>Cleanup</b><span class="in">All projects</span><span class="btn">Scan</span><span class="tag">18 items, 2.4 GB</span></div>
+      <div class="bar"><b>Cleanup</b><span class="btn">Project: All ▾</span><span class="btn">Scan</span><span class="tag">18 items, 2.4 GB</span></div>
       <div class="two">
         <div class="box"><h3>Can be removed</h3>
           <div class="item">☐ <b>Merged branch: unit/forms</b><span class="muted">framith_example</span></div>
