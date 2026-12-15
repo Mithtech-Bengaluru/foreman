@@ -5,6 +5,8 @@
 // stale; `--strict` also fails on a check label that names no known hook or script.
 // Editing commands (each one regenerates everything):
 //   rules.mjs add <group> "<text>" [--why "<reason>"] [--check "<label>"] [--ref]   next free id in that group
+//   rules.mjs edit <id> [--text ".."] [--why ".."] [--check ".."]   change a rule; an empty --why or --check removes it
+//   rules.mjs rename <group> "<title>"   new title for a category; its id and file stay
 //   rules.mjs move <id> <group>      new id in the target group; the old id goes to `was` and RETIRED.md
 //   rules.mjs retire <id> "<reason>" removes the rule; its id stays reserved in RETIRED.md
 //   rules.mjs show <id>              the rule, by current id, old id (`was`) or retired id
@@ -14,7 +16,7 @@ import { KIT, REPO, readText } from '../lib/common.mjs';
 import { loadRules, saveGroup, RULES_DIR } from '../lib/rulesrc.mjs';
 
 const argv = process.argv.slice(2);
-const EDIT = ['add', 'move', 'retire', 'show'].includes(argv[0]); // `--check` after add is its label option
+const EDIT = ['add', 'edit', 'rename', 'move', 'retire', 'show'].includes(argv[0]); // `--check` after add is its label option
 const check = !EDIT && argv.includes('--check'), strict = argv.includes('--strict');
 const die = (m) => { console.error(m); process.exit(1); };
 const opt = (k) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : undefined; };
@@ -39,7 +41,7 @@ if (cmd === 'show') {
   const rt = retired()[id];
   die(rt ? `${id} is retired: ${rt}` : `no rule ${id}`);
 }
-if (cmd === 'add' || cmd === 'move' || cmd === 'retire') {
+if (['add', 'edit', 'rename', 'move', 'retire'].includes(cmd)) {
   if (cmd === 'add') {
     const [, gid, text] = argv;
     const g = src.groups.find((x) => x.id === gid) || die(`no group ${gid}; groups: ${src.groups.map((x) => x.id).join(' ')}`);
@@ -48,6 +50,16 @@ if (cmd === 'add' || cmd === 'move' || cmd === 'retire') {
     for (const k of ['why', 'check']) if (opt(k)) r[k] = opt(k);
     if (argv.includes('--ref')) r.ref = true;
     g.rules.push(r); saveGroups(g); done.push(`added ${r.id} to kit/rules/${g.file}`);
+  } else if (cmd === 'edit') {
+    const hit = find(argv[1]) || die(`no rule ${argv[1]}`);
+    if (opt('text') !== undefined && !opt('text').trim()) die('a rule needs a text');
+    for (const k of ['text', 'why', 'check']) { const v = opt(k); if (v === undefined) continue; if (v.trim()) hit.r[k] = v.trim().replace(/\s+/g, ' '); else delete hit.r[k]; }
+    if (/^(#|- [a-z]+: )/.test(hit.r.text)) die('a rule text cannot start like a heading or a key line');
+    saveGroups(hit.g); done.push(`changed ${hit.r.id} in kit/rules/${hit.g.file}`);
+  } else if (cmd === 'rename') {
+    const g = src.groups.find((x) => x.id === argv[1]) || die(`no group ${argv[1]}`), title = String(argv[2] || '').replace(/\s+/g, ' ').trim();
+    if (!title) die('usage: rules.mjs rename <group> "<title>"');
+    g.title = title; saveGroups(g); done.push(`renamed ${g.id} to ${title}`);
   } else if (cmd === 'move') {
     const [, id, gid] = argv;
     const hit = find(id) || die(`no rule ${id}`);
@@ -84,7 +96,7 @@ for (const g of src.groups) for (const r of g.rules) if (r.check) for (const par
   const name = Object.keys(ENFORCERS).find((k) => p === k || p.startsWith(k + ' '));
   if (!name || (ENFORCERS[name] && !fs.existsSync(path.join(KIT, ENFORCERS[name])))) unknown.push(`${r.id}: "${part.trim()}"`);
 }
-if (unknown.length) { const m = `check labels with no known enforcer: ${unknown.join(', ')}`; if (strict) die(m); else if (!cmd || cmd === 'add' || cmd === 'move' || cmd === 'retire') console.error(`warning: ${m}`); }
+if (unknown.length) { const m = `check labels with no known enforcer: ${unknown.join(', ')}`; if (strict) die(m); else if (cmd !== 'show') console.error(`warning: ${m}`); }
 
 const md = [
   '# Mithtech development rules',

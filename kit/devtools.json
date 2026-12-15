@@ -1,15 +1,15 @@
 {
-  "_doc": "Developer tools the kit installs (owner's choice, 2026-12-15). mac: Homebrew; win: winget id; npm, cargo, uv: name@version. needs: skip when that command is missing. Opt out on one computer with `tools: false` or `toolsExclude: [\"id\"]` in ~/.claude/mithtech-kit.local.json.",
+  "_doc": "Developer tools the kit installs (owner's choice, 2026-12-15). mac: Homebrew; win: winget id; npm, cargo, uv: name@version. Linux uses Homebrew when it is installed, else uv or cargo. needs: skip when that command is missing. Opt out on one computer with `tools: false` or `toolsExclude: [\"id\"]` in ~/.claude/mithtech-kit.local.json.",
   "tools": [
-    { "id": "mergiraf", "bin": "mergiraf", "mac": "mergiraf", "win": "Mergiraf.Mergiraf" },
-    { "id": "ast-grep", "bin": "ast-grep", "mac": "ast-grep", "win": "ast-grep.ast-grep" },
+    { "id": "mergiraf", "bin": "mergiraf", "mac": "mergiraf", "win": "Mergiraf.Mergiraf", "cargo": "mergiraf@0.20.0" },
+    { "id": "ast-grep", "bin": "ast-grep", "mac": "ast-grep", "win": "ast-grep.ast-grep", "cargo": "ast-grep@0.51.3" },
     { "id": "gitleaks", "bin": "gitleaks", "mac": "gitleaks", "win": "Gitleaks.Gitleaks" },
-    { "id": "ruff", "bin": "ruff", "mac": "ruff", "win": "astral-sh.ruff" },
+    { "id": "ruff", "bin": "ruff", "mac": "ruff", "win": "astral-sh.ruff", "uv": "ruff@0.17.7" },
     { "id": "osv-scanner", "bin": "osv-scanner", "mac": "osv-scanner", "win": "Google.OSVScanner" },
     { "id": "restic", "bin": "restic", "mac": "restic", "win": "restic.restic" },
     { "id": "uv", "bin": "uv", "win": "astral-sh.uv" },
     { "id": "semgrep", "bin": "semgrep", "mac": "semgrep", "uv": "semgrep@1.189.0" },
-    { "id": "sccache", "bin": "sccache", "mac": "sccache", "win": "Mozilla.sccache", "needs": "cargo" },
+    { "id": "sccache", "bin": "sccache", "mac": "sccache", "win": "Mozilla.sccache", "cargo": "sccache@0.19.0", "needs": "cargo" },
     { "id": "cargo-nextest", "bin": "cargo-nextest", "mac": "cargo-nextest", "cargo": "cargo-nextest@0.9.152", "needs": "cargo" },
     { "id": "cargo-sweep", "bin": "cargo-sweep", "mac": "cargo-sweep", "cargo": "cargo-sweep@0.8.0", "needs": "cargo" },
     { "id": "pyright", "bin": "pyright-langserver", "npm": "pyright@1.1.414" },
@@ -20,6 +20,7 @@
     { "id": "playwright", "npm": "@playwright/test@1.66.0" }
   ],
   "typescript7": "7.0.2",
+  "tonaldepth": "0.3.0-alpha.3",
   "plugins": ["typescript-lsp", "pyright-lsp"],
   "semgrepRules": { "url": "https://github.com/frappe/semgrep-rules", "commit": "81a6e3d47a328249e8ddf04c586e493dd5553002" },
   "mergeFiles": ["js", "jsx", "mjs", "cjs", "ts", "tsx", "py", "rs", "json"]

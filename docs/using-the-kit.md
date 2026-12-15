@@ -74,6 +74,12 @@ Example requests:
 - "The invoice total is wrong when a discount is applied. Find the cause and fix it."
 - "Plan a service-contract module before you build anything."
 
+**Foreman.** This opens the kit in your browser: every instruction, suggestions for faster work, scripts, tools and cleanup. It runs on your computer only. Ctrl-C in the terminal stops it.
+
+```bash
+node ~/mithtech-kit/kit/foreman.mjs
+```
+
 ## 4. Large work
 Write `ORCHESTRATE <request>`.
 

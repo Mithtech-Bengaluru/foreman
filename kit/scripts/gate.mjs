@@ -12,12 +12,13 @@
 // The gate runs inside a machine-wide heavy slot (rule P01), so parallel sessions queue instead of overloading the machine.
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { runLogged, summary, failures } from '../lib/quiet.mjs';
+import { runLogged, runLoggedAsync, summary, failures } from '../lib/quiet.mjs';
 import { repoInfo, stampGate, freshGate, readStamp, g } from '../lib/git.mjs';
 import { acquire, release, slotCount } from '../lib/slots.mjs';
 import { findGate } from './ship.mjs';
 import fs from 'node:fs';
 import { localConfig } from '../lib/common.mjs';
+import { record } from '../lib/runs.mjs';
 import { deriveGate } from '../lib/derive.mjs';
 import { checkChanged, report } from '../lib/checks.mjs';
 
@@ -44,8 +45,20 @@ if (args.includes('--reuse')) { const at = freshGate(info.dir, gate.cmd); if (at
 const lock = process.env.MITHTECH_SLOT ? null : await acquire('heavy', { label: `gate ${info.dir.split(/[\\/]/).pop()}`, onWait: (h) => console.log(`gate: waiting for a heavy slot (${h.length}/${slotCount()} in use)`) });
 const log = path.join(info.gitDir, 'kit-gate.log');
 const opts = { cwd: info.dir, env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', MITHTECH_SLOT: lock || process.env.MITHTECH_SLOT } };
-const r = args.includes('--verbose') ? { code: spawnSync(gate.cmd, { ...opts, shell: true, stdio: 'inherit' }).status ?? 1, text: '' } : runLogged(gate.cmd, log, opts);
+async function staged(stages) {
+  let text = '', secs = 0;
+  for (const [k, stage] of stages.entries()) {
+    const rs = k ? [] : await Promise.all(stage.map((c, i) => runLoggedAsync(c, `${log}.${i}`, opts)));
+    if (k) for (const c of stage) { const x = await runLoggedAsync(c, `${log}.t`, opts); rs.push(x); if (x.code) break; }
+    text += rs.map((x, i) => `$ ${stage[i]}\n${x.text}`).join('\n'); secs += k ? rs.reduce((s, x) => s + x.secs, 0) : Math.max(0, ...rs.map((x) => x.secs));
+    const bad = rs.find((x) => x.code); fs.writeFileSync(log, text);
+    if (bad) return { code: bad.code, text: rs.filter((x) => x.code).map((x) => x.text).join('\n'), secs };
+  }
+  return { code: 0, text, secs };
+}
+const r = gate.stages && !args.includes('--verbose') ? await staged(gate.stages) : args.includes('--verbose') ? { code: spawnSync(gate.cmd, { ...opts, shell: true, stdio: 'inherit' }).status ?? 1, text: '' } : runLogged(gate.cmd, log, opts);
 release(lock);
+record({ kind: 'Full gate', project: path.basename(info.dir), what: gate.from, ok: r.code === 0, secs: r.secs || 0 });
 const where = args.includes('--verbose') ? '' : `log: ${log}`;
 if (r.code !== 0) { if (r.text) console.log(failures(r.text)); console.error(`gate: FAILED (exit ${r.code}); no pass recorded${where ? ` (${where})` : ''}`); process.exit(r.code); }
 const st = stampGate(info.dir, gate.cmd, gate.derived);

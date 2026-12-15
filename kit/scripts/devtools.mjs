@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The developer tools the kit installs, on macOS (Homebrew) and Windows (winget). The list is kit/devtools.json.
+// The developer tools the kit installs, on macOS (Homebrew), Windows (winget) and Linux (Homebrew, uv or cargo). The list is kit/devtools.json.
 //   node kit/scripts/devtools.mjs            what is set up and what is missing (changes nothing)
 //   node kit/scripts/devtools.mjs setup      install what is missing and configure git; safe to run again
 // install.mjs runs setup. A tool that fails is reported and never stops the kit install.
@@ -10,8 +10,7 @@ import { KIT, HOME, CLAUDE_DIR, IS_WIN, backup, run, exists, readText, readJSON,
 const D = readJSON(path.join(KIT, 'devtools.json')), cfg = localConfig(), setup = process.argv[2] === 'setup';
 if (process.argv[2] && !setup) { console.error('usage: devtools.mjs [setup]'); process.exit(2); }
 if (cfg.tools === false) { console.log('developer tools: turned off in the local config'); process.exit(0); }
-const MAC = process.platform === 'darwin';
-if (!MAC && !IS_WIN) { console.log('developer tools: automatic setup covers macOS and Windows; the kit works without them'); process.exit(0); }
+const MAC = process.platform === 'darwin', LINUX = !MAC && !IS_WIN;
 
 const CACHE = path.join(HOME, '.cache', 'mithtech-kit'), LONG = { timeout: 1200000, maxBuffer: 64 << 20 };
 const on = (bin) => run(IS_WIN ? 'where' : 'which', [bin]).code === 0;
@@ -27,15 +26,20 @@ for (const t of D.tools) {
   if ((cfg.toolsExclude || []).includes(t.id)) { skipped.push(`${t.id} (local config)`); continue; }
   if (t.needs && !on(t.needs)) { skipped.push(`${t.id} (no ${t.needs})`); continue; }
   if (t.npm) items.push({ n: t.npm, ok: () => npmAt(npmRoot, t.npm) || (!!t.bin && on(t.bin)), fix: () => run('npm', ['install', '-g', t.npm], LONG) });
-  else if (MAC && t.mac) items.push({ n: t.id, ok: () => brew().includes(t.mac) || on(t.bin), fix: () => run('brew', ['install', t.mac], LONG) });
+  else if (!IS_WIN && t.mac && (MAC || on('brew'))) items.push({ n: t.id, ok: () => brew().includes(t.mac) || on(t.bin), fix: () => run('brew', ['install', t.mac], LONG) });
   else if (IS_WIN && t.win) items.push({ n: t.id, ok: () => on(t.bin) || run('winget', ['list', '--id', t.win, '-e', '--accept-source-agreements'], LONG).code === 0, fix: () => run('winget', ['install', '--id', t.win, '-e', '--silent', '--accept-package-agreements', '--accept-source-agreements'], LONG) });
-  else if (IS_WIN && t.cargo) items.push({ n: t.id, ok: () => on(t.bin), fix: () => run('cargo', ['install', '--locked', t.cargo], LONG) });
-  else if (IS_WIN && t.uv) items.push({ n: t.id, ok: () => on(t.bin), fix: () => run('uv', ['tool', 'install', t.uv.replace('@', '==')], LONG) });
+  else if (!MAC && t.uv && on('uv')) items.push({ n: t.id, ok: () => on(t.bin), fix: () => run('uv', ['tool', 'install', t.uv.replace('@', '==')], LONG) });
+  else if (!MAC && t.cargo && on('cargo')) items.push({ n: t.id, ok: () => on(t.bin), fix: () => run('cargo', ['install', '--locked', t.cargo], LONG) });
+  else if (LINUX && on(t.bin)) items.push({ n: t.id, ok: () => true });
+  else if (!MAC) skipped.push(`${t.id} (${LINUX ? 'needs Homebrew, uv or cargo' : `needs ${t.uv ? 'uv' : 'cargo'}; run the install again`})`);
 }
 // TypeScript 7 in a folder of its own: the language server needs version 5 as the global one (typecheck.mjs uses 7)
 const TS7 = path.join(CACHE, 'ts7');
 items.push({ n: `TypeScript ${D.typescript7} (fast type checks)`, ok: () => npmAt(path.join(TS7, 'node_modules'), `typescript@${D.typescript7}`), fix: () => { fs.mkdirSync(TS7, { recursive: true }); return run('npm', ['install', '--prefix', TS7, '--no-audit', '--no-fund', `typescript@${D.typescript7}`], LONG); } });
-const PW = process.env.PLAYWRIGHT_BROWSERS_PATH || (MAC ? path.join(HOME, 'Library', 'Caches', 'ms-playwright') : path.join(process.env.LOCALAPPDATA || HOME, 'ms-playwright'));
+// the look of Foreman; from Mithtech's private registry, so it needs the registry login. Without it Foreman looks plain
+const TD = path.join(CACHE, 'tonaldepth');
+items.push({ n: `TonalDepth ${D.tonaldepth} (look of Foreman)`, ok: () => npmAt(path.join(TD, 'node_modules'), `@mithtech-bengaluru/tonaldepth-core@${D.tonaldepth}`), fix: () => { fs.mkdirSync(TD, { recursive: true }); return run('npm', ['install', '--prefix', TD, '--no-audit', '--no-fund', '--ignore-scripts', `@mithtech-bengaluru/tonaldepth-core@${D.tonaldepth}`], LONG); } });
+const PW = process.env.PLAYWRIGHT_BROWSERS_PATH || (MAC ? path.join(HOME, 'Library', 'Caches', 'ms-playwright') : LINUX ? path.join(HOME, '.cache', 'ms-playwright') : path.join(process.env.LOCALAPPDATA || HOME, 'ms-playwright'));
 if (!(cfg.toolsExclude || []).includes('playwright')) items.push({ n: 'Playwright browser (Chromium)', ok: () => { const want = (readJSON(path.join(npmRoot, '@playwright', 'test', 'node_modules', 'playwright-core', 'browsers.json')) || readJSON(path.join(npmRoot, 'playwright-core', 'browsers.json')) || { browsers: [] }).browsers.find((b) => b.name === 'chromium-headless-shell'); return !!want && exists(path.join(PW, `chromium_headless_shell-${want.revision}`)); }, fix: () => run('playwright', ['install', '--only-shell', 'chromium'], LONG) });
 const RULES = path.join(CACHE, 'semgrep-frappe');
 items.push({ n: 'Semgrep rules for Frappe', ok: () => exists(RULES) && run('git', ['-C', RULES, 'rev-parse', 'HEAD']).out === D.semgrepRules.commit, fix: () => { if (!exists(RULES)) { fs.mkdirSync(CACHE, { recursive: true }); run('git', ['clone', '--quiet', D.semgrepRules.url, RULES], LONG); } else run('git', ['-C', RULES, 'fetch', '--quiet'], LONG); return run('git', ['-C', RULES, 'checkout', '--quiet', '--detach', D.semgrepRules.commit]); } });

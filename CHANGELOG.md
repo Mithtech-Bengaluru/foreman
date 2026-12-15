@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Foreman, first version (`node kit/foreman.mjs`): see, sort, search and edit every instruction of a computer, with suggestions, workflow, time and tokens, scripts, tools and cleanup in the browser. Answers only to this computer, with a key per start. Command `/mithtech:suggest` adds suggestions.
+- `test-changed.mjs`: runners side by side, one app setup for several Frappe modules, no second run on the same code (`--again`), `--failfast`. Worked-out gates run lint and types first, side by side.
+- `dev-sync.mjs`: loads changed Frappe documents and fixtures into a dev site without a full migrate.
+- `rules.mjs edit` and `rename`. `tidy.mjs --json` and `--pick`. Developer tools on Linux (Homebrew, uv or cargo).
+
 ## 2.6.1
 - `clean-install.py` (macOS, Linux, Windows; Python standard library only): removes an old kit and installs the current one. It previews first, asks once, keeps copies in `~/.claude/mithtech-kit-old`, and keeps your own rules, memories and local settings. Old kit folders with unsaved or unpushed work stay.
 - `tidy.mjs --apply`: cleans without Claude, so without tokens. It asks y/n for merged work, build folders, old Rust builds and old kit copies, and runs only in a terminal. New area `kit`.

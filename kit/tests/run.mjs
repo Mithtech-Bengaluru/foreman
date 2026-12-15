@@ -501,10 +501,48 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
     t('tidy --merged removes merged work, keeps what is in use, unsaved or secret', branches() === 'busy,dirty,fresh,fresh2,main,open,secret' && fs.existsSync(wt('fresh')) && /in use, kept: busy/.test(m.stdout) && m.stdout.trim().split('\n').length === 1, branches() + m.stdout + m.stderr);
     gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'busy'); done('merged'); done('clean'); gg('worktree', 'add', '-q', wt('clean'), 'clean');
   } else { gg('worktree', 'remove', wt('free')); gg('worktree', 'remove', wt('busy')); gg('branch', '-d', 'm1', 'free', 'busy'); }
+  { // Foreman's way: a list with ids, then only the picked ids
+    done('picked'); const tj = (a, input) => JSON.parse(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), ...a, '--dir', tr], { env: { ...env, CLAUDE_CONFIG_DIR: home }, input, encoding: 'utf8' }).stdout);
+    const it = tj(['--json']).items.find((x) => x.name === 'picked'), r = tj(['--pick'], `${it.id}\n000000000000`);
+    t('tidy --pick removes only what was picked and still can go', !branches().includes('picked') && branches().includes('merged') && r.find((x) => x.id === it.id).ok && !r.find((x) => x.id === '000000000000').ok, JSON.stringify(r));
+  }
   go('n\n\n\n'); t('tidy --apply removes nothing without a yes', branches() === 'clean,dirty,fresh,fresh2,main,merged,open,secret' && baks() === 6);
   const o = go('y\ny\ny\n');
   t('tidy --apply removes merged work and keeps the rest', branches() === 'dirty,fresh,fresh2,main,open,secret' && !fs.existsSync(wt('clean')) && fs.existsSync(path.join(wt('dirty'), 'work')) && fs.existsSync(path.join(wt('secret'), '.env')), branches() + o.stdout + o.stderr);
   t('tidy --apply keeps the newest three copies, your own files and the plugin in use', fs.readdirSync(home).filter((f) => /bak/.test(f)).sort().join() === 'settings.json.bak-2026-01-03,settings.json.bak-2026-01-04,settings.json.bak-2026-01-05,settings.json.bak-mine' && fs.readdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech')).join() === '2.0.0', o.stdout);
+}
+
+// Foreman: sandbox home and coding folder; the server answers only with its key, edits with a copy, and undoes
+{
+  const fh = path.join(tmp, 'fmclaude'), fr = path.join(tmp, 'fmroot'), put = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
+  put(fr, 'shop/CLAUDE.md', '# Shop\n- Never touch a protected site (real data).\n'); put(fr, 'shop/HANDOFF.md', 'old'); put(fr, 'shop/.env', 'SECRET=1'); spawnSync('git', ['init', '-q', '-b', 'main', path.join(fr, 'shop')]);
+  put(fh, 'mithtech-kit.local.json', JSON.stringify({ codingRoot: fr, machine: 'test-mac', kitSource: '/nowhere' })); put(fh, 'settings.json', '{"permissions":{"allow":["Bash(x)"]}}');
+  put(fh, 'projects/-p/memory/MEMORY.md', '- [A](a.md) x\n- [B](b.md) y\n'); put(fh, 'projects/-p/memory/a.md', 'memory a');
+  const ts = new Date().toISOString(), use = (id, c) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id: `m${id}`, usage: { output_tokens: 10 }, content: [{ type: 'tool_use', id, name: 'Bash', input: { command: c } }] } }), res = (id, x) => JSON.stringify({ type: 'user', timestamp: new Date(Date.now() + 60000).toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: id, content: x }] } });
+  const log = [use('t1', 'bench --site a migrate'), res('t1', 'ok'), use('t2', 'cat .env'), res('t2', 'PreToolUse:Bash hook error: Mithtech kit: .env files are never read (rule E10).')].join('\n');
+  put(fh, 'projects/-p/one.jsonl', log); put(fh, 'projects/-p/fork.jsonl', log); // a fork repeats its history
+  const e = { ...env, CLAUDE_CONFIG_DIR: fh, HOME: path.join(tmp, 'fmhome'), USERPROFILE: path.join(tmp, 'fmhome') }; fs.mkdirSync(e.HOME);
+  const fm = (a, input) => spawnSync(process.execPath, [path.join(KIT, 'foreman.mjs'), ...a], { env: e, input, encoding: 'utf8' });
+  const ins = JSON.parse(fm(['insights']).stdout);
+  t('insights: a forked session is counted once', ins.runs.find((r) => r.kind === 'Frappe migrate')?.n === 1 && ins.blocks[0]?.n === 1 && ins.tokens.days[0]?.out === 20, JSON.stringify(ins));
+  const good = { kind: 'Tool', title: 'T', change: 'c', helps: 'h', slows: 's', time: 'better', tokens: 'no change', mac: 'worse', evidence: 'e', from: 'f' };
+  t('suggestions: a missing effect is refused, a full one says which computer and when', fm(['suggest', '-'], JSON.stringify({ ...good, slows: '' })).status === 1 && fm(['suggest', '-'], JSON.stringify(good)).status === 0 && (() => { const s = JSON.parse(fs.readFileSync(path.join(fh, 'mithtech-kit', 'suggestions.json'), 'utf8')).items[0]; return s.computer === 'test-mac' && Date.parse(s.at) > 0 && s.state === 'new'; })());
+  const { spawn } = await import('node:child_process'), port = 40000 + (process.pid % 20000), srv = spawn(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', String(port)], { env: e, stdio: ['ignore', 'pipe', 'pipe'] });
+  const first = await new Promise((ok) => { srv.stdout.once('data', (d) => ok(String(d))); setTimeout(() => ok(''), 8000); }), k = (first.match(/k=([\w-]+)/) || [])[1], base = `http://127.0.0.1:${port}`;
+  const rq = async (m, p, b, h = {}) => { const r = await fetch(base + p, { method: m, headers: { 'x-foreman': k, ...h }, body: b && JSON.stringify(b) }); return { s: r.status, j: await r.json().catch(() => null) }; };
+  const no = [await rq('GET', '/api/list', null, { 'x-foreman': 'x' }), await rq('GET', '/api/list', null, { origin: 'https://evil.example' }), await rq('GET', '/')].map((r) => r.s);
+  t('foreman: no key, another site or a bare address is refused', no.join() === '403,403,403', no.join());
+  const list = (await rq('GET', '/api/list')).j.entries, find = (n) => list.find((x) => x.place.endsWith(n)), c = find('shop/CLAUDE.md');
+  t('foreman: lists project files and never a secret file', !!c && c.project === 'shop' && !list.some((x) => /\.env/.test(x.place)), JSON.stringify(list.slice(-4)));
+  const tx = (await rq('GET', `/api/text?id=${c.id}`)).j, file = path.join(fr, 'shop', 'CLAUDE.md'), was = fs.readFileSync(file, 'utf8');
+  const stale = await rq('POST', '/api/file', { action: 'save', id: c.id, base: 'x', text: 'new' }), ok1 = await rq('POST', '/api/file', { action: 'save', id: c.id, base: tx.base, text: 'new text' }), now = fs.readFileSync(file, 'utf8'), un = await rq('POST', '/api/undo', {});
+  t('foreman: saves with a copy, refuses a changed file, undoes', stale.s === 400 && ok1.s === 200 && now === 'new text' && un.s === 200 && fs.readFileSync(file, 'utf8') === was, JSON.stringify([stale, ok1, un]));
+  const mem = find('memory/a.md'), mt = (await rq('GET', `/api/text?id=${mem.id}`)).j; await rq('POST', '/api/file', { action: 'remove', id: mem.id, base: mt.base });
+  t('foreman: a removed memory also leaves the index', !fs.existsSync(path.join(fh, 'projects/-p/memory/a.md')) && fs.readFileSync(path.join(fh, 'projects/-p/memory/MEMORY.md'), 'utf8').trim() === '- [B](b.md) y');
+  const bad = [await rq('POST', '/api/run', { script: 'rm' }), await rq('POST', '/api/run', { script: 'sync', project: 'shop', site: 'a; rm -rf /' }), await rq('POST', '/api/run', { script: 'screens', project: 'shop', url: 'http://example.com' }), await rq('POST', '/api/run', { script: 'gate', project: '../x' })].map((r) => r.s);
+  t('foreman: runs only listed scripts with checked input', bad.join() === '400,400,400,400', bad.join());
+  const rule = list.find((x) => x.type === 'Rule' && x.key === 'E07'); t('foreman: a safety rule needs its number typed', (await rq('POST', '/api/rule', { action: 'retire', id: rule.id, base: 'x', reason: 'r' })).j.error.includes('Type E07'));
+  srv.kill();
 }
 
 // clean-install.py, in a sandbox home with a stand-in kit repo
@@ -887,6 +925,8 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   const mv = rules('move', newId, 'other');
   const movedId = (mv.stdout.match(/to (O\d+)/) || [])[1];
   t('rules: move to another prefix renumbers and keeps the old id', mv.status === 0 && movedId === 'O04' && rules('show', newId).stdout.startsWith(movedId), mv.stderr);
+  t('rules: edit changes text, reason and check; an empty value removes it', rules('edit', 'R01', '--text', 'Changed text.', '--why', '', '--check', 'gate.mjs').status === 0 && /Changed text\.\ncheck: gate/.test(rules('show', 'R01').stdout) && rules('edit', 'R01', '--text', ' ').status === 1);
+  t('rules: rename gives a category a new title', rules('rename', 'rust', 'Rust work').status === 0 && rules('--check').status === 0 && /Rust work/.test(rules('show', 'R01').stdout));
   t('rules: retire keeps the id reserved', rules('retire', movedId, 'test').status === 0 && /is retired/.test(rules('show', movedId).stderr));
   const gfile = fs.readdirSync(path.join(copy, 'kit', 'rules')).filter((f) => /^01-/.test(f)).map((f) => path.join(copy, 'kit', 'rules', f))[0];
   let over, before;

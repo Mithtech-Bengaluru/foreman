@@ -1,0 +1,140 @@
+// Every place instructions live on this computer, as a list of entries. Reads names, sizes and text; never secret files.
+// A new place is one more block in `inventory()`.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { KIT, HOME, CLAUDE_DIR, exists, readText, readJSON, localConfig, git } from './common.mjs';
+import { secretWhy } from './guard.mjs';
+import { findRepos } from './git.mjs';
+import { parse } from './rulesrc.mjs';
+
+export const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
+export const words = (s) => s.split(/\s+/).filter(Boolean).length;
+const ls = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } };
+const SKIP = new Set(['node_modules', '.git', 'target', 'dist', 'build', '.venv', 'env', '.next', '.turbo', 'vendor']);
+
+// What an instruction is about, from its words. A guess: the page says so.
+const TOPICS = [
+  ['Safety and secrets', /\bsecrets?\b|password|credential|protected site|api key|\.env\b|never (read|delete|drop)|real data/i],
+  ['Approvals and questions', /\bapprov|\bask (the|first|before|one)|user's yes|explicit (yes|permission)|confirm (with|first)/i],
+  ['Tests and gates', /\btests?\b|\bgate\b|\bcoverage\b|regression/i],
+  ['Git and release', /\bgit\b|\bpush|\bbranch|\bmerge|\bcommit|\brelease\b|worktree/i],
+  ['Data and migrations', /\bmigrat|\bdatabase|\bbackup|\bpatch(es)?\b|\bschema\b/i],
+  ['Screens and design', /\bUI\b|\bscreens?\b|wireframe|TonalDepth|\bcolou?rs?\b|\blayout\b|accessib/i],
+  ['Sessions and parallel work', /\bsessions?\b|\bworkers?\b|\bwaves?\b|parallel|coordinator|subagent/i],
+  ['Writing and reports', /\bbullets?\b|\breport\b|\bconcise|\btone\b|copywriting|active voice/i],
+  ['Tools and commands', /`[^`]*(npm|pnpm|cargo|bench|node|docker|kubectl)\b[^`]*`/i],
+];
+export const topicsOf = (t) => TOPICS.filter(([, re]) => re.test(t)).map(([n]) => n);
+
+// The kit's source checkout, where rules may change; an installed clone is read-only (an edit there blocks updates).
+export function sourceKit(cfg = localConfig()) {
+  const ok = (d) => d && exists(path.join(d, 'kit', 'rules', 'README.md')) && exists(path.join(d, '.git'));
+  const inst = cfg.kitPath && path.resolve(cfg.kitPath);
+  const here = path.dirname(KIT);
+  for (const d of [cfg.kitSource, here !== inst && here, cfg.codingRoot && path.join(cfg.codingRoot, 'mithtech-kit')]) if (ok(d)) return path.resolve(d);
+  return null;
+}
+
+export function inventory({ cfg = localConfig() } = {}) {
+  const out = [], root = cfg.codingRoot && exists(cfg.codingRoot) ? path.resolve(cfg.codingRoot) : null;
+  const src = sourceKit(cfg), repo = src || path.dirname(KIT), kit = path.join(repo, 'kit');
+  const show = (p) => (root && p.startsWith(root + path.sep) ? p.slice(root.length + 1) : p.startsWith(HOME + path.sep) ? `~${p.slice(HOME.length)}` : p).split(path.sep).join('/');
+  const add = (type, when, name, file, o = {}) => {
+    if (file && secretWhy(file)) return;
+    const text = o.text ?? (file && !o.noText ? readText(file).slice(0, 200000) : '');
+    out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', copy: o.copy || '', key: o.key || '', skill: o.skill || '', text });
+  };
+
+  // kit rules and lessons, by category
+  for (const f of ls(path.join(kit, 'rules')).map((e) => e.name).filter((n) => /^\d.*\.md$/.test(n)).sort()) {
+    const file = path.join(kit, 'rules', f), text = readText(file); let p; try { p = parse(text, f); } catch { continue; }
+    const all = p.meta.skill === 'none', at = text.split('\n');
+    for (const r of p.items) add('Rule', all ? 'start' : 'needed', `${r.id} ${r.text.split(' ').slice(0, 9).join(' ').replace(/[.,:;]$/, '')}…`, file, { text: r.text, key: r.id, line: at.indexOf(`## ${r.id}`) + 1, cat: p.title, by: r.check || '', why: r.why || '', edit: !!src, skill: all ? '' : p.meta.skill, copy: all ? '~/.claude/CLAUDE.md' : `the ${p.meta.skill} skill`, project: 'mithtech-kit', group: p.meta.group });
+  }
+  for (const f of ls(path.join(kit, 'lessons')).map((e) => e.name).filter((n) => n.endsWith('.md'))) {
+    const file = path.join(kit, 'lessons', f), text = readText(file); let p; try { p = parse(text, f); } catch { continue; }
+    const at = text.split('\n');
+    for (const r of p.items) add('Lesson', 'needed', `${r.id} ${r.text.split(' ').slice(0, 9).join(' ')}…`, file, { text: r.text, key: r.id, line: at.indexOf(`## ${r.id}`) + 1, cat: p.title, edit: false, note: 'Searched by topic. Change it in the file.', project: 'mithtech-kit' });
+  }
+  for (const [d, type] of [['agents', 'Agent'], ['templates', 'Template'], ['patterns', 'Recipe']]) for (const e of ls(path.join(kit, d))) if (e.isFile() && e.name !== 'global-CLAUDE.md') add(type, 'needed', e.name, path.join(kit, d, e.name), { edit: !!src, project: 'mithtech-kit' });
+  for (const e of ls(path.join(kit, 'skills'))) for (const f of ls(path.join(kit, 'skills', e.name))) if (f.name.endsWith('.md') && f.name !== 'reference.md') {
+    const file = path.join(kit, 'skills', e.name, f.name), own = /disable-model-invocation: true/.test(readText(file));
+    add(own ? 'Command' : 'Skill', 'needed', f.name === 'SKILL.md' ? `${own ? '/mithtech:' : ''}${e.name}` : `${e.name}: ${f.name}`, file, { edit: !!src, project: 'mithtech-kit', note: 'Rules and lessons inside marked blocks are generated: change those under Rule.' });
+  }
+  add('Hook', 'machine', 'Guard: what is blocked or asked', path.join(kit, 'hooks', 'guard-rules.json'), { edit: false, note: 'A change here needs a test. Ask Claude, or accept a suggestion.', project: 'mithtech-kit', by: 'guard' });
+
+  // this computer
+  if (root) add('Project file', 'start', 'Coding folder: rules for every project in it', path.join(root, 'CLAUDE.md'), { edit: true });
+  const md = path.join(CLAUDE_DIR, 'CLAUDE.md'), own = readText(md).replace(/<!-- mithtech-kit:start -->[\s\S]*?<!-- mithtech-kit:end -->/, '').trim();
+  if (own) add('Project file', 'start', 'Your own global instructions', md, { text: own, note: 'The kit block in this file is generated and not shown here.' });
+  const set = readJSON(path.join(CLAUDE_DIR, 'settings.json'), {}), setText = readText(path.join(CLAUDE_DIR, 'settings.json')).split('\n');
+  for (const [k, n] of [['deny', 'Always blocked'], ['ask', 'Asks first'], ['allow', 'Runs without asking']]) { const l = set.permissions?.[k] || []; add('Permission', 'machine', `${n}: ${l.length} entries`, path.join(CLAUDE_DIR, 'settings.json'), { text: l.join('\n'), key: k, line: setText.findIndex((x) => x.includes(`"${k}"`)) + 1 || null, by: 'Claude Code' }); }
+  for (const [ev, l] of Object.entries(set.hooks || {})) for (const [i, h] of l.entries()) add('Hook', 'machine', `${ev}: ${h.matcher || 'everything'}`, path.join(CLAUDE_DIR, 'settings.json'), { text: `Runs a program before or after a step. ${h.hooks?.length || 0} command(s).`, key: `${ev}${i}`, by: 'Claude Code' });
+  if (set.outputStyle) add('Setting', 'start', `Output style: ${set.outputStyle}`, path.join(CLAUDE_DIR, 'settings.json'), { text: 'The style text is built into Claude Code or a plugin.', key: 'style' });
+  add('Setting', 'machine', 'Kit settings of this computer', path.join(CLAUDE_DIR, 'mithtech-kit.local.json'), { text: Object.keys(localConfig()).filter((k) => k !== '_doc').join(', '), note: 'Names only.' });
+  add('Claude app', 'start', 'Your personal instructions', '', { place: 'Claude app, Settings, Your Claude, Instructions', text: '', note: 'This page cannot read them. Open the Claude app.' });
+  for (const e of ls(path.join(CLAUDE_DIR, 'skills'))) { const f = path.join(CLAUDE_DIR, 'skills', e.name, 'SKILL.md'); if (exists(f)) add('Skill', 'needed', e.name, f, { note: 'Installed from outside. An update would undo a change.' }); }
+  const plug = readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {};
+  for (const [n, v] of Object.entries(plug)) if (!n.startsWith('mithtech@')) for (const e of ls(path.join(v[0]?.installPath || '', 'skills'))) { const f = path.join(v[0].installPath, 'skills', e.name, 'SKILL.md'); if (exists(f)) add('Skill', 'needed', `${e.name} (plugin ${n.split('@')[0]})`, f, { note: 'From a plugin. An update would undo a change.' }); }
+  for (const e of ls(path.join(CLAUDE_DIR, 'scheduled-tasks'))) { const f = path.join(CLAUDE_DIR, 'scheduled-tasks', e.name, 'SKILL.md'); if (exists(f)) add('Scheduled task', 'needed', e.name, f, { edit: true }); }
+  for (const e of ls(path.join(CLAUDE_DIR, 'projects'))) for (const m of ls(path.join(CLAUDE_DIR, 'projects', e.name, 'memory'))) if (m.name.endsWith('.md')) {
+    const enc = (p) => p.replace(/[^A-Za-z0-9]/g, '-'), rest = root && e.name.startsWith(enc(root)) ? e.name.slice(enc(root).length + 1) : '';
+    add('Memory', 'project', m.name === 'MEMORY.md' ? `Index of ${rest || 'the coding folder'}` : m.name.replace(/\.md$/, ''), path.join(CLAUDE_DIR, 'projects', e.name, 'memory', m.name), { edit: true, project: rest });
+  }
+  const mcp = (o, file, note, project = '') => { for (const [n, c] of Object.entries(o || {})) add('MCP server', 'needed', n, file, { text: `${c.url ? 'Web address' : 'Program on this computer'}. ${note}`, key: n + note, project, note: 'Keys and settings are hidden.' }); };
+  const cj = readJSON(path.join(HOME, '.claude.json'), {});
+  mcp(cj.mcpServers, path.join(HOME, '.claude.json'), 'For every project.');
+  for (const [p, c] of Object.entries(cj.projects || {})) if (Object.keys(c.mcpServers || {}).length) mcp(c.mcpServers, path.join(HOME, '.claude.json'), `Only in ${show(p)}.`, root && p.startsWith(root) ? show(p) : '');
+  add('MCP server', 'needed', 'Connectors of your Claude account', '', { place: 'Claude app, Settings, Connectors', text: '', note: 'They live in your account, so this page cannot list them.' });
+
+  // projects
+  const projects = root ? findRepos(root) : [], listed = new Set();
+  const owner = (dir) => projects.find((p) => dir === p || dir.startsWith(`${p}/`)) || '';
+  const walk = (dir, depth) => {
+    for (const e of ls(dir)) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (depth < 7 && !e.isSymbolicLink() && !SKIP.has(e.name) && !/worktrees$/.test(e.name)) walk(p, depth + 1); continue; }
+      if (p === path.join(root, 'CLAUDE.md') || listed.has(p)) continue;
+      const rel = show(p), pr = owner(show(dir)), o = { project: pr, edit: true }, inKit = p.startsWith(kit + path.sep);
+      if (inKit) continue;
+      listed.add(p);
+      if (/^CLAUDE(\.local)?\.md$/.test(e.name)) add('Project file', 'project', show(dir), p, o);
+      else if (/^(AGENTS|GEMINI)\.md$|^\.(cursor|windsurf)rules$|^copilot-instructions\.md$/.test(e.name) || /\/\.cursor\/rules\//.test(rel)) add('Other AI tools', 'project', rel, p, o);
+      else if (/\/\.claude\/rules\/.*\.md$/.test(rel)) add('Path rule', 'project', rel, p, o);
+      else if (/\/\.claude\/skills\/[^/]+\/SKILL\.md$/.test(rel)) add('Skill', 'needed', `${path.basename(dir)} (${pr})`, p, o);
+      else if (/\/\.claude\/agents\/.*\.md$/.test(rel)) add('Agent', 'needed', `${e.name} (${pr})`, p, o);
+      else if (/\/\.claude\/commands\/.*\.md$/.test(rel)) add('Command', 'needed', `${e.name} (${pr})`, p, o);
+      else if (/\/\.claude\/gate$/.test(rel)) add('Test gate', 'machine', pr, p, { ...o, by: 'gate.mjs' });
+      else if (/\/\.githooks\/|\/\.husky\/[^_.]/.test(rel)) add('Hook', 'machine', `Git: ${e.name} (${pr})`, p, { ...o, edit: false, by: 'git' });
+      else if (e.name === '.mcp.json') mcp(readJSON(p, {}).mcpServers, p, 'Only in this project.', pr);
+      else if (e.name === 'STATUS.md') add('Status', 'state', rel, p, o);
+      else if (e.name === 'HANDOFF.md' || /\/pending_work\/.*\.md$/.test(rel)) add('Old handoff', 'state', rel, p, o);
+      else if (/docs\/programs\/[^/]+\/(plan\.md|briefs\/.*\.md)$/.test(rel)) add('Plan or brief', 'state', rel, p, { ...o, edit: false, note: 'Work notes of a program.' });
+    }
+  };
+  if (root) walk(root, 0);
+  return { entries: out, projects, root, source: src, show };
+}
+
+// repeats, conflicts, retired ids and long files
+export function problems(inv) {
+  const out = [], rules = inv.entries.filter((e) => e.type === 'Rule'), C = readJSON(path.join(KIT, 'conflicts.json'), { rules: [] }).rules;
+  const norm = (s) => new Set(s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' '));
+  const cut = (t) => t.split(/(?<=[.;:])\s+|\n/).map((s) => s.replace(/^[\s>*#-]+/, '')).filter((s) => words(s) > 5);
+  const rs = rules.flatMap((r) => cut(r.text).map((s) => [r.key, norm(s)]));
+  const same = (a, b) => { let n = 0; for (const x of a) if (b.has(x)) n++; return n / (a.size + b.size - n); };
+  const gone = new Map([...readText(path.join(inv.source || path.dirname(KIT), 'kit', 'rules', 'RETIRED.md')).matchAll(/^- ([A-Z]+\d+): (.*)$/gm)].map((m) => [m[1], m[2]]));
+  for (const e of inv.entries) {
+    if (!['Project file', 'Path rule', 'Memory', 'Other AI tools'].includes(e.type)) { if (e.type === 'Status' && e.text.trimEnd().split('\n').length > 40) out.push({ kind: 'Too long', id: e.id, text: `${e.text.trimEnd().split('\n').length} lines; about 30 is the aim`, save: 0 }); continue; }
+    const at = e.text.split('\n');
+    at.forEach((l, i) => {
+      for (const m of l.matchAll(/\brules? ([A-Z]\d\d)\b/g)) if (gone.has(m[1]) && !rules.some((r) => r.key === m[1])) out.push({ kind: 'Outdated', id: e.id, line: i + 1, text: `Names rule ${m[1]}, which is retired: ${gone.get(m[1])}`, quote: l.trim().slice(0, 200), save: 0 });
+      for (const c of C) if (c.scopes.includes(e.type === 'Memory' ? 'memory' : 'claude_md') && new RegExp(c.re, 'i').test(l.replace(/\[\[[^\]]*\]\]|`[^`]*`/g, ''))) out.push({ kind: 'Conflict', id: e.id, line: i + 1, rule: c.rule, text: `May contradict rule ${c.rule}`, quote: l.trim().slice(0, 200), save: 0 });
+      if (words(l) > 5) for (const s of cut(l)) { const n = norm(s), hit = rs.find(([, r]) => same(n, r) > 0.7); if (hit) { out.push({ kind: 'Repeat', id: e.id, line: i + 1, rule: hit[0], text: `Says the same as rule ${hit[0]}`, quote: l.trim().slice(0, 200), save: words(s) }); break; } }
+    });
+    if (e.type === 'Project file' && e.words > 1000) out.push({ kind: 'Too long', id: e.id, text: `${e.words} words, read in every session there`, save: e.words - 600 });
+  }
+  const rank = { Conflict: 0, Repeat: 1, Outdated: 2, 'Too long': 3 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || b.save - a.save);
+}

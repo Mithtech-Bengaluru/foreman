@@ -1,0 +1,28 @@
+{
+  "stages": [
+    { "size": "Small", "for": "A bug fix, one field, a known recipe", "steps": [
+      { "name": "Check what exists", "who": "Claude", "rule": "E01" },
+      { "name": "Build", "who": "Claude", "rule": "E04" },
+      { "name": "Test changed files", "who": "Script", "rule": "E06", "script": "changed" },
+      { "name": "Full gate before a push", "who": "Script", "rule": "E06", "script": "gate" },
+      { "name": "Your yes to push", "who": "You", "rule": "E07" } ] },
+    { "size": "Medium", "for": "One feature", "steps": [
+      { "name": "Check what exists, read the docs", "who": "Claude", "rule": "E01" },
+      { "name": "Approve one plan, with the wireframe", "who": "You", "rule": "E04" },
+      { "name": "Build", "who": "Claude", "rule": "E04" },
+      { "name": "Sync the dev site", "who": "Script", "rule": "E28", "script": "sync" },
+      { "name": "Test changed files", "who": "Script", "rule": "E06", "script": "changed" },
+      { "name": "Full gate once", "who": "Script", "rule": "E06", "script": "gate" },
+      { "name": "Your yes to push", "who": "You", "rule": "E07" } ] },
+    { "size": "Large", "for": "A module, an app, a program", "steps": [
+      { "name": "Confirm the list of points", "who": "You", "rule": "E04" },
+      { "name": "Write architecture, wireframes and plan", "who": "Claude", "rule": "P16" },
+      { "name": "Approve everything once", "who": "You", "rule": "P09" },
+      { "name": "Build the shared base, then the rest", "who": "Claude", "rule": "P16" },
+      { "name": "Test changed files per unit", "who": "Script", "rule": "P09", "script": "changed" },
+      { "name": "Second look at money, permissions, production", "who": "Claude", "rule": "P09" },
+      { "name": "One full gate for everything", "who": "Script", "rule": "P09", "script": "gate" },
+      { "name": "Your yes to push", "who": "You", "rule": "E07" },
+      { "name": "Clean up, after you ask", "who": "Script", "rule": "E32" } ] }
+  ]
+}

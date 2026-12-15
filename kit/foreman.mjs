@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// Foreman: see and manage every instruction, tool and script of the kit in your browser. macOS, Windows and Linux.
+//   node kit/foreman.mjs [--port 4388] [--no-open]      start it; Ctrl-C stops it
+//   node kit/foreman.mjs report                         numbers of this computer, for Claude (no commands, no file text)
+//   node kit/foreman.mjs suggest '<json>'               add a suggestion (fields: kit/lib/suggestions.mjs); - reads it from stdin
+//   node kit/foreman.mjs accepted                       suggestions the user accepted and nobody did yet
+//   node kit/foreman.mjs done <id>                      mark one as done
+// The page answers only to this computer's own browser, with a key made at each start. It runs only the scripts listed
+// below, never a typed command, and never commits, pushes, publishes or deploys. The kit works the same without it.
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { KIT, HOME, CLAUDE_DIR, IS_WIN, exists, readText, readJSON, run, git, localConfig, saveLocalConfig, kitVersion } from './lib/common.mjs';
+import { inventory, problems, hash, words } from './lib/inventory.mjs';
+import { secretWhy } from './lib/guard.mjs';
+import { insights } from './lib/insights.mjs';
+import { history } from './lib/runs.mjs';
+import * as Sug from './lib/suggestions.mjs';
+
+const [cmd, arg] = process.argv.slice(2);
+if (cmd === 'insights') { console.log(JSON.stringify(await insights(14))); process.exit(0); }
+if (cmd === 'report') { const inv = inventory(), n = {}; for (const e of inv.entries) { const t = (n[e.type] ||= { files: 0, words: 0 }); t.files++; t.words += e.words; } console.log(JSON.stringify({ insights: await insights(14), instructions: n, problems: problems(inv).map(({ quote, ...p }) => ({ ...p, place: inv.entries.find((e) => e.id === p.id).place })).slice(0, 40), suggestions: Sug.list().map((s) => ({ kind: s.kind, title: s.title, state: s.state })) }, null, 1)); process.exit(0); }
+if (cmd === 'suggest') { try { const j = JSON.parse(arg === '-' || !arg ? fs.readFileSync(0, 'utf8') : arg); for (const s of Array.isArray(j) ? j : [j]) console.log(`added ${Sug.add(s)}: ${s.title}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
+if (cmd === 'accepted') { const l = Sug.list().filter((s) => s.state === 'accepted'); console.log(l.length ? JSON.stringify(l, null, 1) : 'none'); process.exit(0); }
+if (cmd === 'done') { try { Sug.setState(arg, 'done'); console.log(`done ${arg}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
+
+const val = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
+const port = Number(val('--port') || 4388), key = crypto.randomBytes(24).toString('base64url'), UI = path.join(KIT, 'foreman');
+const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
+
+// ---------- data, read again when something changed ----------
+let inv = null;
+const data = (fresh) => { if (!inv || fresh) inv = inventory(); return inv; };
+const entry = (id) => { const e = data().entries.find((x) => x.id === id); if (!e) throw new Error('This instruction is gone. Press Refresh.'); return e; };
+const projectDir = (p) => { const i = data(); if (!p) return i.root || HOME; if (!i.projects.includes(p)) throw new Error('unknown project'); return path.join(i.root, p); };
+const head = ({ text, file, ...e }) => e;
+
+// ---------- edits: one at a time, with a copy and one undo ----------
+let last = null;
+const copyDir = () => { const d = path.join(CLAUDE_DIR, 'mithtech-kit', 'edits', new Date().toISOString().replace(/[:.]/g, '-')); fs.mkdirSync(d, { recursive: true }); return d; };
+const put = (f, text) => { const t = `${f}.foreman-tmp`; fs.writeFileSync(t, text); try { fs.chmodSync(t, fs.statSync(f).mode); } catch { /* new file */ } fs.renameSync(t, f); };
+function remember(what, before) { last = { what, files: Object.entries(before).filter(([f, t]) => readText(f) !== t).map(([f, t]) => ({ f, t, now: hash(readText(f)) })) }; }
+function ruleFiles(src) {
+  const k = path.join(src, 'kit'), l = [path.join(src, 'RULES.md'), path.join(k, 'templates', 'global-CLAUDE.md')];
+  for (const f of fs.readdirSync(path.join(k, 'rules'))) l.push(path.join(k, 'rules', f));
+  for (const d of fs.readdirSync(path.join(k, 'skills'))) for (const f of ['SKILL.md', 'reference.md']) if (exists(path.join(k, 'skills', d, f))) l.push(path.join(k, 'skills', d, f));
+  return l;
+}
+function rules(...a) {
+  const src = data().source; if (!src) throw new Error('Rules change only in the kit\'s source folder, and this computer has just the installed kit.');
+  const before = Object.fromEntries(ruleFiles(src).map((f) => [f, readText(f)]));
+  const r = run(process.execPath, [path.join(src, 'kit', 'scripts', 'rules.mjs'), ...a]);
+  if (r.code) throw new Error((r.err || r.out).split('\n').filter((l) => !/^warning/.test(l))[0] || 'rules.mjs refused it');
+  remember(r.out.split('\n')[0], before); data(true);
+  return { ok: true, message: r.out.split('\n')[0], files: last.files.length };
+}
+const edits = {
+  rule({ action, id, base, text, why, check, group, title, reason, confirm }) {
+    if (action === 'add') { const t = String(text || '').trim(); if (!t) throw new Error('Write the rule first.'); return rules('add', group, t, ...(why ? ['--why', why] : []), ...(check ? ['--check', check] : [])); }
+    if (action === 'rename') return rules('rename', group, String(title || ''));
+    const e = entry(id); if (e.type !== 'Rule') throw new Error('not a rule');
+    if (SAFE.test(e.key) && confirm !== e.key) throw new Error(`This is a safety rule. Type ${e.key} to change it.`);
+    if (hash(entry(id).text) !== base) throw new Error('The rule changed since you opened it. Press Refresh and look again.');
+    if (action === 'edit') return rules('edit', e.key, '--text', String(text || ''), '--why', String(why || ''), '--check', String(check || ''));
+    if (action === 'move') return rules('move', e.key, group);
+    if (action === 'retire') { if (!String(reason || '').trim()) throw new Error('Give a reason.'); return rules('retire', e.key, String(reason).trim()); }
+    throw new Error('unknown action');
+  },
+  file({ action, id, base, text }) {
+    const e = entry(id); if (!e.edit || e.type === 'Rule' || !e.file || secretWhy(e.file)) throw new Error('This one cannot be changed here.');
+    const now = readText(e.file); if (hash(now) !== base) throw new Error('The file changed since you opened it. Nothing was saved. Press Refresh and look again.');
+    if (/kit-rules:\w+:start|kit-lessons:\w+:start/.test(now)) { const gen = (s) => (s.match(/<!-- kit-(rules|lessons):\w+:start -->[\s\S]*?<!-- kit-\1:\w+:end -->/g) || []).join(); if (action === 'save' && gen(now) !== gen(String(text))) throw new Error('The marked rule and lesson blocks are generated. Change those under Rule.'); }
+    const d = copyDir(); fs.copyFileSync(e.file, path.join(d, path.basename(e.file)));
+    const before = { [e.file]: now };
+    if (action === 'save') put(e.file, String(text));
+    else if (action === 'remove') {
+      fs.rmSync(e.file);
+      const idx = path.join(path.dirname(e.file), 'MEMORY.md'); // a memory also leaves its line in the index
+      if (e.type === 'Memory' && exists(idx) && idx !== e.file) { before[idx] = readText(idx); put(idx, before[idx].split('\n').filter((l) => !l.includes(`](${path.basename(e.file)})`)).join('\n')); }
+    } else throw new Error('unknown action');
+    remember(`${action === 'save' ? 'saved' : 'removed'} ${e.place}`, before); data(true);
+    return { ok: true, message: `${last.what}. A copy is in ${d}` };
+  },
+  undo() {
+    if (!last) throw new Error('Nothing to undo.');
+    for (const x of last.files) if (hash(readText(x.f)) !== x.now) throw new Error(`${path.basename(x.f)} changed after that edit, so it stays as it is.`);
+    for (const x of last.files) { if (x.t === '' && !exists(x.f)) continue; put(x.f, x.t); }
+    const m = last.what; last = null; data(true); return { ok: true, message: `Undone: ${m}` };
+  },
+};
+
+// ---------- scripts: a fixed list ----------
+const py = () => ['python3', 'python'].find((p) => run(p, ['--version']).code === 0) || 'python3';
+const S = (f, ...a) => [process.execPath, path.join(KIT, f), ...a];
+const site = (o) => { if (!/^[\w.-]{3,80}$/.test(o.site || '')) throw new Error('Type the name of a dev site first.'); return o.site; };
+const local = (o) => { if (!/^https?:\/\/(localhost|127\.0\.0\.1|[\w-]+\.localhost)(:\d+)?(\/\S*)?$/.test(o.url || '')) throw new Error('Type the address of a page on this computer, such as http://localhost:5173'); return o.url; };
+const SCRIPTS = {
+  gate: { name: 'Run the gate', what: 'Every test of the project. Quick checks go first.', group: 'project', cmd: () => S('scripts/gate.mjs') },
+  changed: { name: 'Test changed files', what: 'Only the tests that belong to your changes. A Frappe app needs a dev site.', group: 'project', opt: 'site', cmd: (o) => S('scripts/test-changed.mjs', ...(o.site ? ['--site', site(o)] : [])) },
+  findings: { name: 'Look at changed lines', what: 'Secrets, Python errors and Frappe mistakes. Reports only.', group: 'project', cmd: () => S('scripts/check-changed.mjs') },
+  types: { name: 'Check types', what: 'Fast check with TypeScript 7.', group: 'project', cmd: () => S('scripts/typecheck.mjs') },
+  screens: { name: 'Compare a screen', what: 'Light, dark and phone against the approved pictures.', group: 'project', need: 'url', cmd: (o) => S('scripts/screens.mjs', `${(o.name || 'page').replace(/[^\w-]/g, '-')}=${local(o)}`) },
+  dup: { name: 'Find duplicates', what: 'Fields, DocTypes and models that exist already.', group: 'project', cmd: () => S('dupcheck.mjs') },
+  sync: { name: 'Sync a dev site', what: 'Loads only the changed documents, instead of a full migrate.', group: 'project', need: 'site', cmd: (o) => S('scripts/dev-sync.mjs', '--site', site(o)) },
+  drift: { name: 'Site changes in no app', what: 'Custom fields and scripts that live only in a site.', group: 'project', need: 'site', cmd: (o) => S('driftcheck.mjs', site(o)) },
+  doctor: { name: 'Check the kit', what: 'Version, login, hooks and skills of this computer.', group: 'computer', cmd: () => S('install.mjs', '--doctor') },
+  health: { name: 'Memory, load and disk', what: 'Is there room for more work?', group: 'computer', cmd: () => S('scripts/health.mjs') },
+  slots: { name: 'Running heavy jobs', what: 'Full test runs and builds that are active now.', group: 'computer', cmd: () => S('scripts/slot.mjs', 'status') },
+  pending: { name: 'What waits for me', what: 'Approvals and questions of every program.', group: 'computer', cmd: () => S('scripts/programs.mjs', 'pending') },
+  usage: { name: 'Claude usage per day', what: 'Tokens by day, from ccusage.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
+  oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => [py(), path.join(path.dirname(KIT), 'clean-install.py')] },
+  tools: { name: 'Install missing tools', what: 'Installs what the list below misses.', group: 'tools', cmd: () => S('scripts/devtools.mjs', 'setup') },
+};
+const jobs = new Map(); let jobNo = 0;
+function start(id, o) {
+  const s = SCRIPTS[id]; if (!s) throw new Error('unknown script');
+  if ([...jobs.values()].filter((j) => !j.done).length >= 3) throw new Error('Three scripts are running. Wait for one to end.');
+  const c = s.cmd(o || {}), cwd = s.group === 'project' ? projectDir(o.project || (() => { throw new Error('Pick a project at the top first.'); })()) : path.dirname(KIT);
+  const j = { id: String(++jobNo), script: id, name: s.name, project: o?.project || '', out: '', code: null, done: false, at: Date.now() };
+  const win = IS_WIN && !/\.exe$/i.test(c[0]); // .cmd programs need the shell on Windows; every argument here is checked above
+  const p = spawn(c[0], c.slice(1), { cwd, shell: win, detached: !IS_WIN, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+  const take = (d) => { j.out = (j.out + d.toString('utf8').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).slice(-60000); };
+  p.stdout.on('data', take); p.stderr.on('data', take);
+  const end = (code) => { if (j.done) return; j.done = true; j.code = code; j.secs = Math.round((Date.now() - j.at) / 1000); };
+  p.on('error', (e) => { take(`Could not start: ${e.code === 'ENOENT' ? `${c[0]} is not installed` : e.message}`); end(127); }); p.on('close', (code) => end(code ?? 1));
+  j.stop = () => { if (j.done) return; take('\nStopped.'); if (IS_WIN) run('taskkill', ['/PID', String(p.pid), '/T', '/F']); else try { process.kill(-p.pid, 'SIGTERM'); } catch { p.kill(); } };
+  jobs.set(j.id, j); if (jobs.size > 30) for (const [k, x] of jobs) if (x.done) { jobs.delete(k); break; }
+  return { job: j.id };
+}
+const child = (a, input, cwd) => new Promise((ok, no) => { const p = spawn(a[0], a.slice(1), { cwd, windowsHide: true }); let o = '', e = ''; p.stdout.on('data', (d) => { o += d; }); p.stderr.on('data', (d) => { e += d; }); p.on('error', no); p.on('close', (c) => (c ? no(new Error(e.trim().split('\n')[0] || `it ended with ${c}`)) : ok(o))); p.stdin.end(input || ''); });
+
+let ins = null, insRun = null;
+const numbers = (fresh) => { if (ins && !fresh && Date.now() - ins.t < 36e5) return Promise.resolve(ins.d); insRun ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), 'insights']).then((o) => { const d = JSON.parse(o); ins = { t: Date.now(), d }; Sug.refresh(d); return d; }).finally(() => { insRun = null; }); return insRun; };
+
+const api = {
+  state: () => { const i = data(), src = i.source; return { version: kitVersion(), computer: localConfig().machine || '', projects: i.projects, root: i.show(i.root || HOME), source: src ? i.show(src) : '', undo: last?.what || '', scripts: Object.entries(SCRIPTS).map(([id, s]) => ({ id, name: s.name, what: s.what, group: s.group, need: s.need || '', opt: s.opt || '' })), workflow: readJSON(path.join(UI, 'workflow.json'), { stages: [] }) }; },
+  list: (q) => { const i = data(q.fresh === '1'); return { entries: i.entries.map(head), limit: 750, global: words(readText(path.join(i.source || path.dirname(KIT), 'kit', 'templates', 'global-CLAUDE.md'))), groups: i.source ? i.entries.filter((e) => e.type === 'Rule').reduce((m, e) => { const f = path.basename(e.file); if (!m.some((x) => x.file === f)) m.push({ file: f, title: e.cat, id: (readText(e.file).match(/^- group: (\S+)/m) || [])[1], skill: e.skill }); return m; }, []) : [] }; },
+  text: (q) => { const e = entry(q.id), file = e.file && e.type !== 'Rule' && e.type !== 'Lesson' && !['Permission', 'MCP server', 'Setting'].includes(e.type) && !(e.type === 'Hook' && e.key); const t = file ? (e.text.length && !e.edit ? e.text : readText(e.file)) : e.text; return { text: t, base: hash(t) }; },
+  search: (q) => { const s = String(q.q || '').toLowerCase().slice(0, 100); return { ids: s ? data().entries.filter((e) => `${e.name} ${e.place} ${e.type} ${e.cat} ${e.topics.join(' ')} ${e.text}`.toLowerCase().includes(s)).map((e) => e.id) : [] }; },
+  problems: () => ({ items: problems(data()) }),
+  project: (q) => { const d = projectDir(q.p); const g = (...a) => git(d, ...a).out; return { branch: g('rev-parse', '--abbrev-ref', 'HEAD'), unpushed: Number(g('rev-list', '--count', '@{u}..HEAD') || 0), changed: g('status', '--porcelain').split('\n').filter(Boolean).length, gate: history(400).find((r) => r.kind === 'Full gate' && r.project === path.basename(d)) || null }; },
+  runs: () => ({ runs: history(60).map(({ cmd: _c, state: _s, ...r }) => r) }),
+  job: (q) => { const j = jobs.get(q.id); if (!j) throw new Error('This run is gone.'); const { stop, ...x } = j; return x; },
+  insights: (q) => numbers(q.fresh === '1'),
+  suggestions: () => ({ items: Sug.list(), levels: Sug.LEVELS }),
+  tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
+  clean: async (q) => JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--json', '--dir', projectDir(q.p)])),
+};
+const post = {
+  rule: edits.rule, file: edits.file, undo: edits.undo,
+  run: (b) => start(b.script, b), stop: (b) => { jobs.get(String(b.id))?.stop(); return { ok: true }; },
+  suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
+  clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
+  tool: (b) => { const D = readJSON(path.join(KIT, 'devtools.json')); if (!D.tools.some((t) => t.id === b.id)) throw new Error('unknown tool'); const c = localConfig(), s = new Set(c.toolsExclude || []); if (b.off) s.add(b.id); else s.delete(b.id); saveLocalConfig({ ...c, toolsExclude: [...s] }); return { ok: true }; },
+  open: (b) => { const e = entry(b.id); if (!e.file || !exists(e.file)) throw new Error('There is no file to open.'); const p = b.folder ? path.dirname(e.file) : e.file; const c = process.platform === 'darwin' ? ['open', b.folder ? [p] : ['-t', p]] : IS_WIN ? ['explorer.exe', [p]] : ['xdg-open', [p]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },
+};
+
+// ---------- server ----------
+const TD = [path.join(HOME, '.cache', 'mithtech-kit', 'tonaldepth', 'node_modules')].map((d) => path.join(d, '@mithtech-bengaluru', 'tonaldepth-core', 'dist')).find(exists);
+const STATIC = { '/app.js': [path.join(UI, 'app.js'), 'text/javascript'], '/app.css': [path.join(UI, 'app.css'), 'text/css'] };
+if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css', 'compat.css'], ['selection.css', 'components/selection.css'], ['button.css', 'components/button.css']]) STATIC[`/td/${u}`] = [path.join(TD, f), 'text/css'];
+const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const server = http.createServer(async (req, res) => {
+  const send = (code, type, body, h = {}) => { res.writeHead(code, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'", ...h }); res.end(body); };
+  const json = (code, o) => send(code, 'application/json', JSON.stringify(o));
+  try {
+    // another site cannot reach this: the host name, the origin and the key must all fit
+    if (!['127.0.0.1', 'localhost'].includes((req.headers.host || '').replace(/:\d+$/, ''))) return send(403, 'text/plain', 'this computer only');
+    if (req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(req.headers.origin)) return send(403, 'text/plain', 'this page only');
+    const u = new URL(req.url, 'http://127.0.0.1');
+    if (u.pathname === '/') {
+      const cookie = (req.headers.cookie || '').match(/(?:^|;\s*)foreman=([\w-]+)/)?.[1];
+      if (!same(u.searchParams.get('k'), key) && !same(cookie, key)) return send(403, 'text/html', '<!doctype html><title>Foreman</title><p>Open Foreman with the address that its start command prints.</p>');
+      const html = readText(path.join(UI, 'index.html')).replace('__KEY__', key).replace('<!--td-->', TD ? Object.keys(STATIC).filter((x) => x.startsWith('/td/')).map((x) => `<link rel="stylesheet" href="${x}">`).join('') : '');
+      return send(200, 'text/html', html, { 'set-cookie': `foreman=${key}; HttpOnly; SameSite=Strict; Path=/` });
+    }
+    if (STATIC[u.pathname]) return send(200, STATIC[u.pathname][1], fs.readFileSync(STATIC[u.pathname][0]));
+    const m = u.pathname.match(/^\/api\/(\w+)$/); if (!m) return send(404, 'text/plain', 'not found');
+    if (!same(req.headers['x-foreman'], key)) return json(403, { error: 'Foreman was started again. Open it from its new address.' });
+    if (req.method === 'GET' && Object.hasOwn(api, m[1])) return json(200, await api[m[1]](Object.fromEntries(u.searchParams)));
+    if (req.method === 'POST' && Object.hasOwn(post, m[1])) {
+      let b = ''; for await (const c of req) { b += c; if (b.length > 3e6) return json(413, { error: 'too large' }); }
+      return json(200, await post[m[1]](JSON.parse(b || '{}')));
+    }
+    return send(404, 'text/plain', 'not found');
+  } catch (e) { return json(400, { error: e.message }); }
+});
+server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Foreman: port ${port} is in use. It may be open already; else use --port <number>` : e.message); process.exit(1); });
+server.listen(port, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${port}/?k=${key}`;
+  console.log(`Foreman ${kitVersion()} is open at ${url}\nKeep this window open. Ctrl-C stops it.`);
+  if (!process.argv.includes('--no-open')) { const c = process.platform === 'darwin' ? ['open', [url]] : IS_WIN ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); }
+});
+process.on('exit', () => { for (const j of jobs.values()) j.stop(); });
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));

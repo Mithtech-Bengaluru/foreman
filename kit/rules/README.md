@@ -20,6 +20,8 @@ the rule and lesson blocks in the stack skills and each skill's reference.md. Ne
 
 ## Commands
 - `rules.mjs add <group> "<text>" [--why ".."] [--check ".."] [--ref]`: adds the rule with the next free id.
+- `rules.mjs edit <id> [--text ".."] [--why ".."] [--check ".."]`: changes a rule.
+- `rules.mjs rename <group> "<title>"`: gives a category a new title.
 - `rules.mjs move <id> <group>`: moves a rule; a new prefix gives a new id, and the old id goes to `was`.
 - `rules.mjs retire <id> "<reason>"`: removes a rule; its id stays reserved in `RETIRED.md`.
 - `rules.mjs show <id>`: finds a rule by current, old or retired id.

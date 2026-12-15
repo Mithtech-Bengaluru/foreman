@@ -3,6 +3,8 @@
 //   node kit/scripts/tidy.mjs [work|rules|deps|disk|lessons|kit] [--dir <repo>]           findings only, changes nothing
 //   node kit/scripts/tidy.mjs --apply [work|disk|kit] [--dir <repo>]   asks y/n per area, then cleans what is safe
 //   node kit/scripts/tidy.mjs --merged [--into <branch>] [--dir <repo>]      after orchestrate and consolidate: no questions, one line of output
+//   node kit/scripts/tidy.mjs --json [--dir <repo>]      what can go and what stays, for Foreman
+//   node kit/scripts/tidy.mjs --pick [--dir <repo>]      removes the ids given on standard input, after checking each again
 // --merged removes only merged branches and clean worktrees of merged work that no program uses. A branch without
 // a commit of its own is kept: it may be new work that has not started. The user's request to consolidate, or their
 // yes at the end of a program, is the yes for this; nothing else may call it.
@@ -11,6 +13,7 @@
 // packages or instruction text: those are findings for you, or for /mithtech:tidy. It needs a real terminal.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import readline from 'node:readline/promises';
 import { KIT, REPO, CLAUDE_DIR, run, git, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
 import { loadRules, RULES_DIR } from '../lib/rulesrc.mjs';
@@ -101,6 +104,26 @@ function merged() {
   const w = freeWork(), { n, kept } = removeMerged(w);
   const left = scan.work().filter((l) => !/^merged branch/.test(l)).length;
   console.log(`tidy: ${n} merged branch(es) and worktree(s) removed${w.held.length ? `; in use, kept: ${w.held.join(', ')}` : ''}${kept.length ? `; kept: ${kept.join('; ')}` : ''}${left ? `; ${left} left to look at: node ${KIT}/scripts/tidy.mjs work` : ''}`);
+}
+
+// what may go right now: { id, kind, name, place, bytes }
+function removable() {
+  const w = freeWork(), o = oldKit(), id = (k, p) => crypto.createHash('sha1').update(`${k}|${p}`).digest('hex').slice(0, 12), out = [];
+  const put = (kind, name, place, act, bytes = 0) => out.push({ id: id(kind, place), kind, name, place, bytes, act });
+  for (const [d, b] of w.trees) put('Worktree', b, d, () => { const r = git(top, 'worktree', 'remove', d); if (r.code) throw new Error(r.err.split('\n')[0]); });
+  for (const b of w.branches) put('Merged branch', b, `${top}#${b}`, () => { const r = git(top, 'branch', '-d', b); if (r.code) throw new Error(r.err.split('\n')[0]); });
+  const del = (p) => () => { fs.rmSync(p, { recursive: true }); };
+  for (const [n, p] of folders()) put('Build folder', p, path.join(top, p), del(path.join(top, p)), n);
+  for (const f of o.copies) put('Old kit copy', path.basename(f), f, del(f));
+  for (const f of o.plugins) put('Old plugin version', path.basename(f), f, del(f));
+  return { out, held: w.held };
+}
+function removePicked(ids) {
+  const { out } = removable(), done = [];
+  // worktrees go before the branches they hold
+  for (const x of out.filter((y) => ids.includes(y.id))) { try { x.act(); done.push({ id: x.id, name: x.name, ok: true }); } catch (e) { done.push({ id: x.id, name: x.name, ok: false, why: e.message }); } }
+  for (const i of ids) if (!done.some((x) => x.id === i)) done.push({ id: i, name: i, ok: false, why: 'it changed since the scan, so it stays' });
+  return done;
 }
 
 async function apply(areas) {
@@ -203,6 +226,8 @@ const scan = {
     return out;
   },
 };
+if (args.includes('--json')) { const { out, held } = removable(); console.log(JSON.stringify({ items: out.map(({ act, ...x }) => x), keep: [...scan.work().filter((l) => !/^merged branch|^worktree/.test(l)), ...held.map((b) => `in use by a program: ${b}`)] })); process.exit(0); }
+if (args.includes('--pick')) { console.log(JSON.stringify(removePicked(fs.readFileSync(0, 'utf8').split(/\s+/).filter((x) => /^[0-9a-f]{12}$/.test(x))))); process.exit(0); }
 if (args.includes('--merged')) { merged(); process.exit(0); }
 if (args.includes('--apply')) {
   const can = ['work', 'disk', 'kit'], no = pick.find((x) => !can.includes(x));

@@ -24,5 +24,7 @@ export function deriveGate(top, cfg = {}) {
     }
   }
   if (has('pyproject.toml') && /pytest/.test(readText(path.join(top, 'pyproject.toml')))) parts.push(`${has('uv.lock') ? 'uv run ' : ''}python3 -m pytest -q`);
-  return parts.length ? { cmd: parts.join(' && '), from: 'worked out from the repo', derived: true } : { why: 'no test or lint command found' };
+  // quick checks first and side by side: a lint or type error shows before the slow tests start
+  const slow = (c) => /\btest\b|pytest/.test(c), quick = parts.filter((c) => !slow(c));
+  return parts.length ? { cmd: parts.join(' && '), stages: quick.length > 1 && !has('Cargo.toml') ? [quick, parts.filter(slow)] : null, from: 'worked out from the repo', derived: true } : { why: 'no test or lint command found' };
 }

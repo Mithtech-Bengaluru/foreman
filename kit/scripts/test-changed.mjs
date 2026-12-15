@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Run only the tests that belong to the changed files. Picks the runner per package: Vitest, Jest, Cargo, pytest or Frappe.
-//   node kit/scripts/test-changed.mjs [--base <ref>] [--site <dev site>] [--dry-run]
+//   node kit/scripts/test-changed.mjs [--base <ref>] [--site <dev site>] [--failfast] [--again] [--dry-run]
+// Runners work side by side. A run that passed on exactly the same code in the last 2 hours is not repeated (--again).
 // Changed files: everything since the base, committed or not. Base: --base, else feat/<slug> on a unit/<slug>/<unit>
 // branch, else the default branch on the remote, else HEAD.
 // Exit 0 pass, 1 a test failed, 2 cannot run, 3 no test belongs to the changed files.
@@ -8,9 +9,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { KIT, run, git, exists, readText, readJSON, localConfig, findUp, IS_WIN } from '../lib/common.mjs';
+import { run, git, exists, readText, readJSON, IS_WIN } from '../lib/common.mjs';
+import { devBench } from '../lib/site.mjs';
+import { record, state, stillGood } from '../lib/runs.mjs';
 import { changedFiles, lines } from '../lib/changed.mjs';
-import { runLogged, summary, failures } from '../lib/quiet.mjs';
+import { runLoggedAsync, summary, failures } from '../lib/quiet.mjs';
 
 const args = process.argv.slice(2);
 const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
@@ -59,31 +62,34 @@ for (const f of changed) {
 
 // Frappe tests run on the bench's own checkout and a dev site; anything else would test other code or real data
 if ([...jobs.values()].some((j) => j.runner === 'frappe')) {
-  const cfg = localConfig(), R = readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {});
-  const apps = findUp(top, 'sites/apps.txt'), bench = apps && path.dirname(path.dirname(apps));
-  const own = bench && exists(path.join(bench, 'apps', app)) && fs.realpathSync(path.join(bench, 'apps', app)) === fs.realpathSync(top);
-  if (!own) die(`bench would test apps/${app}, not this checkout (${top}). Run it in the bench's own checkout.`);
-  const dev = cfg.devSites || [], site = val('--site') || (dev.length === 1 ? dev[0] : null);
-  if (!site) die('name a dev site: --site <site>');
-  if ([...(R.protectedSites || []), ...(cfg.protectedSites || [])].includes(site)) die(`${site} is a protected site (real data)`);
-  if (!new RegExp(R.devSitePattern, 'i').test(site) && !dev.includes(site)) die(`${site} is not a dev site`);
-  for (const j of jobs.values()) if (j.runner === 'frappe') { j.dir = bench; j.cmd = () => ['bench', '--site', site, 'run-tests', '--app', app, '--module', j.module]; }
+  let bench, site;
+  try { ({ bench, site } = devBench(top, app, val('--site'))); } catch (e) { die(e.message); }
+  let first = true;
+  for (const j of jobs.values()) if (j.runner === 'frappe') { j.dir = bench; const skip = first ? [] : ['--skip-before-tests']; first = false; j.cmd = () => ['bench', '--site', site, 'run-tests', '--app', app, '--module', j.module, ...skip]; } // the app's test setup runs once, not per module
 }
 
 const runners = [...new Set([...jobs.values()].map((j) => j.runner))];
 console.log(`test-changed: ${changed.length} file(s) changed since ${ref}; runner: ${runners.join(', ') || 'none'}`);
 if (args.includes('--dry-run')) { for (const j of jobs.values()) console.log(`- (${path.relative(top, j.dir) || '.'}) ${j.cmd([...j.items]).map((x) => (path.isAbsolute(x) ? path.relative(j.dir, x) : x)).join(' ')}`); }
 let failed = 0, n = 0, ran = 0, blocked = 0;
-if (!args.includes('--dry-run')) for (const j of jobs.values()) {
-  const log = path.join(os.tmpdir(), `kit-test-changed-${process.pid}-${n++}.log`);
-  const r = runLogged(j.cmd([...j.items]), log, { cwd: j.dir, shell: IS_WIN });
-  const where = path.relative(top, j.dir);
-  const what = j.module || `${j.runner}${where ? ` (${where})` : ''}`;
-  if (/No module named pytest|command not found|ENOENT/.test(r.text) && !summary(r.text)) { blocked++; console.log(`CANNOT RUN  ${what}: ${r.text.trim().split('\n').pop()}\n  tests: ${[...j.items].slice(0, 5).join(', ') || what}`); fs.rmSync(log, { force: true }); continue; }
-  if (r.code === 0 && /No test files found|No tests found|no tests ran/i.test(r.text)) { none.push(...[...j.items].map((x) => (path.isAbsolute(x) ? path.relative(top, x) : x))); fs.rmSync(log, { force: true }); continue; }
-  ran++;
-  if (r.code === 0) { console.log(`PASS  ${what}: ${summary(r.text) || 'ok'} (${r.secs} s)`); fs.rmSync(log, { force: true }); }
-  else { failed++; console.log(`FAIL  ${what} (exit ${r.code}, ${r.secs} s)\n${failures(r.text)}\nFull log: ${log}`); }
+const st = args.includes('--dry-run') ? '' : state(top), again = args.includes('--again');
+async function one(j) {
+  const log = path.join(os.tmpdir(), `kit-test-changed-${process.pid}-${n++}.log`), cmd = j.cmd([...j.items]), id = cmd.join(' ').replace(' --skip-before-tests', '');
+  const where = path.relative(top, j.dir), what = j.module || `${j.runner}${where ? ` (${where})` : ''}`;
+  const good = !again && stillGood(st, id);
+  if (good) { ran++; console.log(`PASS  ${what}: the same code passed ${Math.round((Date.now() - Date.parse(good.at)) / 60000)} min ago (--again runs it anyway)`); return true; }
+  const r = await runLoggedAsync(cmd, log, { cwd: j.dir, shell: IS_WIN });
+  const rel = () => [...j.items].map((x) => (path.isAbsolute(x) ? path.relative(top, x) : x));
+  if (/No module named pytest|command not found|ENOENT/.test(r.text) && !summary(r.text)) { blocked++; console.log(`CANNOT RUN  ${what}: ${r.text.trim().split('\n').pop()}\n  tests: ${[...j.items].slice(0, 5).join(', ') || what}`); fs.rmSync(log, { force: true }); return true; }
+  if (r.code === 0 && /No test files found|No tests found|no tests ran/i.test(r.text)) { none.push(...rel()); fs.rmSync(log, { force: true }); return true; }
+  ran++; record({ kind: 'Changed tests', project: path.basename(top), what, ok: r.code === 0, secs: r.secs, state: st, cmd: id });
+  if (r.code === 0) { console.log(`PASS  ${what}: ${summary(r.text) || 'ok'} (${r.secs} s)`); fs.rmSync(log, { force: true }); return true; }
+  failed++; console.log(`FAIL  ${what} (exit ${r.code}, ${r.secs} s)\n${failures(r.text)}\nFull log: ${log}`); return false;
+}
+if (!args.includes('--dry-run')) {
+  // Frappe tests share one database and go one by one; the others run side by side, at most 3
+  const all = [...jobs.values()], side = all.filter((j) => j.runner !== 'frappe');
+  await Promise.all([(async () => { for (const j of all.filter((x) => x.runner === 'frappe')) if (!(await one(j)) && args.includes('--failfast')) break; })(), ...Array.from({ length: 3 }, async () => { while (side.length) await one(side.shift()); })]);
 }
 if (none.length) console.log(`no test found for: ${none.slice(0, 10).join(', ')}${none.length > 10 ? ` and ${none.length - 10} more` : ''}`);
 if (full.length) console.log(`needs the full suite: ${full.slice(0, 10).join(', ')}`);
