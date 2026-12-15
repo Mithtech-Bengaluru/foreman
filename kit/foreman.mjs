@@ -21,6 +21,10 @@ import * as Sug from './lib/suggestions.mjs';
 import * as Agents from './lib/agents.mjs';
 import * as Out from './lib/outsiders.mjs';
 import { program as reviewOf } from './lib/approvals.mjs';
+import * as U from './lib/usage.mjs';
+import { reads, TASKS, pathRules, matchFiles } from './lib/reads.mjs';
+import { proposals } from './lib/lessons.mjs';
+import { similar } from './lib/inbox.mjs';
 import { pending as programsPending } from './lib/programs.mjs';
 
 const [cmd, arg] = process.argv.slice(2);
@@ -28,6 +32,7 @@ const [cmd, arg] = process.argv.slice(2);
 const answer = (o, gap) => new Promise(() => process.stdout.write(`${JSON.stringify(o, null, gap)}\n`, () => process.exit(0)));
 if (cmd === 'insights') await answer(await insights(14));
 if (cmd === 'blockers') { const i = inventory(); await answer(await (await import('./lib/blockers.mjs')).blockerProblems({ projectDirs: i.projects.map((x) => path.join(i.root, x)) })); }
+if (cmd === 'usage') { (await import('./lib/usage.mjs')).update(); await answer({ ok: true }); }
 if (cmd === 'work') await answer(await (await import('./lib/work.mjs')).work());
 if (cmd === 'report') { const inv = inventory(), n = {}; for (const e of inv.entries) { const t = (n[e.type] ||= { files: 0, words: 0 }); t.files++; t.words += e.words; } await answer({ insights: await insights(14), instructions: n, problems: problems(inv).map(({ quote, ...p }) => ({ ...p, place: inv.entries.find((e) => e.id === p.id).place })).slice(0, 40), suggestions: Sug.list().map((s) => ({ kind: s.kind, title: s.title, state: s.state })) }, 1); }
 if (cmd === 'suggest') { try { const j = JSON.parse(arg === '-' || !arg ? fs.readFileSync(0, 'utf8') : arg); for (const s of Array.isArray(j) ? j : [j]) console.log(`added ${Sug.add(s)}: ${s.title}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
@@ -53,6 +58,7 @@ function remember(what, before) { last = { what, files: Object.entries(before).f
 function ruleFiles(src) {
   const k = path.join(src, 'kit'), l = [path.join(src, 'RULES.md'), path.join(k, 'templates', 'global-CLAUDE.md')];
   for (const f of fs.readdirSync(path.join(k, 'rules'))) l.push(path.join(k, 'rules', f));
+  for (const f of fs.readdirSync(path.join(k, 'lessons'))) l.push(path.join(k, 'lessons', f));
   for (const d of fs.readdirSync(path.join(k, 'skills'))) for (const f of ['SKILL.md', 'reference.md']) if (exists(path.join(k, 'skills', d, f))) l.push(path.join(k, 'skills', d, f));
   return l;
 }
@@ -208,6 +214,18 @@ const api = {
   suggestions: () => ({ items: Sug.list(), levels: Sug.LEVELS }),
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
   work: (q) => workData(q.fresh === '1'),
+  usage: async (q) => { await cached('usage', 3e5, q.fresh === '1'); const ix = readJSON(U.INDEX(), { days: {}, last: {} }), days = Math.min(90, Number(q.days) || 30), first = Object.keys(ix.days).sort()[0] || null;
+    const guard = readText(path.join(CLAUDE_DIR, 'mithtech-kit', 'guard.jsonl')).split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && Date.parse(x.t) > Date.now() - days * 864e5 && (!q.project || U.projectName(x.cwd) === q.project));
+    const asks = {}; for (const g of guard.filter((x) => x.d === 'ask')) asks[g.why] = (asks[g.why] || 0) + 1;
+    return { ...U.summary(ix, { days, project: q.project || '' }), last: ix.last, since: first, asks, all: Object.keys(Object.assign({}, ...Object.values(ix.days))).sort() }; },
+  reads: (q) => { const d = q.project ? projectDir(q.project) : process.cwd(); return { ...reads(d, q.task), tasks: Object.keys(TASKS), problems: problems(data()).filter((p) => p.kind === 'Conflict' && data().entries.find((e) => e.id === p.id)?.project === q.project).length }; },
+  lessons: async () => { await cached('usage', 3e5); const ix = readJSON(U.INDEX(), { days: {} }), s = U.summary(ix, { days: 60 }), since = Object.entries(ix.days).sort().find(([, ps]) => Object.values(ps).some((b) => Object.keys(b.lesson || {}).length))?.[0] || null; return { items: proposals(s.lesson, { since }), since, source: !!data().source }; },
+  globs: (q) => { const e = entry(q.id); if (e.type !== 'Path rule') throw new Error('not a path rule'); const dir = path.dirname(path.dirname(path.dirname(e.file))), r = pathRules(dir).find((x) => x.file === e.file) || { globs: [] }, globs = q.glob ? [String(q.glob).slice(0, 200)] : r.globs; return { globs: r.globs, tried: globs, ...matchFiles(dir, globs) }; },
+  memdups: () => { const m = data().entries.filter((e) => e.type === 'Memory' && !/^Index of/.test(e.name) && e.words > 3 && e.words < 400), groups = [], used = new Set();
+    for (let i = 0; i < m.length; i++) { if (used.has(i)) continue; const g = [m[i]]; for (let j = i + 1; j < m.length; j++) if (!used.has(j) && path.dirname(m[j].file) !== path.dirname(m[i].file) && similar(m[i].text, m[j].text) > 0.75) { g.push(m[j]); used.add(j); } if (g.length > 1) groups.push(g.map(({ id, name, place, project, mtime }) => ({ id, name, place, project, mtime }))); }
+    return { groups: groups.slice(0, 50) }; },
+  changes: () => { const src = data().source || path.dirname(KIT), l = git(src, 'log', '--since=90.days', '--format=%cI%x09%s', '--', 'kit/rules', 'kit/skills', 'kit/lessons', 'kit/hooks').out.split('\n').filter(Boolean).map((x) => { const [at, ...m] = x.split('\t'); return { at, what: m.join(' ') }; }); return { items: l.slice(0, 60) }; },
+  around: async (q) => { await cached('usage', 3e5); return U.around(readJSON(U.INDEX(), { days: {} }), String(q.at || ''), q.project || ''); },
   agents: () => agentsView(),
   blockers: (q) => cached('blockers', 6e5, q.fresh === '1'),
   outsiders: () => ({ items: Out.list(), copies: data().show(Out.COPIES) }),
@@ -218,6 +236,14 @@ const post = {
   run: (b) => start(b.script, b), stop: (b) => { jobs.get(String(b.id))?.stop(); return { ok: true }; },
   suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
+  lesson: (b) => { const L = (proposals({}).find((x) => x.id === b.id)) || (() => { throw new Error('No such lesson.'); })();
+    if (b.action === 'retire') return rules('retire', L.id, String(b.why || 'not looked up in 60 days (Foreman)'));
+    const t = b.action === 'path' ? { title: `Make lesson ${L.id} a path rule`, change: `Turn lesson ${L.id} into a path rule loaded for ${L.glob} in the ${L.stack} projects, then retire the lesson. Lesson: ${L.text}` } : { title: `Make lesson ${L.id} a check`, change: `Add a pattern for lesson ${L.id} to check-changed.mjs, with a test, then retire the lesson. Lesson: ${L.text}` };
+    const id = Sug.add({ kind: b.action === 'path' ? 'Instruction' : 'Tests', ...t, helps: 'Claude meets it exactly where it applies instead of searching for it.', slows: 'None while working; a path rule adds a few tokens when a matching file is touched.', time: 'better', tokens: 'better', mac: 'no change', evidence: `Looked up ${L.uses} times in 60 days.`, from: `kit/lessons, lesson ${L.id}` }); Sug.setState(id, 'accepted');
+    return { ok: true, message: 'Accepted. Claude builds it: Suggestions, Accepted, Copy for Claude' }; },
+  keepMemory: (b) => { const keep = entry(b.keep), drop = (b.drop || []).map(String).map(entry).filter((e) => e.type === 'Memory' && e.id !== keep.id); if (!drop.length) throw new Error('Pick what goes.'); const d = copyDir(), before = {};
+    for (const e of drop) { fs.copyFileSync(e.file, path.join(d, `${hash(e.file)}-${path.basename(e.file)}`)); before[e.file] = readText(e.file); fs.rmSync(e.file); const idx = path.join(path.dirname(e.file), 'MEMORY.md'); if (exists(idx)) { before[idx] ??= readText(idx); put(idx, readText(idx).split('\n').filter((l) => !l.includes(`](${path.basename(e.file)})`)).join('\n')); } }
+    remember(`removed ${drop.length} copies of one memory`, before); data(true); return { ok: true, message: `${last.what}. Copies are in ${d}` }; },
   agents: (b) => saveAgents(b),
   tryCommand: async (b) => { const c = String(b.command || '').slice(0, 2000); if (!c.trim()) throw new Error('Type a command first.'); const { tryCommand } = await import('./lib/blockers.mjs'); return tryCommand(c, b.project ? projectDir(b.project) : HOME); },
   outsiders: (b) => { const done = Out.remove((b.ids || []).map(String)); data(true); return { done }; },

@@ -20,9 +20,9 @@ const title = (t, s) => { const d = el('div'); d.append(el('h1', '', t), el('p',
 const field = (label, v, rows, code) => { const l = el('label'), a = el(rows ? 'textarea' : 'input', `field${code ? ' code' : ''}`); l.append(el('b', '', label)); a.value = v || ''; if (rows) a.rows = rows; else a.style.margin = '4px 0 12px'; l.append(a); return [l, a]; };
 const wc = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 
-const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
+const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['reads', 'What Claude reads here'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['stats', 'Analytics'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
 // the menu, in groups; a number beside a screen says how much waits there
-const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['use']], ['Upkeep', ['tools', 'clean']]];
+const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'reads', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['stats', 'use']], ['Upkeep', ['tools', 'clean']]];
 const COUNT = {}; let WK = null;
 const WHEN = { start: 'Every session', project: 'In that project', needed: 'When needed', machine: 'Enforced, not read', state: 'Work notes' };
 const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['topic', 'Topic'], ['project', 'Project'], ['problem', 'Problem']];
@@ -188,6 +188,40 @@ const V = {
     });
   },
 
+  reads(m) {
+    m.append(title('What Claude reads here', 'Pick a project and a kind of task. Worked out from the files alone: what loads at the start, what a task adds, and the token cost. No tokens used.'));
+    const f = el('div', 'filters'), pj = choose('Project', st.projects.length ? st.projects : ['(none)'], S.proj || st.projects.find((p) => /mithtech-kit$/.test(p)) || st.projects[0]), tk = choose('Task', ['Frappe feature (DocType change)', 'Screen change', 'Bug fix', 'Money, permissions or data', 'Push to main'], S.task || 'Bug fix');
+    pj.addEventListener('change', () => { S.proj = pj.value; draw(); }); tk.addEventListener('change', () => { S.task = tk.value; draw(); }); f.append(pj, tk); m.append(f);
+    const g = el('div', 'halves'); m.append(g);
+    wait(g, get('reads', { project: pj.value, task: tk.value }), (r) => {
+      const a = card(`Read at the start: ${num(r.total)} tokens`), sp = el('div', 'split'); for (const [k, v] of [['k', r.split.kit], ['c', r.split.computer], ['p', r.split.project]]) { const i = el('i', k); i.style.width = `${(v / Math.max(1, r.total)) * 100}%`; sp.append(i); }
+      a.append(sp, el('p', 'sub', `Kit ${num(r.split.kit)} · This computer ${num(r.split.computer)} · Project ${num(r.split.project)}. Stack skill: ${r.stack}.`)); for (const x of r.start) a.append(line(x.name, x.why, el('span', 'tag', `${num(x.tokens)} tokens`)));
+      const c = card(`Added for this task: ${num(r.added)} tokens`); if (r.note) c.append(el('p', 'sub', r.note)); if (!r.task.length && !r.note) c.append(el('p', 'sub', 'Nothing more.')); for (const x of r.task) c.append(line(x.name, x.why, el('span', 'tag', `${num(x.tokens)} tokens`)));
+      if (r.problems) c.append(el('p', 'note', `${plural(r.problems, 'line')} in this project may contradict a kit rule. Open Instructions, Has a problem.`));
+      g.append(a, c);
+    });
+  },
+
+  stats(m) {
+    m.append(title('Analytics', 'Per project, from the session records on this computer. A small index reads only new records. Nothing is added to your sessions.'));
+    const f = el('div', 'filters'), box = el('div', 'halves'); m.append(f, box);
+    wait(box, get('usage', { days: S.days || 30, project: S.sp || '' }), (u) => {
+      const pj = choose('Project', ['All projects', ...u.all], S.sp || 'All projects'), pd = choose('Period', ['Last 14 days', 'Last 30 days', 'Last 90 days'], `Last ${S.days || 30} days`);
+      pj.addEventListener('change', () => { S.sp = pj.value === 'All projects' ? '' : pj.value; draw(); }); pd.addEventListener('change', () => { S.days = Number(pd.value.match(/\d+/)[0]); draw(); }); f.append(pj, pd);
+      const top = (o, n = 12) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n);
+      const use = card('Use of skills, commands, agents and MCP servers'); use.append(table(['Name', 'Kind', 'Used', 'Last used'], [...top(u.skill).map(([k, n]) => [k, 'Skill', n, ago(u.last[`skill:${k}`])]), ...top(u.cmd, 6).map(([k, n]) => [`/${k}`, 'Command', n, ago(u.last[`cmd:${k}`])]), ...top(u.agent, 6).map(([k, n]) => [k, 'Agent', n, ago(u.last[`agent:${k}`])]), ...top(u.mcp, 6).map(([k, n]) => [k, 'MCP server', n, ago(u.last[`mcp:${k}`])])]), el('p', 'sub', 'Skills, commands and servers that were never used are listed under Instructions, by type.'));
+      const q = card('Questions and waits', line(`${num(u.q.n)} questions, ${num(Math.round(u.q.mins / 6) / 10)} hours`, `${num(u.q.long)} waited over 10 minutes. Nights count too.`)); for (const [h, n] of top(u.qh, 6)) q.append(line(h, `${plural(n, 'question')}`));
+      const gb = card('What the guard stopped or asked', table(['Why', 'Blocked', 'Asked'], [...new Set([...Object.keys(u.block), ...Object.keys(u.asks)])].map((k) => [k, u.block[k] || 0, u.asks[k] || 0]).sort((a, b) => b[1] + b[2] - a[1] - a[2]).slice(0, 15)));
+      const rn = card('Time on runs, with failures', table(['Kind', 'Runs', 'Hours', 'Failed'], Object.entries(u.run).sort((a, b) => b[1].min - a[1].min).map(([k, r]) => [k, r.n, Math.round(r.min / 6) / 10, r.failed])));
+      const ld = card('Instructions read at session start'); ld.append(el('p', 'sub', 'Open What Claude reads here for one project and one task.'), btn('Open it', () => { S.tab = 'reads'; if (S.sp && st.projects.includes(S.sp)) S.proj = S.sp; draw(); }));
+      const ba = card('Before and after a change'); ba.append(el('p', 'sub', 'Pick a change to the kit\'s rules, skills, lessons or hooks; see the week before and the week after.'));
+      wait(ba, get('changes'), ({ items }) => { if (!items.length) return ba.append(el('p', 'sub', 'No change in the last 90 days.')); const ch = choose('Change', items.map((x) => `${x.at.slice(0, 10)} ${x.what}`.slice(0, 90)), `${(S.change || items[0]).at.slice(0, 10)} ${(S.change || items[0]).what}`.slice(0, 90)), out = el('div'); ba.append(ch, out);
+        const show = () => { const x = items.find((y) => `${y.at.slice(0, 10)} ${y.what}`.slice(0, 90) === ch.value) || items[0]; S.change = x; out.replaceChildren(); wait(out, get('around', { at: x.at, project: S.sp || '' }), (r) => { const kinds = [...new Set([...Object.keys(r.before.runs), ...Object.keys(r.after.runs)])]; out.append(table(['Measure', 'Week before', 'Week after'], [['Questions', r.before.q, r.after.q], ['Guard blocks', r.before.blocks, r.after.blocks], ...kinds.map((k) => [`${k} (hours)`, Math.round((r.before.runs[k]?.min || 0) / 6) / 10, Math.round((r.after.runs[k]?.min || 0) / 6) / 10])]), el('p', 'sub', r.complete ? '' : 'The week after is not over yet.')); }); };
+        ch.addEventListener('change', show); show(); });
+      box.append(use, q, gb, rn, ld, ba);
+    });
+  },
+
   list(m) {
     const all = seen(), g = el('div', 'three'), pl = el('div', 'card places'), n = new Map();
     for (const e of all) for (const k of keys(e)) n.set(k, (n.get(k) || 0) + 1);
@@ -207,6 +241,7 @@ const V = {
     if (S.by === 'topic') pl.append(el('p', 'sub', 'Topics are guessed from the words.'));
     const rows = all.filter((e) => keys(e).includes(S.at)), r = el('div', 'card rows'), grp = S.by === 'cat' && L.groups.find((c) => c.title === S.at);
     if (grp) { const h = line(grp.title, `${rows.length} rules, ${num(rows.reduce((s, e) => s + e.words, 0))} words. ${grp.skill ? `Read with the skill ${grp.skill}` : 'Read in every session'}. kit/rules/${grp.file}`); h.style.padding = '12px'; if (st.source) h.append(btn('Add a rule', () => { S.sel = null; S.mode = 'add'; draw(); }, true), btn('Rename', () => { S.sel = null; S.mode = 'rename'; draw(); })); r.append(h); }
+    if (S.by === 'type' && S.at === 'Memory') memdups(r);
     const fa = el('div'), kinds = {}; for (const p of P.items) if (FIXABLE.has(p.kind) && rows.some((e) => e.id === p.id && e.edit)) (kinds[p.kind] ||= new Set()).add(p.id);
     if (Object.keys(kinds).length) { const h = el('div', 'btns'); h.style.padding = '8px 12px'; for (const [k, ids] of Object.entries(kinds)) { const n = P.items.filter((p) => p.kind === k && ids.has(p.id)).length; h.append(btn(`Fix all ${plural(n, ...({ Repeat: ['repeat'], Outdated: ['retired rule number'], Conflict: ['conflict'] }[k]))} here`, () => fixPreview(fa, { ids: [...ids], kind: k }))); } r.append(h, fa); }
     if (!rows.length) r.append(el('p', 'sub', 'Nothing matches. Clear the filters or pick another source.'));
@@ -320,8 +355,42 @@ function outsiders() {
 // ---------- a view per type of instruction ----------
 const table = (head, rows) => { const t = el('table', 'grid'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(c instanceof Node ? c : document.createTextNode(String(c ?? ''))); tr.append(td); } t.append(tr); } const w = el('div', 'tablewrap'); w.append(t); return w; };
 const TYPEVIEW = {
-  Hook: (w) => hooksView(w), Permission: (w) => hooksView(w),
+  Hook: (w) => hooksView(w), Permission: (w) => hooksView(w), Lesson: (w) => lessonsView(w),
+  Skill: (w, rows) => toolsView(w, rows, 'skill'), Command: (w, rows) => toolsView(w, rows, 'cmd'), Agent: (w, rows) => toolsView(w, rows, 'agent'), 'MCP server': (w, rows) => toolsView(w, rows, 'mcp'),
 };
+const since30 = (t) => !t || Date.now() - Date.parse(t) > 2592e6;
+// skills, commands, agents, MCP servers: what loads them, how often they were used, and remove for those from outside
+function toolsView(w, rows, k) {
+  const c = card(`${S.at}: use in the last 30 days`); w.append(c);
+  wait(c, Promise.all([get('usage', { days: 30 }), get('outsiders')]), ([u, o]) => {
+    const base = (e) => e.name.replace(/^\/mithtech:/, '').replace(/ \(.*\)$/, '').replace(/\.md$/, '').replace(/^.*: /, ''), key = (e) => (k === 'skill' && e.source === 'kit' ? `mithtech:${base(e)}` : base(e));
+    const out = (e) => o.items.find((x) => (x.kind === 'Skill' && k === 'skill' && x.name === base(e)) || (x.kind === 'MCP server' && k === 'mcp' && x.name === base(e)));
+    c.append(el('p', 'sub', `Counted from your session records since ${u.since || 'the index started'}. Unused for 30 days is marked: a candidate to remove.`));
+    const list = rows.map((e) => ({ e, n: u[k][key(e)] || 0, last: u.last[`${k}:${key(e)}`] })).sort((a, b) => b.n - a.n);
+    c.append(table(['Name', 'Where', 'Used', 'Last used', ''], list.slice(0, 300).map(({ e, n, last }) => { const x = out(e), b = el('div', 'btns'); if (since30(last)) b.append(el('span', 'tag warn', 'Unused 30 days')); if (x) b.append(btn('Remove', async () => { const r = await send('outsiders', { ids: [x.id] }); say(r.done[0]?.ok ? `Removed. A copy is kept. ${x.back}` : r.done[0]?.why || 'Kept.', 9000); await load(true); draw(); })); return [base(e), e.place, num(n), last ? ago(last) : 'never', b]; })));
+    if (k === 'mcp') { const pl = o.items.filter((x) => x.kind === 'Plugin'); if (pl.length) w.append(card('Plugins from outside the kit', table(['Plugin', 'From', ''], pl.map((x) => [x.name, x.where, btn('Remove', async () => { const r = await send('outsiders', { ids: [x.id] }); say(r.done[0]?.ok ? 'Removed. Restart Claude Code.' : r.done[0]?.why, 9000); draw(); })])))); }
+  });
+}
+// lessons: a proposal for each, with how often it was looked up
+function lessonsView(w) {
+  const c = card('Lessons: a proposal to sort them'); w.append(c);
+  wait(c, get('lessons'), (d) => {
+    const n = (k) => d.items.filter((x) => x.kind === k).length;
+    c.append(el('p', 'sub', `Use counts: how often a session looked a lesson up${d.since ? `, since ${d.since}` : ''}. A lesson is proposed for retirement only after 60 days of records. Nothing changes until you accept; ids stay.`), el('p', '', `${n('Path rule')} to path rules, ${n('Check')} to checks, ${n('Retire')} to retire, ${n('Keep')} to keep.`));
+    const seg = el('div', 'seg'); for (const k of ['Path rule', 'Check', 'Retire', 'Keep']) { const b = el('button', '', `${k} (${n(k)})`); b.type = 'button'; b.setAttribute('aria-pressed', String((S.lk || 'Path rule') === k)); b.onclick = () => { S.lk = k; draw(); }; seg.append(b); } c.append(seg);
+    const act = { 'Path rule': 'path', Check: 'check', Retire: 'retire' }[S.lk || 'Path rule'];
+    c.append(table(['Lesson', 'Looked up', 'Why', ''], d.items.filter((x) => x.kind === (S.lk || 'Path rule')).map((x) => [`${x.id} ${x.text.slice(0, 140)}${x.text.length > 140 ? '…' : ''}`, num(x.uses), x.why, act && d.source ? btn('Accept', async () => { const r = await send('lesson', { id: x.id, action: act }); say(r.message, 9000); if (act === 'retire') { await load(true); draw(); } }, true) : ''])));
+  });
+}
+// near copies of one memory in several projects
+function memdups(box) {
+  const c = card('Near copies of one memory'); box.append(c);
+  wait(c, get('memdups'), ({ groups }) => {
+    if (!groups.length) { c.append(el('p', 'sub', 'None found.')); return; }
+    c.append(el('p', 'sub', 'The same fact in several projects. Keep one and remove the others; copies are kept and one undo works. If every project needs it, put it in the coding folder CLAUDE.md instead.'));
+    for (const g of groups.slice(0, 12)) { const k = [...g].sort((a, b) => b.mtime - a.mtime)[0]; c.append(line(`${g[0].name} (${g.length} copies)`, g.map((x) => x.place).join(' · '), btn('Keep the newest', async () => { const r = await send('keepMemory', { keep: k.id, drop: g.filter((x) => x.id !== k.id).map((x) => x.id) }); say(`${r.message}. You can undo it.`, 9000); await load(true); draw(); }))); }
+  });
+}
 function hooksView(w) {
   const t = card('Try a command'), i = el('input', 'field'), out = el('div'); i.placeholder = 'For example: bench --site erp.example.com migrate'; i.setAttribute('aria-label', 'A command to try');
   const go = async () => { const r = await send('tryCommand', { command: i.value, project: S.proj }); const tone = /^Blocked/.test(r.answer) ? 'bad' : /^Asks/.test(r.answer) ? 'warn' : 'good'; out.replaceChildren(line(r.answer, `${r.by}${r.why ? `: ${r.why}` : ''}`, el('span', `tag ${tone}`, r.answer), ...(r.rule ? [btn(`Open ${r.rule}`, () => openRule(r.rule))] : []))); for (const x of r.settings.filter((y) => !r.by.includes(y.rule))) out.append(line(`Also matches ${x.k}: ${x.rule}`, x.from)); };
@@ -363,7 +432,10 @@ function detail(d, grp) {
     if (S.mode === 'move') { body.append(el('p', 'sub', 'Pick the new category.')); const sf = safety(body, e); for (const [h, l] of [['Read in every session', L.groups.filter((g) => !g.skill)], ['Read for one kind of work', L.groups.filter((g) => g.skill)]]) { const b = el('div', 'btns'); for (const g of l) if (g.title !== e.cat) b.append(btn(g.title, async () => { const r = await send('rule', { action: 'move', id: e.id, base: t.base, group: g.id, confirm: sf() }); S.at = g.title; S.sel = null; await saved(r); })); body.append(el('h3', '', h), b); } body.append(el('p'), back); return undefined; }
     if (S.mode === 'retire') { const [l, i] = field('Why does it go?', ''); body.append(el('p', 'sub', `${e.key} leaves the rules. Its number stays reserved.`), l); const sf = safety(body, e); body.append(btn('Retire it', async () => { const r = await send('rule', { action: 'retire', id: e.id, base: t.base, reason: i.value, confirm: sf() }); S.sel = null; await saved(r); }, true), back); return undefined; }
     if (S.mode === 'remove') { body.append(el('p', 'sub', `Remove ${e.place}? A copy is kept, and you can undo it.`), btn('Yes, remove it', async () => { const r = await send('file', { action: 'remove', id: e.id, base: t.base }); S.sel = null; await saved(r); }, true), back); return undefined; }
-    if (t.text) body.append(el('div', 'text', t.text.slice(0, 60000))); if (e.note) body.append(el('p', 'sub', e.note));
+    const hits = new Set(P.items.filter((x) => x.id === e.id && x.line).map((x) => x.line));
+    if (t.text && hits.size) { const doc = el('div', 'doc text'); t.text.slice(0, 60000).split('\n').forEach((l, i) => doc.append(el('div', hits.has(i + 1) ? 'hit' : '', l || ' '))); body.append(doc); } else if (t.text) body.append(el('div', 'text', t.text.slice(0, 60000)));
+    if (e.note) body.append(el('p', 'sub', e.note));
+    if (e.type === 'Path rule') { const gt = el('div'), gi = el('input', 'field'), go = async () => { const r = await get('globs', { id: e.id, glob: gi.value }); gt.replaceChildren(el('p', '', `${r.tried.join(', ') || '(no paths: read in every session)'} matches ${plural(r.n, 'tracked file')}`), ...r.files.map((f) => el('p', 'path', f))); }; gi.setAttribute('aria-label', 'A glob to try'); gi.placeholder = 'Try another glob, e.g. **/doctype/**/*.json'; gi.onkeydown = (x) => { if (x.key === 'Enter') go(); }; body.append(el('h3', '', 'Which files load it'), gi, el('p'), btn('Try', go), gt); go(); }
     const fx = el('div');
     for (const p of P.items.filter((x) => x.id === e.id)) { const w = line(`${p.kind}${p.line ? `, line ${p.line}` : ''}`, `${p.text}${p.quote ? `: "${p.quote}"` : ''}${p.save ? `. About ${num(p.save)} words less` : ''}`);
       if (e.edit && FIXABLE.has(p.kind)) w.append(btn('Fix', () => fixPreview(fx, { id: e.id, line: p.line, kind: p.kind, base: t.base }), true));

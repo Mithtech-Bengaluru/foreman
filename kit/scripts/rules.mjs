@@ -8,12 +8,12 @@
 //   rules.mjs edit <id> [--text ".."] [--why ".."] [--check ".."]   change a rule; an empty --why or --check removes it
 //   rules.mjs rename <group> "<title>"   new title for a category; its id and file stay
 //   rules.mjs move <id> <group>      new id in the target group; the old id goes to `was` and RETIRED.md
-//   rules.mjs retire <id> "<reason>" removes the rule; its id stays reserved in RETIRED.md
+//   rules.mjs retire <id> "<reason>" removes the rule or lesson; its id stays reserved in RETIRED.md
 //   rules.mjs show <id>              the rule, by current id, old id (`was`) or retired id
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, REPO, readText } from '../lib/common.mjs';
-import { loadRules, saveGroup, RULES_DIR } from '../lib/rulesrc.mjs';
+import { loadRules, saveGroup, RULES_DIR, LESSONS_DIR, lessonText, parse } from '../lib/rulesrc.mjs';
 
 const argv = process.argv.slice(2);
 const EDIT = ['add', 'edit', 'rename', 'move', 'retire', 'show'].includes(argv[0]); // `--check` after add is its label option
@@ -25,7 +25,7 @@ try { src = loadRules(); } catch (e) { die(e.message); }
 const RETIRED = path.join(RULES_DIR, 'RETIRED.md');
 const retired = () => ({ ...Object.fromEntries((fs.existsSync(RETIRED) ? readText(RETIRED) : '').split('\n').map((l) => l.match(/^- ([A-Z]+\d+): (.*)$/)).filter(Boolean).map((m) => [m[1], m[2]])), ...newRetired });
 // edits stay in memory until every check below passes, so a refused edit changes no file
-const dirty = new Set(), newRetired = {}, done = [];
+const dirty = new Set(), newRetired = {}, done = [], lessonStacks = new Set();
 const addRetired = (id, why) => { newRetired[id] = why; };
 const saveGroups = (...gs) => gs.forEach((g) => dirty.add(g));
 const find = (id) => { for (const g of src.groups) { const r = g.rules.find((x) => x.id === id); if (r) return { g, r }; } return null; };
@@ -72,8 +72,10 @@ if (['add', 'edit', 'rename', 'move', 'retire'].includes(cmd)) {
   } else {
     const [, id, why] = argv;
     if (!why) die('usage: rules.mjs retire <id> "<reason>"');
-    const hit = find(id) || die(`no rule ${id}`);
-    hit.g.rules = hit.g.rules.filter((x) => x !== hit.r); saveGroups(hit.g); addRetired(id, why); done.push(`retired ${id}`);
+    const hit = find(id), les = !hit && (src.lessons || []).find((l) => l.id === id);
+    if (!hit && !les) die(`no rule or lesson ${id}`);
+    if (hit) { hit.g.rules = hit.g.rules.filter((x) => x !== hit.r); saveGroups(hit.g); } else { src.lessons = src.lessons.filter((l) => l !== les); lessonStacks.add(les.stack); }
+    addRetired(id, why); done.push(`retired ${id}`);
   }
 }
 let stale = [];
@@ -125,6 +127,7 @@ const words = tpl.join(' ').split(/\s+/).length;
 if (words > MAX_GLOBAL_WORDS) die(`the global rules have ${words} words (limit ${MAX_GLOBAL_WORDS}); every session loads them. Shorten a rule or move it to a skill.`);
 // every check passed: save the edited sources, then the generated files
 for (const g of dirty) saveGroup(g);
+for (const st of lessonStacks) { const f = path.join(LESSONS_DIR, `${st}.md`); fs.writeFileSync(f, lessonText(st, parse(readText(f), f).title, src.lessons.filter((l) => l.stack === st))); }
 for (const [id, why] of Object.entries(newRetired)) fs.appendFileSync(RETIRED, `- ${id}: ${why}\n`);
 for (const m of done) console.log(m);
 write(path.join(REPO, 'RULES.md'), rulesMd);

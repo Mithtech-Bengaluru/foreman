@@ -13,7 +13,7 @@ const KINDS = [
   ['Frappe migrate', /\bbench\b[^;&|]*\bmigrate\b/], ['Frappe new or restored site', /\bbench\b[^;&|]*\b(restore|new-site|reinstall)\b/], ['Frappe build', /\bbench\b[^;&|]*\bbuild\b/], ['Frappe backup', /\bbench\b[^;&|]*\bbackup\b/],
 ];
 const TESTS = new Set(['Kit gate', 'Changed tests', 'Frappe tests', 'Rust tests', 'JavaScript tests', 'Python tests']);
-const kindOf = (c) => (KINDS.find(([, re]) => re.test(c)) || [])[0];
+export const kindOf = (c) => (KINDS.find(([, re]) => re.test(c)) || [])[0];
 const ms = (s) => Date.parse(s) || 0;
 
 const seen = new Set(); // a forked session repeats its parent's history: count each call once
