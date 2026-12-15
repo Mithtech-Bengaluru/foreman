@@ -23,11 +23,11 @@ const wc = (s) => s.trim().split(/\s+/).filter(Boolean).length;
 const TABS = [['home', 'Home'], ['work', 'Work'], ['list', 'Instructions'], ['sug', 'Suggestions'], ['flow', 'Workflow'], ['ai', 'AI and models'], ['use', 'Time and tokens'], ['tools', 'Scripts and tools'], ['clean', 'Clean up']];
 // the menu, in groups; a number beside a screen says how much waits there
 const MENU = [['Overview', ['home', 'work']], ['Instructions', ['list', 'sug', 'flow']], ['AI', ['ai']], ['Numbers', ['use']], ['Upkeep', ['tools', 'clean']]];
-const COUNT = {};
+const COUNT = {}; let WK = null;
 const WHEN = { start: 'Every session', project: 'In that project', needed: 'When needed', machine: 'Enforced, not read', state: 'Work notes' };
 const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['when', 'When Claude reads it'], ['topic', 'Topic'], ['project', 'Project'], ['problem', 'Problems']];
 const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
-const S = { tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
+const S = { wfs: [], tab: 'home', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
 const ago = (t) => { if (!t) return 'never'; const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const plural = (n, a, b) => `${num(n)} ${n === 1 ? a : b || `${a}s`}`;
 const check = (label, on, sub) => { const l = el('label', 'ck'), i = el('input'), s = el('span'); i.type = 'checkbox'; i.checked = !!on; s.append(el('b', '', label)); if (sub) s.append(el('small', 'path', sub)); l.append(i, s); return [l, i]; };
@@ -107,18 +107,22 @@ const V = {
     const box = el('div', 'stack'); m.append(box);
     wait(box, get('work', S.wfresh ? { fresh: 1 } : {}), (d) => {
       S.wfresh = 0;
+      const work = (p) => p.changed + p.unpushed + p.stashes + p.worktrees.length + p.unmerged.length, when = (p) => Math.max(Date.parse(p.last?.at || 0) || 0, ...p.sessions.map((x) => Date.parse(x.at)));
+      const SORTS = { 'Newest first': (a, b) => when(b) - when(a), 'Most open work': (a, b) => work(b) - work(a), 'Waits for you first': (a, b) => Number(need(b)) - Number(need(a)) || when(b) - when(a), 'Name': (a, b) => a.name.localeCompare(b.name) };
       const P2 = d.projects, need = (p) => p.programs.some((g) => g.waiting.length || g.questions) || p.ask.length, open = (p) => p.changed || p.unpushed || p.stashes, dirty = (p) => p.cleanup.n > 0;
       const quiet = (p) => !open(p) && !need(p) && !dirty(p) && !p.worktrees.length && Date.now() - Math.max(Date.parse(p.last?.at || 0) || 0, ...p.sessions.map((x) => Date.parse(x.at))) > 2592e6;
       const F = [['all', 'All', () => true], ['need', 'Waits for you', need], ['open', 'Not committed or pushed', open], ['clean', 'Needs cleanup', dirty], ['kit', 'Kit projects', (p) => p.kit], ['other', 'Other projects', (p) => !p.kit]];
       const draw2 = () => {
         box.replaceChildren();
-        const sum = el('div', 'effects four'); for (const [h, v, f] of [['Active this week', plural(P2.filter((p) => Date.now() - new Date(p.last?.at || 0) < 6048e5).length, 'project'), 'all'], ['Wait for you', plural(P2.filter(need).length, 'project'), 'need'], ['Not committed or pushed', plural(P2.filter(open).length, 'project'), 'open'], ['Need cleanup', `${plural(P2.filter(dirty).length, 'project')}, ${plural(P2.reduce((n, p) => n + p.worktrees.length, 0), 'worktree')}`, 'clean']]) { const b = el('button', 'stat'); b.type = 'button'; b.append(el('small', '', h), el('b', '', v)); b.onclick = () => { S.wf = f; draw2(); }; sum.append(b); }
-        const seg = el('div', 'seg'); for (const [id, n, f] of F) { const b = el('button', '', `${n} (${P2.filter(f).length})`); b.type = 'button'; b.setAttribute('aria-pressed', String(S.wf === id)); b.onclick = () => { S.wf = id; draw2(); }; seg.append(b); }
+        const sum = el('div', 'effects four'); for (const [h, v, f] of [['Active this week', plural(P2.filter((p) => Date.now() - new Date(p.last?.at || 0) < 6048e5).length, 'project'), 'all'], ['Wait for you', plural(P2.filter(need).length, 'project'), 'need'], ['Not committed or pushed', plural(P2.filter(open).length, 'project'), 'open'], ['Need cleanup', `${plural(P2.filter(dirty).length, 'project')}, ${plural(P2.reduce((n, p) => n + p.worktrees.length, 0), 'worktree')}`, 'clean']]) { const b = el('button', 'stat'); b.type = 'button'; b.append(el('small', '', h), el('b', '', v)); b.onclick = () => { S.wfs = f === 'all' ? [] : [f]; draw2(); }; sum.append(b); }
+        const seg = el('div', 'seg'); for (const [id, n, f] of F) { const b = el('button', '', `${n} (${P2.filter(f).length})`); b.type = 'button'; b.setAttribute('aria-pressed', String(id === 'all' ? !S.wfs.length : S.wfs.includes(id))); b.onclick = () => { S.wfs = id === 'all' ? [] : S.wfs.includes(id) ? S.wfs.filter((x) => x !== id) : [...S.wfs.filter((x) => !(x === 'kit' && id === 'other') && !(x === 'other' && id === 'kit')), id]; draw2(); }; seg.append(b); }
         const fq = el('input', 'field find'); fq.type = 'search'; fq.placeholder = 'Find a project'; fq.setAttribute('aria-label', 'Find a project'); fq.value = S.wq || ''; fq.oninput = () => { S.wq = fq.value; clearTimeout(fq.t); fq.t = setTimeout(() => { draw2(); const n = box.querySelector('.find'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 200); };
         const named = (p) => !S.wq || `${p.name} ${p.place}`.toLowerCase().includes(S.wq.trim().toLowerCase());
         const vw = el('div', 'seg'); for (const [id, n] of [['list', 'List'], ['cards', 'Cards']]) { const x = el('button', '', n); x.type = 'button'; x.setAttribute('aria-pressed', String((S.wview || 'list') === id)); x.onclick = () => { S.wview = id; draw2(); }; vw.append(x); }
-        const bar = el('div', 'bar'); bar.append(fq, vw);
-        box.append(sum, seg, bar); const g = el('div', S.wview === 'cards' ? 'halves' : 'card rows'), all = P2.filter(F.find((x) => x[0] === S.wf)[2]).filter(named), still = all.filter(quiet), l = S.quiet || S.wq ? all : all.filter((p) => !quiet(p));
+        const so = choose('Sort projects', Object.keys(SORTS), S.wsort || 'Newest first'); so.addEventListener('change', () => { S.wsort = so.value; draw2(); });
+        const bar = el('div', 'bar'), left = el('div', 'btns'); left.append(fq, so); bar.append(left, vw);
+        if (S.proj) { const n = line(`Only ${S.proj}`, 'The project picked at the top.', btn('Show every project', () => { S.proj = ''; draw(); })); box.append(n); }
+        box.append(sum, seg, bar); const g = el('div', S.wview === 'cards' ? 'halves' : 'card rows'), all = P2.filter((p) => S.wfs.every((id) => F.find((x) => x[0] === id)[2](p)) && (!S.proj || p.name === S.proj)).filter(named).sort(SORTS[S.wsort || 'Newest first']), still = all.filter(quiet), l = S.quiet || S.wq ? all : all.filter((p) => !quiet(p));
         if (!l.length) box.append(el('p', 'sub', 'No project here.'));
         for (const p of l) {
           const c = el('div'), h = el('div', 'meta'), open = S.wview === 'cards' || S.wopen === p.path;
@@ -270,7 +274,7 @@ const V = {
   clean(m) {
     m.append(title('Clean up', S.proj ? `What can go in ${S.proj}, and old kit files.` : 'Pick a project at the top. Nothing is ticked for you.'));
     m.append(outsiders(), el('p'));
-    if (!S.proj) { m.append(card('Pick a project first', el('p', 'sub', 'Cleanup works on one project at a time, so you always know what you remove. The Work screen lists the projects that need it.'), el('div', 'btns', ''))); m.lastChild.lastChild.append(btn('Choose a project', () => pick(true), true), btn('Open Work', () => { S.tab = 'work'; S.wf = 'clean'; draw(); })); return; }
+    if (!S.proj) { m.append(card('Pick a project first', el('p', 'sub', 'Cleanup works on one project at a time, so you always know what you remove. The Work screen lists the projects that need it.'), el('div', 'btns', ''))); m.lastChild.lastChild.append(btn('Choose a project', () => pick(true), true), btn('Open Work', () => { S.tab = 'work'; S.wfs = ['clean']; draw(); })); return; }
     const box = el('div', 'halves'); m.append(box);
     wait(box, get('clean', { p: S.proj }), (d) => {
       const a = card('Can go'), b = card('Stays until you decide'), on = new Set();
@@ -345,7 +349,7 @@ function frame() {
 function counts() {
   COUNT.list = P.items.length;
   get('suggestions').then(({ items }) => { COUNT.sug = items.filter((x) => x.state === 'new').length; frame(); }, () => {});
-  get('work').then((d) => { COUNT.work = d.projects.filter((p) => p.ask.length || p.programs.some((g) => g.waiting.length || g.questions)).length; frame(); }, () => {});
+  get('work').then((d) => { WK = d; COUNT.work = d.projects.filter((p) => p.ask.length || p.programs.some((g) => g.waiting.length || g.questions)).length; frame(); }, () => {});
 }
 const fromHash = () => { const [t, p] = location.hash.slice(1).split('/'); if (TABS.some(([id]) => id === t)) S.tab = t; S.proj = p && st?.projects.includes(decodeURIComponent(p)) ? decodeURIComponent(p) : (p ? S.proj : ''); };
 window.addEventListener('popstate', () => { fromHash(); S.mode = ''; draw(); });
@@ -355,7 +359,36 @@ function pick(v) { $('pop').hidden = !v; $('proj').setAttribute('aria-expanded',
 $('proj').onclick = (e) => { e.stopPropagation(); pick($('pop').hidden); }; $('pf').oninput = choices;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pick(false); });
 document.addEventListener('click', (e) => { if (!e.target.closest('.pick') && !e.target.closest('main')) pick(false); });
-let qT; $('q').oninput = () => { clearTimeout(qT); qT = setTimeout(async () => { const q = $('q').value.trim(); try { S.hits = q ? new Set((await get('search', { q })).ids) : null; } catch (e) { return say(e.message); } if (q) { S.tab = 'list'; S.at = ''; } S.sel = null; S.mode = ''; return draw(); }, 250); };
+// ---------- Go to: one box for screens, projects and instructions ----------
+let qT, QP = { items: [], at: 0 };
+const goSearch = async (q) => { S.hits = new Set((await get('search', { q })).ids); S.tab = 'list'; S.at = ''; S.sel = null; S.mode = ''; closeQ(); draw(); };
+const closeQ = () => { $('qp').hidden = true; $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant'); };
+function showQ() {
+  const ul = $('qp'); ul.replaceChildren(); let last = '';
+  QP.items.forEach((x, i) => { if (x.group !== last) { const h = el('li', 'qh', x.group); h.setAttribute('role', 'presentation'); ul.append(h); last = x.group; } const li = el('li', 'qi'); li.id = `qp${i}`; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === QP.at)); li.append(el('b', '', x.name)); if (x.sub) li.append(el('small', '', x.sub)); li.onpointerdown = (e) => { e.preventDefault(); x.go(); }; ul.append(li); });
+  ul.hidden = !QP.items.length; $('q').setAttribute('aria-expanded', String(!ul.hidden)); if (QP.items.length) $('q').setAttribute('aria-activedescendant', `qp${QP.at}`);
+  ul.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+}
+async function fillQ() {
+  const q = $('q').value.trim(), lq = q.toLowerCase(), has = (t) => t.toLowerCase().includes(lq), out = [];
+  for (const [id, n] of TABS) if (!q || has(n)) out.push({ group: 'Screens', name: n, go: () => { S.tab = id; S.mode = ''; $('q').value = ''; closeQ(); draw(); } });
+  if (q) {
+    const projects = [...new Set([...(st?.projects || []), ...(WK?.projects.map((p) => p.name) || [])])].filter(has).slice(0, 8);
+    for (const p of projects) out.push({ group: 'Projects', name: p, sub: 'Open its work', go: () => { S.proj = st.projects.includes(p) ? p : ''; S.wq = S.proj ? '' : p; S.tab = 'work'; $('q').value = ''; closeQ(); draw(); } });
+    try { const ids = (await get('search', { q })).ids; if ($('q').value.trim() !== q) return; for (const id of ids.slice(0, 8)) { const e = L.entries.find((x) => x.id === id); if (e) out.push({ group: 'Instructions', name: e.name, sub: `${e.type}, ${e.place}`, go: () => { $('q').value = ''; closeQ(); open('type', e.type, e.id); } }); }
+      if (ids.length) out.push({ group: 'Instructions', name: `Show all ${num(ids.length)} instructions with "${q}"`, go: () => goSearch(q) }); } catch { /* the list still shows screens and projects */ }
+  }
+  QP = { items: out, at: 0 }; showQ();
+}
+$('q').oninput = () => { clearTimeout(qT); qT = setTimeout(fillQ, 150); };
+$('q').onfocus = () => fillQ();
+$('q').onblur = () => setTimeout(closeQ, 100);
+$('q').onkeydown = (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if ($('qp').hidden) return fillQ(); QP.at = (QP.at + (e.key === 'ArrowDown' ? 1 : QP.items.length - 1)) % Math.max(1, QP.items.length); showQ(); }
+  else if (e.key === 'Enter') { e.preventDefault(); const x = QP.items[QP.at]; if (x) x.go(); else if ($('q').value.trim()) goSearch($('q').value.trim()); }
+  else if (e.key === 'Escape') { closeQ(); $('q').blur(); }
+};
+document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').focus(); $('q').select(); } });
 $('fresh').onclick = async () => { $('fresh').disabled = true; S.wfresh = 1; try { await load(true); await draw(); say('Read again.'); } catch (e) { say(e.message); } $('fresh').disabled = false; };
 if (!DEMO && location.search) history.replaceState(null, '', `/${location.hash}`);
 load().then(() => { fromHash(); counts(); return draw(); }, (e) => { $('main').replaceChildren(el('p', 'sub', e.message)); });
