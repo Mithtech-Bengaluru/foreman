@@ -1,6 +1,6 @@
 # Using the Mithtech kit
 
-This guide covers kit 2.5.0. It is for anyone who builds with Claude Code at Mithtech.
+This guide covers kit 2.6.0. It is for anyone who builds with Claude Code at Mithtech.
 In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/mithtech-kit/kit`.
 
 ## 1. What the kit does
@@ -104,7 +104,7 @@ Ask Claude: "Set up this repo for the Mithtech kit." It needs these files:
 | File | Purpose |
 |---|---|
 | `CLAUDE.md` | Project facts. Start from `<kit>/templates/CLAUDE.<stack>.md` |
-| `.claude/gate` | The test command. The first line that is not a comment runs. An npm `gate` script also works |
+| `.claude/gate` | The full test command. The first line that is not a comment runs. An npm `gate` script also works. Without one, the kit works it out; `gate.mjs --init` saves that so you can edit it |
 | `.claude/vendored.txt` | Third-party paths that nobody edits, one pattern per line |
 | `STATUS.md` | Now, Next and Decided, in about 30 lines. Start from `<kit>/templates/STATUS.md` |
 
@@ -133,6 +133,8 @@ node ~/mithtech-kit/kit/scripts/test-changed.mjs
 
 It lists files that have no test. It does not replace the gate.
 
+**Findings.** After a pass, the gate lists things to look at on the lines you changed: possible secrets, Python errors, Frappe mistakes and risky PostgreSQL migrations. They never fail the gate. To see them alone, run `node <kit>/scripts/check-changed.mjs`.
+
 Add `--reuse` to the gate to skip the run when the same command passed on this commit in the last 2 hours and nothing has changed. `git ship` does this by itself.
 
 **Ship a feature branch.** Commit first. This updates the branch from main, runs the gate, opens a pull request, squash-merges it and deletes the branch:
@@ -145,7 +147,7 @@ Add `--dry-run` to preview it.
 
 **Deploy.** A recognised deploy command runs without a prompt only when all of these are true. Otherwise the hook asks you.
 - The project's SSH key file is in the project folder.
-- The gate passed on the current commit in the last 2 hours.
+- The repo has its own gate, and it passed on the current commit in the last 2 hours.
 - There are no uncommitted changes to tracked files.
 
 ## 8. What the hooks stop
@@ -196,6 +198,7 @@ Run these in the project folder.
 | List Frappe changes that live in no app | `node <kit>/driftcheck.mjs <site>` |
 | Search current Frappe docs | `node <kit>/scripts/frappe-docs.mjs search <term>` |
 | See the model chosen for a task | `node <kit>/scripts/route.mjs "describe:<work>" --no-log` |
+| Show or set up the developer tools on this Mac | `node <kit>/scripts/devtools.mjs [setup]` |
 | Check memory, swap, load and disk | `node <kit>/scripts/health.mjs` |
 | See running heavy jobs | `node <kit>/scripts/slot.mjs status` |
 | Link a repo's secrets from the shared folder | `node <kit>/scripts/secrets.mjs link` |
@@ -251,6 +254,5 @@ Never edit `RULES.md` or the rule blocks in skills by hand. Commands to add, mov
 | `test-changed` exits with 3 | No test belongs to the changed files. Add one, or run the full suite |
 | `gate: none defined` | Add `.claude/gate` |
 | Gate waits for a heavy slot | Another full run is active. Check `slot.mjs status` |
-| Health says `hold` | No new worker starts. Close apps, or adjust `health` in the local settings. By default, any swap use causes a hold |
-| A harmless command is blocked as a push | The hook can misread long text that mentions a forbidden push. Save the text with the file tool and report it |
+| Health says `hold` | No new worker starts. Close apps, or adjust `health` in the local settings |
 | A worker stops as "over budget" | It used 150% of its estimate. Choose continue, simplify or stop |

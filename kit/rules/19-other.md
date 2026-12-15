@@ -3,4 +3,4 @@
 - skill: other-stack
 
 ## O01
-Read the project's CLAUDE.md for its gate command; if it has none, propose one and ask. Follow the stack's official linters, and read the official docs before you use an unfamiliar API.
+`gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Follow the stack's official linters, and read the official docs before you use an unfamiliar API.

@@ -93,10 +93,10 @@ export const sharedRoot = (cfg = {}, home) => cfg.sharedRoot || defaultSharedRoo
 
 // Gate stamp: written after the project's gate passes; the guard reads it before a deploy (rule E08).
 export const GATE_STAMP = 'kit-gate-pass';
-export function stampGate(dir, cmd) {
+export function stampGate(dir, cmd, derived = false) {
   const info = repoInfo(dir);
   if (!info) return null;
-  const stamp = { head: g(dir, 'rev-parse', 'HEAD').out, at: new Date().toISOString(), ...(cmd ? { cmd } : {}) };
+  const stamp = { head: g(dir, 'rev-parse', 'HEAD').out, at: new Date().toISOString(), ...(cmd ? { cmd } : {}), ...(derived ? { derived } : {}) };
   fs.writeFileSync(path.join(info.gitDir, GATE_STAMP), JSON.stringify(stamp) + '\n');
   return stamp;
 }

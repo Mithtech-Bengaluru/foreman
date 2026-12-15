@@ -2,6 +2,9 @@
 // Run the project's gate (.claude/gate, else the npm "gate" script) and record a pass for the current commit.
 //   node kit/scripts/gate.mjs [--gate "<cmd>"] [--reuse | --status] [--verbose]
 // Prints one line on a pass and only the failures otherwise; the full output is in the git folder (kit-gate.log).
+// No gate declared: it runs the lint, type and test commands the repo already names (lib/derive.mjs). That pass
+// does not unlock a deploy. --init writes the command to .claude/gate so you can edit it.
+// After a pass it lists findings on changed lines (lib/checks.mjs). Findings never fail the gate.
 // --verbose: show the output as it runs.
 // --reuse: skip the run when the same command passed on this commit, less than 2 hours ago, with a clean tree.
 // --status: print the last recorded pass of this checkout and run nothing (exit 1 when HEAD has none).
@@ -13,6 +16,10 @@ import { runLogged, summary, failures } from '../lib/quiet.mjs';
 import { repoInfo, stampGate, freshGate, readStamp, g } from '../lib/git.mjs';
 import { acquire, release, slotCount } from '../lib/slots.mjs';
 import { findGate } from './ship.mjs';
+import fs from 'node:fs';
+import { localConfig } from '../lib/common.mjs';
+import { deriveGate } from '../lib/derive.mjs';
+import { checkChanged, report } from '../lib/checks.mjs';
 
 const args = process.argv.slice(2);
 const i = args.indexOf('--gate');
@@ -23,8 +30,14 @@ if (args.includes('--status')) {
   console.log(s ? `gate: PASS on ${s.head.slice(0, 7)} at ${s.at}${here ? ' (current commit)' : '; HEAD has moved since'}` : 'gate: no pass recorded');
   process.exit(here ? 0 : 1);
 }
-const gate = findGate(info.dir, i >= 0 ? args[i + 1] : null);
-if (!gate) { console.error('gate: none defined; add .claude/gate or an npm "gate" script, or pass --gate "<cmd>"'); process.exit(1); }
+const own = findGate(info.dir, i >= 0 ? args[i + 1] : null), gate = own || deriveGate(info.dir, localConfig());
+if (!gate.cmd) { console.error(`gate: none defined, ${gate.why}; add .claude/gate or an npm "gate" script, or pass --gate "<cmd>"`); process.exit(1); }
+if (args.includes('--init')) {
+  if (own) { console.log(`gate: already defined (${own.from}): ${own.cmd}`); process.exit(0); }
+  fs.mkdirSync(path.join(info.dir, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(info.dir, '.claude', 'gate'), `# The full test command of this repo. The first line that is not a comment runs.\n${gate.cmd}\n`);
+  console.log(`gate: wrote .claude/gate: ${gate.cmd}`); process.exit(0);
+}
 console.log(`gate (${gate.from}): ${gate.cmd}`);
 if (args.includes('--reuse')) { const at = freshGate(info.dir, gate.cmd); if (at) { console.log(`gate: PASS reused from ${at} for this commit`); process.exit(0); } }
 // already inside a slot (slot.mjs or a parent gate): do not take a second one
@@ -35,5 +48,9 @@ const r = args.includes('--verbose') ? { code: spawnSync(gate.cmd, { ...opts, sh
 release(lock);
 const where = args.includes('--verbose') ? '' : `log: ${log}`;
 if (r.code !== 0) { if (r.text) console.log(failures(r.text)); console.error(`gate: FAILED (exit ${r.code}); no pass recorded${where ? ` (${where})` : ''}`); process.exit(r.code); }
-const st = stampGate(info.dir, gate.cmd);
+const st = stampGate(info.dir, gate.cmd, gate.derived);
 console.log(`gate: PASS recorded for ${st.head.slice(0, 7)}${[summary(r.text), r.secs === undefined ? '' : `${r.secs} s`, where].filter(Boolean).map((x) => `, ${x}`).join('')}`);
+try {
+  const c = checkChanged(info.dir);
+  if (c.found.length) { console.log(`changed lines: ${c.found.length} finding(s) to look at (they do not fail the gate)`); for (const l of report(c, 10)) console.log(l); }
+} catch { /* the checks are extra: a pass stays a pass */ }

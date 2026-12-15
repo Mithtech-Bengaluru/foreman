@@ -148,6 +148,8 @@ t('plain command allowed', bash('ls -la').code === 0 && !bash('ls -la').out);
   t('cat site_config.json blocked', bash('cat sites/x.localhost/site_config.json').code === 2);
   t('bash -c cat .env blocked', bash('bash -c "cat .env"').code === 2);
   t('.env.example via cat allowed', silent(bash('cat .env.example')));
+  t('a search pattern that holds env is no environment dump', silent(bash('git diff pnpm-lock.yaml | grep -E "(swc|env)"')));
+  t('a command substitution in a string is still checked', bash('echo "$(env)"').code === 2);
   t('bare printenv blocked', bash('printenv').code === 2);
   t('env piped blocked', bash('env | sort').code === 2);
   t('printenv HOME allowed', silent(bash('printenv HOME')));
@@ -477,6 +479,27 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
 }
 
+// worked-out gate, and checks on changed lines only
+{
+  const D = await import(pathToFileURL(path.join(KIT, 'lib', 'derive.mjs')).href), C = await import(pathToFileURL(path.join(KIT, 'lib', 'checks.mjs')).href);
+  const dr = path.join(tmp, 'derive'), gg = (...a) => spawnSync('git', ['-C', dr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  fs.mkdirSync(dr); gg('init', '-q', '-b', 'main');
+  t('derive: nothing to run gives a reason', !D.deriveGate(dr).cmd && /no test/.test(D.deriveGate(dr).why));
+  fs.writeFileSync(path.join(dr, 'package.json'), JSON.stringify({ scripts: { lint: 'eslint .', typecheck: 'tsc', test: 'vitest', build: 'x' } })); fs.writeFileSync(path.join(dr, 'pnpm-lock.yaml'), '');
+  t('derive: lint, types and tests from package.json, watch mode off', D.deriveGate(dr).cmd === 'pnpm run lint && pnpm run typecheck && CI=1 pnpm run test', D.deriveGate(dr).cmd);
+  fs.writeFileSync(path.join(dr, 'package.json'), JSON.stringify({ scripts: { test: 'node -e 0' } })); fs.rmSync(path.join(dr, 'pnpm-lock.yaml'));
+  fs.writeFileSync(path.join(dr, 'a.py'), 'import os\nx = 1\n'); gg('add', '-A'); gg('commit', '-qm', 'a');
+  const gate = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'gate.mjs'), ...a], { cwd: dr, env, encoding: 'utf8' });
+  const p = gate(); const { deployReady } = await import(pathToFileURL(path.join(KIT, 'lib', 'guard.mjs')).href);
+  fs.writeFileSync(path.join(dr, 'deploy.key'), '');
+  t('gate runs a worked-out gate, which unlocks no deploy', p.status === 0 && /worked out/.test(p.stdout) && /declares no gate/.test(deployReady(dr).why), p.stdout + p.stderr + JSON.stringify(deployReady(dr)));
+  t('gate --init writes the command', gate('--init').status === 0 && /^npm run -s test$/m.test(fs.readFileSync(path.join(dr, '.claude', 'gate'), 'utf8')));
+  fs.writeFileSync(path.join(dr, 'a.py'), 'import os\nx = 1\nimport sys\n');
+  const sh = (cmd) => (cmd === 'ruff' ? { code: 0, err: '', out: JSON.stringify([{ filename: path.join(fs.realpathSync(dr), 'a.py'), location: { row: 1 }, code: 'F401', message: 'old' }, { filename: path.join(fs.realpathSync(dr), 'a.py'), location: { row: 3 }, code: 'F401', message: 'new' }]) } : { code: 1, out: '', err: '' });
+  const c = C.checkChanged(dr, null, { sh });
+  t('checks: only new lines count, a missing tool is skipped', c.found.length === 1 && /new/.test(c.found[0].what) && c.skipped.includes('gitleaks'), JSON.stringify(c));
+}
+
 // gate reuse: the same command, commit and a clean tree; anything else runs again
 {
   const gr = path.join(tmp, 'gate-reuse'), count = path.join(tmp, 'gate-count');
@@ -668,13 +691,14 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const H = await import(pathToFileURL(path.join(KIT, 'lib', 'health.mjs')).href);
   const hs = (o) => ({ freePct: 45, swapMB: 0, load: 3, cores: 12, diskGB: 300, ...o });
   t('health: a calm machine is ok', H.level(hs(), null, {}).level === 'ok');
-  t('health: low memory, swap, load or disk is hold', [{ freePct: 15 }, { swapMB: 10 }, { load: 30 }, { diskGB: 10 }].every((o) => H.level(hs(o), null, {}).level === 'hold'));
+  t('health: low memory, swap, load or disk is hold', [{ freePct: 15 }, { swapMB: 10, freePct: 25 }, { load: 30 }, { diskGB: 10 }].every((o) => H.level(hs(o), null, {}).level === 'hold'));
+  t('health: swap alone, with memory free, is ok', H.level(hs({ swapMB: 900 }), null, {}).level === 'ok');
   t('health: very low memory or growing swap is pause', H.level(hs({ freePct: 8 }), null, {}).code === 2 && H.level(hs({ swapMB: 500 }), hs({ swapMB: 100, level: 'hold' }), {}).code === 2);
   t('health: after a hold, resume needs the resume level', H.level(hs({ freePct: 25 }), hs({ level: 'hold' }), {}).level === 'hold' && H.level(hs({ freePct: 35 }), hs({ level: 'pause' }), {}).level === 'ok');
   t('health: thresholds come from the local config', H.level(hs({ freePct: 45 }), null, { health: { holdFreePct: 50 } }).level === 'hold');
   const hr = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'health.mjs')], { env: { ...env, MITHTECH_SLOT_DIR: path.join(tmp, 'hslots'), MITHTECH_HEALTH_SAMPLE: JSON.stringify(hs({ freePct: 5 })) }, encoding: 'utf8' });
   t('health.mjs exits 2 at pause and names the reason', hr.status === 2 && /pause .*free memory 5%/.test(hr.stdout), hr.stdout + hr.stderr);
-  const wkh = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', 'u1'], { cwd: wr, env: { ...wenv({ minFreeGB: 0 }), MITHTECH_SLOT_DIR: path.join(tmp, 'hslots2'), MITHTECH_HEALTH_SAMPLE: JSON.stringify(hs({ swapMB: 900 })) }, encoding: 'utf8' });
+  const wkh = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', 'u1'], { cwd: wr, env: { ...wenv({ minFreeGB: 0 }), MITHTECH_SLOT_DIR: path.join(tmp, 'hslots2'), MITHTECH_HEALTH_SAMPLE: JSON.stringify(hs({ swapMB: 900, freePct: 25 })) }, encoding: 'utf8' });
   t('worker: refuses to start at health hold or pause', /machine health (hold|pause)/.test(wkh.stdout), wkh.stdout + wkh.stderr);
   t('worker: refuses to start below the disk floor', /below the .* GB floor/.test(wk({ minFreeGB: 1e9 }).stdout));
   const run = path.join(wr, '.claude', 'tasks', 'p', 'running');

@@ -73,7 +73,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - M11: Publish plugins as `@mithtech-medusa/mithusa-<name>` to the private registry, with your own npm config. Use semver, @medusajs/* as peerDependencies, a README and a CHANGELOG. *(reference)*
 
 ## Next.js and JS sites (skill nextjs-js)
-- N03: Before every pull request, run lint, typecheck and format, and pass the project's accessibility and performance checks.
+- N03: The gate runs lint, types and tests. Before every pull request, also run the formatter and the project's accessibility and performance checks.
 - N04: Change no URL on CMS and marketing sites. Keep the SEO checks passing.
 
 ## Parallel work (skill orchestrate)
@@ -104,7 +104,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - R05: Keep Tauri commands as thin wrappers over core. Commit the generated TypeScript types.
 
 ## Other stacks (Go, Flutter, Python, Tally TDL, Docker/k3s) (skill other-stack)
-- O01: Read the project's CLAUDE.md for its gate command; if it has none, propose one and ask. Follow the stack's official linters, and read the official docs before you use an unfamiliar API.
+- O01: `gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Follow the stack's official linters, and read the official docs before you use an unfamiliar API.
 
 ## Business software (all stacks) (skill enterprise-core)
 - B01: Take the tenant from the logged-in session, never from the request.

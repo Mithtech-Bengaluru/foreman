@@ -12,10 +12,10 @@ Principle: scripts, git and the gate run the tools; no new rules. An instruction
 ## Steps
 1. Done in 2.5.0. Kit only, no install: quiet gate output with a log file; `test-changed`; pattern "rename across apps".
 2. Done on the MacBook Air 2026-12-15 (Mac mini not yet). This Mac: git rerere, Mergiraf as merge driver, ast-grep, the TypeScript and Python LSP plugins. Rust LSP later: rust-analyzer needs a lot of memory.
-3. A gate for each active repo. Then one pilot repo per stack: cargo-nextest, Lefthook with gitleaks, Ruff, Semgrep with a baseline, Squawk (PostgreSQL), Turborepo (JS repos with several packages).
+3. Done in 2.6.0, in the kit and not in each repo: a worked-out gate for repos without one; gitleaks, Ruff, Semgrep and Squawk on changed lines, report only; cargo-nextest in test-changed. Dropped: Lefthook (about 80 repos to edit, and one more thing that blocks) and Biome (no need shown). Turborepo waits until a repo's build is measured as slow. Owner, 2026-12-15: "I don't want unnecessary blockers in hooks and gates" and "Don't run unnecessary or excess tests".
 4. Own programs: TonalDepth screen generator (`docs/programs/tonaldepth-screen-generator/prompt.md`), Playwright screenshot comparison, GlitchTip, Uptime Kuma, restic with restore tests.
 - On demand: Knip and OSV-Scanner through `/mithtech:tidy`; Copier; Orval or openapi-typescript. Nice to have: mise, just, git-cliff, difftastic. Skip: Git Town, Graphite, Renovate.
-- Setup: Homebrew `mergiraf`, `ast-grep`, `pyright`; npm `typescript-language-server@6.1.0` with `typescript@5.9.3` (Homebrew's TypeScript 7 has no tsserver, so the language server fails with it). Merge driver in `~/.config/git/attributes` and the global git config; `package-lock.json` keeps git's own merge. Plugins `typescript-lsp` and `pyright-lsp` from `claude-plugins-official`.
+- Setup on another Mac: `node kit/scripts/devtools.mjs setup`. npm `typescript-language-server@6.1.0` with `typescript@5.9.3` (Homebrew's TypeScript 7 has no tsserver, so the language server fails with it). Merge driver in `~/.config/git/attributes` and the global git config; `package-lock.json` keeps git's own merge. Plugins `typescript-lsp` and `pyright-lsp` from `claude-plugins-official`.
 - Baseline before step 2 (`measure.py`; 40 turns with 1 to 5 edits, last 14 days, median / 75th percentile): 7 / 65 minutes (waits for the user count too), 8,272 / 25,309 output tokens, 53,046 / 111,648 new input tokens, 17 / 36 tool calls, 55,749 / 148,173 characters of tool output.
 - Measure small updates again after each step (next: 2026-12-29). Drop a tool that saves nothing in two weeks.
 
@@ -25,9 +25,9 @@ Principle: scripts, git and the gate run the tools; no new rules. An instruction
 | `worker.md` step 4, worker.mjs prompt, P09 (worker part) | "Run `test-changed`" | Step 1 |
 | P17 | Keep the order of work; the how-to goes to the pattern | Step 1 |
 | `tidy` deps area | Knip and OSV-Scanner do the scan | When added |
-| N03 | Goes where the repo's gate runs lint, types and format | Step 3, per repo |
-| F15, F16, M10, R02 | Shorten the part a check proves | Step 3, after the baseline |
+| N03, O01 | Shortened: the gate does that part | Done in 2.6.0 |
+| F15, F16, M10, R02 | Stay: the checks report only and do not cover all of them | - |
 | R04, P02 | Stay: the 4-job limit is set on this Mac, not checked on others | - |
 | E07, E08, E10, E28, E09 | Stay: gitleaks and the guard do not cover them fully | - |
 
-Conflicts to watch: Lefthook and this repo's `.githooks`; sccache and incremental builds.
+Conflict to watch: sccache and incremental builds.

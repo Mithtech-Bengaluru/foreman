@@ -42,7 +42,10 @@ export function decide(input) {
 }
 
 // Commands that run text again (sh -c, eval, ssh …) are checked on the raw text, conservatively.
-const REEVAL = /\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-c\b|\beval\b|\bxargs\b|\bssh\b|\bsource\b|(^|[\s;&|])\.\s|\bwatch\b|\bparallel\b/;
+// Tested on the command structure, so a word in quoted text, a here-doc or a file name (17-parallel.md) is not one.
+const REEVAL = /\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\b|(^|[\s;&|(`/])(eval|xargs|ssh|source|watch|parallel)(?=\s)|(^|[\s;&|])\.\s/;
+// a here-doc that feeds a shell or ssh is code
+const SHELL_DOC = /(^|[\s;&|(`/])(sh|bash|zsh|dash|fish|ssh)\b[^\n;&|]*<</;
 const WRAPPERS = new Set(['sudo', 'env', 'command', 'time', 'nohup', 'exec', 'nice']);
 const SPLIT = /&&|\|\||[;&|\n()`{}]|\$\(/;
 
@@ -51,7 +54,8 @@ function structural(cmd) {
   let s = cmd.replace(/<<-?\s*(['"]?)([\w.-]+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)/g, ' ');
   return s.replace(/\$'(?:\\.|[^'\\])*'|'([^']*)'|"((?:\\.|[^"\\])*)"/g, (m, a, b) => {
     const v = a ?? b ?? '';
-    return v && !/\s/.test(v) ? v : "''";
+    // a one-word string stays a word, but its ; | & ( ) are text, not operators ("(a|env)"); "$(cmd)" does run
+    return v && !/\s/.test(v) ? (b !== undefined && /\$\(|`/.test(v) ? v : v.replace(/[;&|()`{}]/g, '_')) : "''";
   });
 }
 // Split into simple commands; follow `cd DIR` so later git calls use the right repo.
@@ -221,6 +225,7 @@ export function deployReady(cwd) {
   const stamp = readJSON(path.join(git(cwd, 'rev-parse', '--absolute-git-dir').out, 'kit-gate-pass'), null);
   if (!stamp?.head) return { ok: false, why: 'no gate pass recorded; run node <kit>/scripts/gate.mjs' };
   if (stamp.head !== git(cwd, 'rev-parse', 'HEAD').out) return { ok: false, why: 'the gate passed on another commit; run it again' };
+  if (stamp.derived) return { ok: false, why: 'this repo declares no gate of its own; write one with gate.mjs --init' };
   const limit = D.gateFreshMinutes ?? 120;
   if (Date.now() - Date.parse(stamp.at) > limit * 60e3) return { ok: false, why: `the gate pass is older than ${limit} minutes; run it again` };
   if (git(cwd, 'status', '--porcelain', '--untracked-files=no').out) return { ok: false, why: 'uncommitted changes since the gate passed' };
@@ -228,7 +233,7 @@ export function deployReady(cwd) {
 }
 
 function bash(cmd, cwd, cfg) {
-  const raw = REEVAL.test(cmd);
+  const raw = REEVAL.test(structural(cmd)) || SHELL_DOC.test(cmd);
   const dump = envDump(cmd);
   if (dump) return dump;
   if (raw) {

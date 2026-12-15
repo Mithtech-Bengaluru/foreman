@@ -42,7 +42,8 @@ export function level(s, prev = null, cfg = localConfig()) {
   if (prev && s.swapMB - prev.swapMB > c.swapGrowMB) why.push(`swap grew ${Math.round(s.swapMB - prev.swapMB)} MB`);
   if (why.length) return { level: 'pause', code: 2, why };
   if (s.freePct < c.holdFreePct) why.push(`free memory ${s.freePct}% < ${c.holdFreePct}%`);
-  if (s.swapMB > c.swapHoldMB) why.push(`swap in use ${s.swapMB} MB`);
+  // macOS keeps old pages in swap long after memory is free again: swap alone is no reason to wait
+  if (s.swapMB > c.swapHoldMB && s.freePct < c.resumeFreePct) why.push(`swap in use ${s.swapMB} MB with ${s.freePct}% memory free`);
   if (s.load > c.maxLoadPerCore * s.cores) why.push(`load ${s.load.toFixed(1)} > ${c.maxLoadPerCore * s.cores}`);
   if (minFreeGB > 0 && s.diskGB < minFreeGB) why.push(`disk ${s.diskGB} GB < ${minFreeGB} GB`);
   if (prev && prev.level !== 'ok' && s.freePct < c.resumeFreePct) why.push(`resume needs free memory ${c.resumeFreePct}%, now ${s.freePct}%`);

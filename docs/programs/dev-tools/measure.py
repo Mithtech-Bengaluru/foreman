@@ -1,4 +1,4 @@
-import json,glob,os,re,statistics as st
+import json,glob,os,statistics as st
 from datetime import datetime,timedelta,timezone
 cut=datetime.now(timezone.utc)-timedelta(days=14); rows=[]
 ts=lambda s: datetime.fromisoformat(s.replace('Z','+00:00'))

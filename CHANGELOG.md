@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.6.0
+Developer tools, steps 2 and 3. The kit does the work, so no other repo is edited and nothing new blocks.
+- `gate.mjs` works out a gate when a repo declares none: lint, types and tests from `package.json`, Cargo, pytest, or a Frappe app when one dev site is set. `--init` saves it. Such a pass does not unlock a deploy.
+- `check-changed.mjs`, also after each gate pass: secrets (gitleaks), Python errors (Ruff), Frappe rules (Semgrep) and PostgreSQL migrations (Squawk), on changed lines only. It reports and never fails the gate.
+- `test-changed.mjs` uses cargo-nextest when it is installed.
+- `devtools.mjs [setup]`: shows or sets up the tools on a Mac.
+- Fewer false blocks: here-docs, quoted text and file names no longer count as nested shell commands; a search pattern that holds `env` is no environment dump. Swap alone no longer holds back workers; it counts only with under 30 percent memory free.
+- N03 and O01 shortened: the gate does that part.
 - Fixed: `install.mjs --dry-run` updated the plugin for real. It now calls no plugin command.
-- Developer tools step 2: setup notes, baseline and `measure.py` in `docs/programs/dev-tools/`.
 
 ## 2.5.0
 Developer tools, step 1 (owner approved 2026-12-15; plan in `docs/programs/dev-tools/plan.md`).

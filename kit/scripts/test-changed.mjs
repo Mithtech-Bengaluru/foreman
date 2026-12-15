@@ -2,38 +2,28 @@
 // Run only the tests that belong to the changed files. Picks the runner per package: Vitest, Jest, Cargo, pytest or Frappe.
 //   node kit/scripts/test-changed.mjs [--base <ref>] [--site <dev site>] [--dry-run]
 // Changed files: everything since the base, committed or not. Base: --base, else feat/<slug> on a unit/<slug>/<unit>
-// branch, else where the branch left the default branch, else HEAD.
+// branch, else the default branch on the remote, else HEAD.
 // Exit 0 pass, 1 a test failed, 2 cannot run, 3 no test belongs to the changed files.
 // This is not the gate: the full suite still runs before a push.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { KIT, git, exists, readText, readJSON, localConfig, findUp, IS_WIN } from '../lib/common.mjs';
+import { KIT, run, git, exists, readText, readJSON, localConfig, findUp, IS_WIN } from '../lib/common.mjs';
+import { changedFiles, lines } from '../lib/changed.mjs';
 import { runLogged, summary, failures } from '../lib/quiet.mjs';
 
 const args = process.argv.slice(2);
 const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
 const die = (m, c = 2) => { console.error(`test-changed: ${m}`); process.exit(c); };
 const top = git(process.cwd(), 'rev-parse', '--show-toplevel').out || die('not inside a git repo');
-const lines = (s) => s.split('\n').filter(Boolean);
-const ok = (ref) => git(top, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`).code === 0;
-
-function findBase() {
-  if (val('--base')) return ok(val('--base')) ? val('--base') : die(`unknown base ${val('--base')}`);
-  const cur = git(top, 'rev-parse', '--abbrev-ref', 'HEAD').out, unit = cur.match(/^unit\/([^/]+)\//);
-  if (unit && ok(`feat/${unit[1]}`)) return `feat/${unit[1]}`;
-  const main = git(top, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD').out || 'main';
-  return cur !== main.replace(/^origin\//, '') && ok(main) ? main : 'HEAD';
-}
-const ref = findBase();
-const base = git(top, 'merge-base', 'HEAD', ref).out || ref;
-const diff = git(top, '-c', 'core.quotePath=false', 'diff', '--name-only', '--no-renames', base);
-if (diff.code !== 0) die(`cannot compare with ${ref}: ${diff.err.split('\n')[0]}`);
-const changed = [...new Set([...lines(diff.out), ...lines(git(top, '-c', 'core.quotePath=false', 'ls-files', '--others', '--exclude-standard').out)])].sort();
+let ref, changed;
+try { ({ ref, files: changed } = changedFiles(top, val('--base'))); } catch (e) { die(e.message); }
 if (!changed.length) { console.log('test-changed: no changed files'); process.exit(0); }
 
 const up = (file, name) => { let d = path.dirname(path.join(top, file)); for (;;) { if (exists(path.join(d, name))) return d; if (d === top || path.dirname(d) === d) return null; d = path.dirname(d); } };
 const bin = (dir, name) => { let d = dir; for (;;) { const p = path.join(d, 'node_modules', '.bin', IS_WIN ? `${name}.cmd` : name); if (exists(p)) return p; if (d === top || path.dirname(d) === d) return null; d = path.dirname(d); } };
+// cargo-nextest is faster but skips doc tests; the gate still runs those
+let nx; const nextest = () => (nx ??= run('cargo', ['nextest', '--version']).code === 0);
 const jobs = new Map(), none = [], full = [];
 const add = (key, make, item) => { if (!jobs.has(key)) jobs.set(key, { ...make(), items: new Set() }); if (item) jobs.get(key).items.add(item); };
 const tracked = lines(git(top, '-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard').out);
@@ -58,7 +48,7 @@ for (const f of changed) {
   } else if (/\.rs$/.test(name)) {
     const dir = up(f, 'Cargo.toml'), pkg = dir && (readText(path.join(dir, 'Cargo.toml')).match(/\[package\][^[]*?\bname\s*=\s*"([^"]+)"/) || [])[1];
     if (!pkg) { none.push(f); continue; }
-    add('cargo', () => ({ runner: 'cargo', dir: top, cmd: (i) => ['cargo', 'test', '-q', ...i.flatMap((x) => ['-p', x])] }), pkg);
+    add('cargo', () => ({ runner: 'cargo', dir: top, cmd: (i) => ['cargo', ...(nextest() ? ['nextest', 'run', '--no-tests=pass'] : ['test', '-q']), ...i.flatMap((x) => ['-p', x])] }), pkg);
   } else if (/\.py$/.test(name)) {
     const ts = pyTests(f);
     if (!ts.length) { none.push(f); continue; }
