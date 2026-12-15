@@ -93,7 +93,7 @@ const V = {
           c.append(h, el('p', 'sub tight', p.last ? `Last commit ${ago(p.last.at)}: ${p.last.subject}` : 'No commits yet'));
           for (const [k, x] of [['Now', p.now], ['Next', p.next]]) if (x.length) { const u = el('ul', 'small-list'); for (const t of x.slice(0, 3)) u.append(el('li', '', t)); if (x.length > 3) u.append(el('li', 'sub', `and ${x.length - 3} more in STATUS.md`)); c.append(el('h3', '', k), u); }
           if (p.ask.length) { const u = el('ul', 'small-list'); for (const t of p.ask.slice(0, 3)) u.append(el('li', '', t)); c.append(el('h3', '', 'Waits for you (STATUS.md)'), u); }
-          for (const pr of p.programs) c.append(line(`Program ${pr.slug}`, `${pr.waiting.length ? `Waits for your approval: ${pr.waiting.join(', ')}` : 'No approval waits'}. ${plural(pr.questions, 'open question')}.`));
+          for (const pr of p.programs) c.append(line(`Program ${pr.slug}`, `${pr.waiting.length ? `Waits for your approval: ${pr.waiting.join(', ')}` : 'No approval waits'}. ${plural(pr.questions, 'open question')}.`, btn('Review', () => { window.open(`/review?s=${encodeURIComponent(pr.slug)}`, '_blank', 'noopener'); }, !!pr.waiting.length)));
           if (p.sessions.length) { c.append(el('h3', '', 'Recent Claude sessions')); for (const x of p.sessions.slice(0, 3)) c.append(line(x.title || 'Session without a title', `${x.prompt ? `Last: "${x.prompt}". ` : ''}${ago(x.at)}`)); }
           if (p.cleanup.n) c.append(el('p', '', `Can go: ${p.cleanup.what}.`));
           const b = el('div', 'btns'); b.append(btn('Open folder', () => send('openProject', { path: p.path })));

@@ -16,8 +16,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import readline from 'node:readline/promises';
 import { KIT, REPO, CLAUDE_DIR, run, git, exists, readText, readJSON, localConfig } from '../lib/common.mjs';
-import { loadRules, RULES_DIR } from '../lib/rulesrc.mjs';
+import { loadRules } from '../lib/rulesrc.mjs';
 import { similar } from '../lib/inbox.mjs';
+import { problems, words } from '../lib/inventory.mjs';
 
 const AREAS = ['work', 'rules', 'deps', 'disk', 'lessons', 'kit'];
 const args = process.argv.slice(2), di = args.indexOf('--dir');
@@ -174,22 +175,11 @@ const scan = {
   rules() {
     const out = [];
     for (const f of ['HANDOFF.md', 'pending_work']) if (exists(path.join(top, f))) out.push(`old state file: ${f} (merge into STATUS.md)`);
-    const st = readText(path.join(top, 'STATUS.md')).trimEnd().split('\n').length;
-    if (st > 40) out.push(`STATUS.md has ${st} lines (about 30)`);
-    const rules = loadRules().groups.flatMap((g) => g.rules), ids = new Set(rules.map((r) => r.id));
-    const gone = new Set([...readText(path.join(RULES_DIR, 'RETIRED.md')).matchAll(/^- ([A-Z]+\d+):/gm)].map((m) => m[1]));
-    const sentences = rules.flatMap((r) => r.text.split(/(?<=[.;:])\s+/).filter((s) => s.split(/\s+/).length > 5).map((s) => [r.id, s]));
-    for (const f of tracked.filter((x) => /(^|\/)(CLAUDE|AGENTS)(\.local)?\.md$|(^|\/)\.claude\/rules\/.*\.md$/.test(x))) {
-      const text = readText(path.join(top, f)).split('\n');
-      if (text.length > 120) out.push(`${f} has ${text.length} lines`);
-      text.forEach((l, i) => {
-        for (const m of l.matchAll(/\(?\brules? ([A-Z]\d\d)\b/g)) if (gone.has(m[1]) && !ids.has(m[1])) out.push(`${f}:${i + 1} names retired rule ${m[1]}`);
-        const s = l.replace(/^[\s>*#-]+/, '');
-        if (s.split(/\s+/).length < 6) return;
-        const hit = s.split(/(?<=[.;:])\s+/).map((x) => sentences.find(([, r]) => similar(x, r) > 0.7)).find(Boolean);
-        if (hit) out.push(`${f}:${i + 1} repeats ${hit[0]}: ${s.slice(0, 80)}`);
-      });
-    }
+    // problems() owns the checks: repeats of kit rules, retired ids, conflicts, files too long (Foreman shows the same)
+    const entries = loadRules().groups.flatMap((g) => g.rules).map((r) => ({ id: `rule:${r.id}`, type: 'Rule', key: r.id, text: r.text, words: words(r.text) }));
+    for (const f of tracked.filter((x) => /(^|\/)(CLAUDE|AGENTS)(\.local)?\.md$|(^|\/)\.claude\/rules\/.*\.md$/.test(x))) { const t = readText(path.join(top, f)); entries.push({ id: f, type: /\.claude\/rules\//.test(f) ? 'Path rule' : /AGENTS/.test(f) ? 'Other AI tools' : 'Project file', text: t, words: words(t) }); }
+    if (exists(path.join(top, 'STATUS.md'))) entries.push({ id: 'STATUS.md', type: 'Status', text: readText(path.join(top, 'STATUS.md')) });
+    for (const p of problems({ entries })) out.push(p.kind === 'Repeat' ? `${p.id}:${p.line} repeats ${p.rule}: ${p.quote.slice(0, 80)}` : p.kind === 'Outdated' ? `${p.id}:${p.line} names retired rule ${p.text.match(/rule (\w+)/)[1]}` : `${p.id}${p.line ? `:${p.line}` : ''} ${p.text.toLowerCase()}`);
     return out;
   },
   deps() {

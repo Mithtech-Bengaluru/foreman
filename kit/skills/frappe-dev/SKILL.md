@@ -18,8 +18,9 @@ The customer app name comes from the local config `customerApps`; else propose o
 `node <kit>/driftcheck.mjs <site>` lists Custom Fields, Property Setters, Server/Client Scripts, Print Formats, Reports and Workspaces that live in no app, with a suggested app. Then apply rules F10, F11 and F13. Pattern: `<kit>/patterns/package-site-customisations.md`.
 
 ## Gate
+- While building, after a change to a DocType, report, print format, page, workspace or fixture: `node <kit>/scripts/dev-sync.mjs --site <dev-site>`. It loads only the changed documents. Exit 4 means a full migrate is needed.
 - Tests: `node <kit>/scripts/test-changed.mjs --site <dev-site>`. In a worktree, or for a full gate: `bench --site <dev-site> run-tests --app <app> [--module <module>]`.
-- Migrate: `bench --site <site> backup`, then `bench --site <site> migrate`.
+- Full migrate: for patches, new apps, install hooks, the gate and production only: `bench --site <dev-site> migrate`. A local dev site needs no backup first (E28).
 - Build: `bench build --app <app>`.
 
 ## Rules

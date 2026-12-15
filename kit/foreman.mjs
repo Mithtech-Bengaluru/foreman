@@ -20,6 +20,8 @@ import { history } from './lib/runs.mjs';
 import * as Sug from './lib/suggestions.mjs';
 import * as Agents from './lib/agents.mjs';
 import * as Out from './lib/outsiders.mjs';
+import { program as reviewOf } from './lib/approvals.mjs';
+import { pending as programsPending } from './lib/programs.mjs';
 
 const [cmd, arg] = process.argv.slice(2);
 // a pipe takes 64 KB at a time: exit only after the whole answer is written
@@ -115,7 +117,7 @@ const SCRIPTS = {
   slots: { name: 'Running heavy jobs', what: 'Full test runs and builds that are active now.', group: 'computer', cmd: () => S('scripts/slot.mjs', 'status') },
   pending: { name: 'What waits for me', what: 'Approvals and questions of every program.', group: 'computer', cmd: () => S('scripts/programs.mjs', 'pending') },
   minimax: { name: 'Check MiniMax', what: 'Shows the MiniMax settings of this computer. Never shows the key.', group: 'computer', cmd: () => S('scripts/minimax.mjs', 'doctor') },
-  usage: { name: 'Claude usage per day', what: 'Tokens by day, from ccusage.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
+  usage: { name: 'Cost per day', what: 'Dollars by day, from ccusage. Token counts are under Time and tokens.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
   oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => [py(), path.join(path.dirname(KIT), 'clean-install.py')] },
   tools: { name: 'Install missing tools', what: 'Installs what the list below misses.', group: 'tools', cmd: () => S('scripts/devtools.mjs', 'setup') },
 };
@@ -194,10 +196,19 @@ const post = {
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
   agents: (b) => saveAgents(b),
   outsiders: (b) => { const done = Out.remove((b.ids || []).map(String)); data(true); return { done }; },
+  review: (b) => { reviewProgram(b.program).decide(b); return { ok: true }; },
   openProject: (b) => { const w = wk?.d.projects.find((p) => p.path === b.path); if (!w) throw new Error('Unknown project. Press Refresh.'); const c = process.platform === 'darwin' ? 'open' : IS_WIN ? 'explorer.exe' : 'xdg-open'; spawn(c, [w.path], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },
   tool: (b) => { const D = readJSON(path.join(KIT, 'devtools.json')); if (!D.tools.some((t) => t.id === b.id)) throw new Error('unknown tool'); const c = localConfig(), s = new Set(c.toolsExclude || []); if (b.off) s.add(b.id); else s.delete(b.id); saveLocalConfig({ ...c, toolsExclude: [...s] }); return { ok: true }; },
   open: (b) => { const e = entry(b.id); if (!e.file || !exists(e.file)) throw new Error('There is no file to open.'); const p = b.folder ? path.dirname(e.file) : e.file; const c = process.platform === 'darwin' ? ['open', b.folder ? [p] : ['-t', p]] : IS_WIN ? ['explorer.exe', [p]] : ['xdg-open', [p]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },
 };
+
+// ---------- gate review of a live program: the same page and files as review.mjs ----------
+const reviewProgram = (slug) => { const p = programsPending().find((x) => x.slug === slug); if (!p) throw new Error('No live program with that name.'); return reviewOf(path.resolve(p.repo), slug); };
+function reviewPage(slug) {
+  const html = reviewProgram(slug).page({ url: '/api/review', header: ['x-foreman', key], extra: { program: slug }, file: (m) => `/review/file?s=${encodeURIComponent(slug)}&m=${encodeURIComponent(m)}` });
+  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
+  return { html, csp: `default-src 'none'; script-src ${inline} https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'` };
+}
 
 // ---------- server ----------
 const TD = [path.join(HOME, '.cache', 'mithtech-kit', 'tonaldepth', 'node_modules')].map((d) => path.join(d, '@mithtech-bengaluru', 'tonaldepth-core', 'dist')).find(exists);
@@ -219,6 +230,12 @@ const server = http.createServer(async (req, res) => {
       return send(200, 'text/html', html, { 'set-cookie': `foreman=${key}; HttpOnly; SameSite=Strict; Path=/` });
     }
     if (STATIC[u.pathname]) return send(200, STATIC[u.pathname][1], fs.readFileSync(STATIC[u.pathname][0]));
+    if (u.pathname === '/review' || u.pathname === '/review/file') {
+      if (!same((req.headers.cookie || '').match(/(?:^|;\s*)foreman=([\w-]+)/)?.[1], key)) return send(403, 'text/plain', 'Open Foreman first.');
+      if (u.pathname === '/review') { const r = reviewPage(u.searchParams.get('s')); return send(200, 'text/html', r.html, { 'content-security-policy': r.csp }); }
+      const t = reviewProgram(u.searchParams.get('s')).file(u.searchParams.get('m') || ''); if (t === null) return send(404, 'text/plain', 'not found');
+      return send(200, 'text/html', t, { 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'x-frame-options': 'SAMEORIGIN' });
+    }
     const m = u.pathname.match(/^\/api\/(\w+)$/); if (!m) return send(404, 'text/plain', 'not found');
     if (!same(req.headers['x-foreman'], key)) return json(403, { error: 'Foreman was started again. Open it from its new address.' });
     if (req.method === 'GET' && Object.hasOwn(api, m[1])) return json(200, await api[m[1]](Object.fromEntries(u.searchParams)));

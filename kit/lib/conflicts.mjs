@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, CLAUDE_DIR, CONFLICT_LOG, readJSON, readText, writeJSON, backup, exists } from './common.mjs';
 import { loadRules } from './rulesrc.mjs';
+import { userFiles } from './inventory.mjs';
 
 const C = readJSON(path.join(KIT, 'conflicts.json'), { rules: [], settings: {} });
 // the replacement line is the kit rule itself, read from its one home in kit/rules/
@@ -14,26 +15,8 @@ const kitLine = (r) => (RULES[r.rule] ? `${r.rule} ${RULES[r.rule]}` : `kit rule
 const KIT_START = '<!-- mithtech-kit:start -->', KIT_END = '<!-- mithtech-kit:end -->';
 const logLine = (o) => fs.appendFileSync(CONFLICT_LOG, JSON.stringify({ date: new Date().toISOString(), ...o }) + '\n');
 
-function targets(cfg) {
-  const t = [];
-  const g = path.join(CLAUDE_DIR, 'CLAUDE.md');
-  if (exists(g)) t.push({ file: g, scope: 'claude_md' });
-  for (const p of cfg.projects || []) for (const f of ['CLAUDE.md', '.claude/CLAUDE.md']) if (exists(path.join(p, f))) t.push({ file: path.join(p, f), scope: 'claude_md' });
-  if (cfg.codingRoot && exists(path.join(cfg.codingRoot, 'CLAUDE.md'))) t.push({ file: path.join(cfg.codingRoot, 'CLAUDE.md'), scope: 'claude_md' });
-  const projDir = path.join(CLAUDE_DIR, 'projects');
-  if (exists(projDir)) for (const d of fs.readdirSync(projDir)) {
-    const m = path.join(projDir, d, 'memory');
-    if (!exists(m)) continue;
-    for (const f of fs.readdirSync(m)) if (f.endsWith('.md') && f !== 'MEMORY.md') t.push({ file: path.join(m, f), scope: 'memory' });
-  }
-  const os = path.join(CLAUDE_DIR, 'output-styles');
-  if (exists(os)) for (const f of fs.readdirSync(os)) if (f.endsWith('.md')) t.push({ file: path.join(os, f), scope: 'output_style' });
-  const sk = path.join(CLAUDE_DIR, 'skills');
-  if (exists(sk)) for (const d of fs.readdirSync(sk)) { const f = path.join(sk, d, 'SKILL.md'); if (exists(f)) t.push({ file: f, scope: 'skill' }); }
-  const ag = path.join(CLAUDE_DIR, 'agents');
-  if (exists(ag)) for (const f of fs.readdirSync(ag)) if (f.endsWith('.md')) t.push({ file: path.join(ag, f), scope: 'agent' });
-  return t;
-}
+// the files to check come from the inventory's one list; a memory index is never a target
+const targets = (cfg) => userFiles(cfg).filter((x) => !x.index);
 
 // Returns a list of changes; applies them unless dry.
 export function scanConflicts(cfg, { dry = false } = {}) {

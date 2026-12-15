@@ -36,6 +36,20 @@ export function sourceKit(cfg = localConfig()) {
   return null;
 }
 
+// The instruction files of this user (not the repos): one list for the inventory and the conflict check.
+// scope: claude_md, memory (index: MEMORY.md), output_style, skill, agent. Only files that exist.
+export function userFiles(cfg = localConfig()) {
+  const t = [], add = (file, scope, o = {}) => { if (exists(file)) t.push({ file, scope, ...o }); };
+  add(path.join(CLAUDE_DIR, 'CLAUDE.md'), 'claude_md');
+  for (const p of cfg.projects || []) for (const f of ['CLAUDE.md', '.claude/CLAUDE.md']) add(path.join(p, f), 'claude_md');
+  if (cfg.codingRoot) add(path.join(cfg.codingRoot, 'CLAUDE.md'), 'claude_md');
+  for (const d of ls(path.join(CLAUDE_DIR, 'projects'))) for (const m of ls(path.join(CLAUDE_DIR, 'projects', d.name, 'memory'))) if (m.name.endsWith('.md')) add(path.join(CLAUDE_DIR, 'projects', d.name, 'memory', m.name), 'memory', { dir: d.name, index: m.name === 'MEMORY.md' });
+  for (const f of ls(path.join(CLAUDE_DIR, 'output-styles'))) if (f.name.endsWith('.md')) add(path.join(CLAUDE_DIR, 'output-styles', f.name), 'output_style');
+  for (const d of ls(path.join(CLAUDE_DIR, 'skills'))) add(path.join(CLAUDE_DIR, 'skills', d.name, 'SKILL.md'), 'skill', { name: d.name });
+  for (const f of ls(path.join(CLAUDE_DIR, 'agents'))) if (f.name.endsWith('.md')) add(path.join(CLAUDE_DIR, 'agents', f.name), 'agent');
+  return t;
+}
+
 export function inventory({ cfg = localConfig() } = {}) {
   const out = [], root = cfg.codingRoot && exists(cfg.codingRoot) ? path.resolve(cfg.codingRoot) : null;
   const src = sourceKit(cfg), repo = src || path.dirname(KIT), kit = path.join(repo, 'kit');
@@ -74,13 +88,16 @@ export function inventory({ cfg = localConfig() } = {}) {
   if (set.outputStyle) add('Setting', 'start', `Output style: ${set.outputStyle}`, path.join(CLAUDE_DIR, 'settings.json'), { text: 'The style text is built into Claude Code or a plugin.', key: 'style' });
   add('Setting', 'machine', 'Kit settings of this computer', path.join(CLAUDE_DIR, 'mithtech-kit.local.json'), { text: Object.keys(localConfig()).filter((k) => k !== '_doc').join(', '), note: 'Names only.' });
   add('Claude app', 'start', 'Your personal instructions', '', { place: 'Claude app, Settings, Your Claude, Instructions', text: '', note: 'This page cannot read them. Open the Claude app.' });
-  for (const e of ls(path.join(CLAUDE_DIR, 'skills'))) { const f = path.join(CLAUDE_DIR, 'skills', e.name, 'SKILL.md'); if (exists(f)) add('Skill', 'needed', e.name, f, { note: 'Installed from outside. An update would undo a change.' }); }
+  const uf = userFiles(cfg);
+  for (const u of uf.filter((x) => x.scope === 'skill')) add('Skill', 'needed', u.name, u.file, { note: 'Installed from outside. An update would undo a change.' });
+  for (const u of uf.filter((x) => x.scope === 'output_style')) add('Setting', 'needed', `Output style file: ${path.basename(u.file, '.md')}`, u.file, { edit: true, note: 'Read only when this style is chosen.' });
+  for (const u of uf.filter((x) => x.scope === 'agent')) add('Agent', 'needed', path.basename(u.file), u.file, { edit: true });
   const plug = readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {};
   for (const [n, v] of Object.entries(plug)) if (!n.startsWith('mithtech@')) for (const e of ls(path.join(v[0]?.installPath || '', 'skills'))) { const f = path.join(v[0].installPath, 'skills', e.name, 'SKILL.md'); if (exists(f)) add('Skill', 'needed', `${e.name} (plugin ${n.split('@')[0]})`, f, { note: 'From a plugin. An update would undo a change.' }); }
   for (const e of ls(path.join(CLAUDE_DIR, 'scheduled-tasks'))) { const f = path.join(CLAUDE_DIR, 'scheduled-tasks', e.name, 'SKILL.md'); if (exists(f)) add('Scheduled task', 'needed', e.name, f, { edit: true }); }
-  for (const e of ls(path.join(CLAUDE_DIR, 'projects'))) for (const m of ls(path.join(CLAUDE_DIR, 'projects', e.name, 'memory'))) if (m.name.endsWith('.md')) {
-    const enc = (p) => p.replace(/[^A-Za-z0-9]/g, '-'), rest = root && e.name.startsWith(enc(root)) ? e.name.slice(enc(root).length + 1) : '';
-    add('Memory', 'project', m.name === 'MEMORY.md' ? `Index of ${rest || 'the coding folder'}` : m.name.replace(/\.md$/, ''), path.join(CLAUDE_DIR, 'projects', e.name, 'memory', m.name), { edit: true, project: rest });
+  for (const u of uf.filter((x) => x.scope === 'memory')) {
+    const enc = (p) => p.replace(/[^A-Za-z0-9]/g, '-'), rest = root && u.dir.startsWith(enc(root)) ? u.dir.slice(enc(root).length + 1) : '';
+    add('Memory', 'project', u.index ? `Index of ${rest || 'the coding folder'}` : path.basename(u.file, '.md'), u.file, { edit: true, project: rest });
   }
   const mcp = (o, file, note, project = '') => { for (const [n, c] of Object.entries(o || {})) add('MCP server', 'needed', n, file, { text: `${c.url ? 'Web address' : 'Program on this computer'}. ${note}`, key: n + note, project, note: 'Keys and settings are hidden.' }); };
   const cj = readJSON(path.join(HOME, '.claude.json'), {});

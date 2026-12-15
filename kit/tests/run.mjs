@@ -529,6 +529,8 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   // removal: a skill from outside, a user MCP server with a secret, and the kit's own MiniMax server
   put(fh, 'skills/outside/SKILL.md', '---\nname: outside\n---\n'); put(e.HOME, '.claude.json', JSON.stringify({ mcpServers: { vault: { command: 'v', env: { TOKEN: 'sk-secret' } }, minimax: { command: 'node' } } }));
   const fake = path.join(tmp, 'fakeclaude'); fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 }); e.MITHTECH_CLAUDE_BIN = fake;
+  // a live program with one written pack, for the review page
+  put(fr, 'shop/docs/programs/p1/modules/m/G1.md', '# Pack\n- one'); e.MITHTECH_PROGRAMS = path.join(tmp, 'fm-programs.json'); fs.writeFileSync(e.MITHTECH_PROGRAMS, JSON.stringify({ programs: { p1: { repo: shop, status: 'live' } }, resources: {} }));
   const fm = (a, input) => spawnSync(process.execPath, [path.join(KIT, 'foreman.mjs'), ...a], { env: e, input, encoding: 'utf8' });
   const ins = JSON.parse(fm(['insights']).stdout);
   t('insights: a forked session is counted once', ins.runs.find((r) => r.kind === 'Frappe migrate')?.n === 1 && ins.blocks[0]?.n === 1 && ins.tokens.days[0]?.out === 20, JSON.stringify(ins));
@@ -563,6 +565,9 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const mmx = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'minimax.mjs'), ...a], { env: e, encoding: 'utf8' });
   const mr = mmx('mmx', 'music', 'generate'), mm = mmx('mcp', 'media');
   t('minimax: a use that is off is refused; the media server stays while images or video are on', mr.status === 3 && /off for music/.test(mr.stderr) && mm.status !== 3, mr.stderr + mm.stderr);
+  const rv0 = await fetch(`${base}/review?s=p1`), rv1 = await fetch(`${base}/review?s=p1`, { headers: { cookie: `foreman=${k}` } }), rvh = await rv1.text();
+  const ap = await rq('POST', '/api/review', { program: 'p1', gate: 'G1', module: 'm', decision: 'Approved', text: '' }), apx = await rq('POST', '/api/review', { program: 'nope', gate: 'G1', module: 'm', decision: 'Approved' });
+  t('review in Foreman: needs the key, pins its script, writes approvals.md as review.mjs does', rv0.status === 403 && rv1.status === 200 && /sha256-/.test(rv1.headers.get('content-security-policy')) && rvh.includes('"x-foreman"') && ap.s === 200 && apx.s === 400 && /\| G1 \| m \| G1\.md@\w+ \| Approved/.test(fs.readFileSync(path.join(shop, 'docs/programs/p1/approvals.md'), 'utf8')), JSON.stringify([rv0.status, rv1.status, ap, apx]));
   if (!IS_WIN_T) {
     const os1 = (await rq('GET', '/api/outsiders')).j.items, sk = os1.find((x) => x.name === 'outside'), vault = os1.find((x) => x.name === 'vault');
     t('outsiders: lists a skill and an MCP server from outside, never the kit\'s own', !!sk && !!vault && !os1.some((x) => x.name === 'minimax'), JSON.stringify(os1));
@@ -570,6 +575,13 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
     t('outsiders: removal keeps a copy of the skill and the server, never a secret value', rm.every((x) => x.ok) && !fs.existsSync(path.join(fh, 'skills', 'outside')) && fs.readdirSync(path.join(fh, 'skills', '.trash')).length === 1 && /vault/.test(kept) && !/sk-secret/.test(kept), JSON.stringify(rm) + kept);
   }
   srv.kill();
+}
+{
+  const WF = JSON.parse(fs.readFileSync(path.join(KIT, 'foreman', 'workflow.json'), 'utf8')), R2 = (await import(pathToFileURL(path.join(KIT, 'lib', 'rulesrc.mjs')).href)).loadRules(), ids = new Set(R2.groups.flatMap((g) => g.rules.map((r) => r.id)));
+  const gone = WF.stages.flatMap((s) => s.steps.map((x) => x.rule)).filter((r) => r && !ids.has(r));
+  t('workflow screen: every rule it names still exists (the rules stay the source)', !gone.length, gone.join());
+  const ST = await import(pathToFileURL(path.join(KIT, 'lib', 'site.mjs')).href), sc = { protectedSites: ['live.localhost'], devSites: ['named-dev'] };
+  t('sites: one owner; a protected site is never a dev site, even when its name looks like one', !ST.isDevSite('live.localhost', sc) && ST.isDevSite('a.localhost', sc) && ST.isDevSite('named-dev', sc) && !ST.isDevSite('erp.example.com', sc) && ST.protectedSites(sc).includes('live.localhost'));
 }
 
 // clean-install.py, in a sandbox home with a stand-in kit repo

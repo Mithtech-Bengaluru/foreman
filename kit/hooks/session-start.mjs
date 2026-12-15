@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, kitVersion } from '../lib/common.mjs';
 import { line as agentsLine } from '../lib/agents.mjs';
+import { protectedSites } from '../lib/site.mjs';
 
 let input = {};
 try { input = JSON.parse(readStdin() || '{}'); } catch {}
@@ -51,7 +52,7 @@ const cfg0 = localConfig();
 const cloneV = cfg0.kitPath ? readText(path.join(cfg0.kitPath, 'kit', 'VERSION')).trim() : '';
 if (cloneV && cloneV !== kitVersion()) safety.push(`kit: hooks are v${kitVersion()} but scripts are v${cloneV}. Run node ${path.join(cfg0.kitPath, 'kit', 'install.mjs')} --update, then restart.`);
 if (/^frappe/.test(stack)) {
-  const prot = [...new Set([...(readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {}).protectedSites || []), ...(cfg0.protectedSites || [])])];
+  const prot = protectedSites(cfg0);
   if (prot.length) safety.push(`protected sites (real data, never touch): ${prot.join(', ')}`);
 }
 

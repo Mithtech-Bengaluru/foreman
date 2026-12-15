@@ -14,7 +14,7 @@ The user starts this with `/mithtech:tidy [area] [project]`. Never offer it or s
 4. Do only what was approved, then run the script again and report what is left.
 
 ## Areas
-- **work**: merged branches (`git branch -d`, never `-D`), worktrees (`git worktree remove`, no `--force`), stashes (apply to a branch or list; never drop). Open sessions or unmerged work: suggest `/mithtech:consolidate`.
+- **work**: `node <kit>/scripts/tidy.mjs --json [--dir <repo>]` lists what may go. After the yes, send the approved ids to `tidy.mjs --pick` on standard input; the script removes only merged branches, clean worktrees, ignored build folders and old kit copies, never with force. Stashes and unmerged work stay: list them. Open sessions or unmerged work: suggest `/mithtech:consolidate`. The owner can do the same in Foreman, Clean up.
 - **rules**: first suggest the built-in `/doctor prompt-audit` for outdated and conflicting instructions. Then:
   - Merge live items from HANDOFF.md, `pending_work/` and decision files into one `STATUS.md` (`<kit>/templates/STATUS.md`, about 30 lines). An L program keeps its `approvals.md`.
   - Cut lines that repeat or contradict a kit rule, name a retired id, or describe finished work. Keep project facts.

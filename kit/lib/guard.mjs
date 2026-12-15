@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, readJSON, readText, globToRegex, findUp, git, localConfig, HOME } from './common.mjs';
+import { protectedSites, isDevSite } from './site.mjs';
 
 const R = readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {});
 const rx = (s) => new RegExp(s, 'i');
@@ -18,7 +19,6 @@ export function secretWhy(p) {
 }
 
 // ---------- protected sites: real data; no command may touch them ----------
-const protectedSites = (cfg) => [...new Set([...(R.protectedSites || []), ...(cfg.protectedSites || [])])];
 const protectedIn = (text, cfg) => protectedSites(cfg).find((s) => new RegExp(`(^|[/\\s'"=])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[/\\s'"])`).test(text));
 
 export function decide(input) {
@@ -184,7 +184,7 @@ function benchSite({ w, dir }, cfg) {
   const hit = w.find((x) => prot.includes(x));
   if (hit) return sub === 'backup' ? ask(`backup of the protected site ${hit}`) : deny(`${hit} is a protected site (real data); no bench command may touch it`);
   if (site === 'all' && prot.length && sub !== 'backup') return deny(`--site all includes the protected site ${prot[0]}; name the site`);
-  const isDev = site && (rx(R.devSitePattern).test(site) || (cfg.devSites || []).includes(site));
+  const isDev = isDevSite(site, cfg);
   if (sub === 'migrate') {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
     if (/[$%]/.test(site)) return deny(`write the site name in the command itself; the guard cannot see what ${site} holds`);
