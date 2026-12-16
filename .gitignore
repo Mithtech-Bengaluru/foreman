@@ -10,3 +10,8 @@ inbox/pending/
 catalog/private/
 docs/*.private.md
 .impeccable/
+
+# kit-app build output
+app/target/
+app/src-tauri/target/
+app/src-tauri/gen/
