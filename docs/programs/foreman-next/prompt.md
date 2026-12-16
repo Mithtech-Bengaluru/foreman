@@ -32,6 +32,15 @@ Start a Claude Code session in this repo and paste:
 - Optional first-run steps that use each vendor's official installer, with the user's consent per download.
 - First find out which MiniMax tool the owner means (agent CLI, MCP servers or another) before planning.
 
+### Unit 5: two-way organisation rule sync (owner, 2026-12-16)
+- Goal: every computer in the organisation (macOS, Windows, Linux) runs the same instruction sets, and each user approves their own rule intake.
+- Edit anywhere: a user edits or proposes a rule in Foreman. Foreman sends it to the organisation's source (the Forgejo repo, as a pull request or through the existing `inbox` branch of `kit/scripts/contribute.mjs`) with the reason and the diff. No secret or personal address goes in.
+- Review: an admin or the rule's owner approves, changes or rejects it. Required safety rules (guard, permissions, secrets, push, deploy, production) need the admin.
+- Release: approved changes ship as a new signed rule set. This needs the owner's tag and signing decision first.
+- Intake: Foreman's Inbox shows each new, changed or removed rule as a diff with Accept, Keep mine or Later. Required rules apply with a notice and cannot be declined.
+- Visibility: Foreman shows which computer runs which rule set, and local edits that differ from the organisation's. A rule set can roll back to the previous signed release.
+- Reuse: `kit/rules/*.md` and `rules.mjs`, the `inbox` branch, Foreman Instructions and Inbox, the signed updater. Rough size: 150k to 250k tokens.
+
 ### Program 4: other AI agents (request 6)
 - Owner's words: "Keep all the Claude commands separate and don't mess with them for compatibility with other AI agents including MiniMax; include a way to convert and keep all the rules; look for hook alternatives for all other AIs including MiniMax."
 - Research each agent's real hook and rule support first. Do not assume MiniMax's.
