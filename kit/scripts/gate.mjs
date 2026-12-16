@@ -42,9 +42,9 @@ if (args.includes('--init')) {
 console.log(`gate (${gate.from}): ${gate.cmd}`);
 if (args.includes('--reuse')) { const at = freshGate(info.dir, gate.cmd); if (at) { console.log(`gate: PASS reused from ${at} for this commit`); process.exit(0); } }
 // already inside a slot (slot.mjs or a parent gate): do not take a second one
-const lock = process.env.MITHTECH_SLOT ? null : await acquire('heavy', { label: `gate ${info.dir.split(/[\\/]/).pop()}`, onWait: (h) => console.log(`gate: waiting for a heavy slot (${h.length}/${slotCount()} in use)`) });
+const lock = process.env.FOREMAN_SLOT ? null : await acquire('heavy', { label: `gate ${info.dir.split(/[\\/]/).pop()}`, onWait: (h) => console.log(`gate: waiting for a heavy slot (${h.length}/${slotCount()} in use)`) });
 const log = path.join(info.gitDir, 'kit-gate.log');
-const opts = { cwd: info.dir, env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', MITHTECH_SLOT: lock || process.env.MITHTECH_SLOT } };
+const opts = { cwd: info.dir, env: { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', FOREMAN_SLOT: lock || process.env.FOREMAN_SLOT } };
 async function staged(stages) {
   let text = '', secs = 0;
   for (const [k, stage] of stages.entries()) {

@@ -6,7 +6,7 @@ when_to_use: The user asks to consolidate or close out a project, or a program w
 
 # Consolidate
 
-Run it as `/mithtech:consolidate <project>` or by writing `CONSOLIDATE <project>`. `<project>` is a repo folder name or path. No name: use the repo of the current folder; if there is none, ask which project.
+Run it as `/foreman:consolidate <project>` or by writing `CONSOLIDATE <project>`. `<project>` is a repo folder name or path. No name: use the repo of the current folder; if there is none, ask which project.
 
 The user's request to consolidate, typed in this session, is the yes for the merges, the session deletes and the pushes below. It is not a yes for anything else.
 
@@ -43,7 +43,7 @@ The user's request to consolidate, typed in this session, is the yes for the mer
 ## 7. Tidy
 - Only after the gate passed and the push worked: run `node <kit>/scripts/tidy.mjs --merged` in the main checkout. It removes merged branches and clean worktrees, skips any that a program uses, and prints one line. Put that line in the report.
 - Then delete the merged branches on the remotes: plain `git push <remote> --delete <branch>`.
-- Remove nothing else. Stashes, unmerged work and packages only go into the report. For instruction files, name `/mithtech:tidy`; do not start it.
+- Remove nothing else. Stashes, unmerged work and packages only go into the report. For instruction files, name `/foreman:tidy`; do not start it.
 
 ## Never
 - Never touch a protected site, drop or restore a database, or edit vendored code.

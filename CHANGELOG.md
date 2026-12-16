@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.0.0
+- The Mithtech kit is now **Foreman**, one product with its app. Plugin and marketplace `foreman`, so skills and agents are `/foreman:<name>` and `foreman:<agent>`. Files are `~/.claude/foreman.local.json` and `~/.claude/foreman/`, variables `FOREMAN_*`, block markers `<!-- foreman:... -->`. Rule ids are the same. The repository and the folder `~/mithtech-kit` keep their names for now.
+- An install or update moves an old setup by itself (originals in `~/.claude/foreman-old`). Old `MITHTECH_*` variables work for one more release. `--update-projects` replaces old project blocks.
+- `clean-install.py` is now `kit/scripts/clean-install.mjs` (Node, no Python needed). It also removes hooks, plugin entries and the skills the kit installed.
 - Phone notifications through Claude push (Remote Control): a failed gate and a program that waits for approval ask the session for one PushNotification.
 - Cloud sessions (claude.ai/code): `install.mjs --cloud` (on by itself when `CLAUDE_CODE_REMOTE=true`) installs the plugin, rules and skills and skips the machine setup. The setup script for the cloud environment is in `docs/cloud-sessions.md`.
 - Fix: the installer fetches TonalDepth (look of Foreman) from npm.po5.in. It asked the public registry and failed with a 404 on computers without a scope line in their npm settings.

@@ -9,8 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_DIR, exists, findUp, readText } from '../lib/common.mjs';
 
-const BASE = process.env.MITHTECH_FRAPPE_DOCS_BASE || 'https://docs.frappe.io';
-const FIXTURES = process.env.MITHTECH_FRAPPE_DOCS_DIR; // tests: read files from this folder instead of the network
+const BASE = process.env.FOREMAN_FRAPPE_DOCS_BASE || 'https://docs.frappe.io';
+const FIXTURES = process.env.FOREMAN_FRAPPE_DOCS_DIR; // tests: read files from this folder instead of the network
 const CACHE = path.join(CLAUDE_DIR, 'cache', 'frappe-docs');
 const INDEX_TTL_MS = 60 * 60 * 1000, SEEN_TTL_MS = 2 * 60 * 60 * 1000, MAX_HITS = 12;
 // installed app -> docs space; the framework space is always searched

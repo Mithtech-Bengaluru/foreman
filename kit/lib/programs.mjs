@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_DIR, readJSON, writeJSON, readText, exists } from './common.mjs';
 
-export const REG = () => process.env.MITHTECH_PROGRAMS || path.join(CLAUDE_DIR, 'mithtech-kit', 'programs.json');
+export const REG = () => process.env.FOREMAN_PROGRAMS || path.join(CLAUDE_DIR, 'foreman', 'programs.json');
 export const load = () => { const r = readJSON(REG(), {}); r.programs ||= {}; r.resources ||= {}; return r; };
 export const save = (r) => { fs.mkdirSync(path.dirname(REG()), { recursive: true }); writeJSON(REG(), r); };
 export const active = (r) => Object.entries(r.programs).filter(([, p]) => p.status !== 'done');

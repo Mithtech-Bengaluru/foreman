@@ -1,6 +1,6 @@
 // Skill registry: validation, install, uninstall, sync and SKILLS.md generation.
 // The registry (kit/registry/skills.json on main) is the master list. Each machine keeps
-// ~/.claude/mithtech-skills.local.json: the skills this kit installed there. Sync makes the
+// ~/.claude/foreman-skills.local.json: the skills this kit installed there. Sync makes the
 // machine match the registry: install what is missing, uninstall what master dropped.
 // Skills go to ~/.claude/skills/<name> (removed ones go to ~/.claude/skills/.trash).
 // Files are copied from a pinned commit. No third-party script is ever run.
@@ -12,9 +12,9 @@ import { CLAUDE_DIR, KIT, REPO, localConfig, readJSON, writeJSON, readText, git,
 export const REGISTRY_REL = 'kit/registry/skills.json';
 export const DOC_REL = 'SKILLS.md';
 export const SKILLS_DIR = path.join(CLAUDE_DIR, 'skills');
-export const SKILLS_STATE = path.join(CLAUDE_DIR, 'mithtech-skills.local.json');
-export const CACHE = path.join(CLAUDE_DIR, 'mithtech-skills-cache');
-export const baseUrl = () => process.env.MITHTECH_SKILLS_BASE || 'https://github.com/';
+export const SKILLS_STATE = path.join(CLAUDE_DIR, 'foreman-skills.local.json');
+export const CACHE = path.join(CLAUDE_DIR, 'foreman-skills-cache');
+export const baseUrl = () => process.env.FOREMAN_SKILLS_BASE || 'https://github.com/';
 export const repoUrl = (repo) => `${baseUrl()}${repo}${baseUrl().startsWith('http') ? '.git' : ''}`;
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -22,7 +22,7 @@ const REPO_RE = /^[\w.-]+\/[\w.-]+$/;
 const SHA = /^[0-9a-f]{40}$/;
 const PLAIN = /^[^\u0000-\u0008\u000B-\u001F\u007F]*$/;
 const MAX_FILES = 3000, MAX_BYTES = 40 * 1024 * 1024;
-const RESERVED = new Set(['synced', 'mithtech']);
+const RESERVED = new Set(['synced', 'mithtech', 'foreman']);
 
 // ---------- registry ----------
 function txt(v, max, name, errs, required = true) {
@@ -161,7 +161,7 @@ export function installSkill(pack, skill) {
   if (real !== fs.realpathSync(dir) && !real.startsWith(fs.realpathSync(dir) + path.sep)) throw new Error('path escapes the repo');
   if (!exists(path.join(src, 'SKILL.md'))) throw new Error(`${skill.name}: no SKILL.md at ${skill.path}`);
   fs.mkdirSync(SKILLS_DIR, { recursive: true });
-  const tmp = path.join(SKILLS_DIR, `.mithtech-tmp-${skill.name}`);
+  const tmp = path.join(SKILLS_DIR, `.foreman-tmp-${skill.name}`);
   fs.rmSync(tmp, { recursive: true, force: true });
   try { copyTree(src, tmp); } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); throw e; }
   const hash = hashDir(tmp);
@@ -277,9 +277,9 @@ export function renderDoc(reg) {
     `Master list of the Claude skills every Mithtech computer installs: ${nSkills} skills from ${reg.packs.length} sources. Each source is pinned to one commit.`, '',
     '## How it works', '',
     '- **Master list:** `kit/registry/skills.json` on `main`. It is the only list.',
-    '- **Local list:** `~/.claude/mithtech-skills.local.json` records what this kit installed on one computer.',
+    '- **Local list:** `~/.claude/foreman-skills.local.json` records what this kit installed on one computer.',
     '- **Sync:** at most once a day (SessionStart hook) and on `install.mjs`, each computer fetches the master list, installs missing skills into `~/.claude/skills`, updates skills whose pinned commit changed, and uninstalls skills that master dropped. Removed skills move to `~/.claude/skills/.trash`.',
-    '- **Own skills stay safe:** a skill that already exists is adopted, not overwritten. A computer can opt out of a skill with `skillsExclude` in `~/.claude/mithtech-kit.local.json`.',
+    '- **Own skills stay safe:** a skill that already exists is adopted, not overwritten. A computer can opt out of a skill with `skillsExclude` in `~/.claude/foreman.local.json`.',
     '- **No third-party code runs:** sync only copies files from the pinned commit. A skill may ask you to run its own scripts later; read it first.', '',
     '## Commands', '',
     '```bash',

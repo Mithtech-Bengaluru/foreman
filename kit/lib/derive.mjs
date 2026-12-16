@@ -7,7 +7,7 @@ export function deriveGate(top, cfg = {}) {
   const hooks = git(top, 'ls-files', '--', ':(glob)*/hooks.py').out.split('\n')[0];
   if (hooks) {
     const app = hooks.split('/')[0], dev = cfg.devSites || [], bench = findUp(top, 'sites/apps.txt');
-    if (!bench || dev.length !== 1) return { why: `a Frappe app needs one dev site: set devSites in ~/.claude/mithtech-kit.local.json, or add .claude/gate` };
+    if (!bench || dev.length !== 1) return { why: `a Frappe app needs one dev site: set devSites in ~/.claude/foreman.local.json, or add .claude/gate` };
     if (path.basename(top) !== app || /-worktrees(\/|$)/.test(top)) return { why: 'a Frappe gate runs in the bench\'s own checkout' };
     return { cmd: `bench --site ${dev[0]} run-tests --app ${app}`, from: 'worked out: Frappe app', derived: true };
   }

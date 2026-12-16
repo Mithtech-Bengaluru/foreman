@@ -2,7 +2,7 @@
 // Run a heavy command (full gate, Rust build, full test suite) inside a machine-wide slot (rule P01).
 //   node kit/scripts/slot.mjs run [--pool heavy] [--label <unit>] -- <command ...>
 //   node kit/scripts/slot.mjs status [--pool heavy]
-// Slots: `heavySlots` in ~/.claude/mithtech-kit.local.json (default 2). The command waits for a free slot,
+// Slots: `heavySlots` in ~/.claude/foreman.local.json (default 2). The command waits for a free slot,
 // runs in the foreground with CARGO_BUILD_JOBS set, and frees the slot when it ends (also on Ctrl-C).
 import { spawn } from 'node:child_process';
 import { acquire, release, holders, slotCount } from '../lib/slots.mjs';
@@ -31,6 +31,6 @@ const lock = await acquire(pool, {
 const free = () => release(lock);
 process.on('exit', free);
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { free(); process.exit(130); });
-const env = { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', MITHTECH_SLOT: lock };
+const env = { ...process.env, CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', FOREMAN_SLOT: lock };
 const child = spawn(cmd.length === 1 || !IS_WIN ? cmd[0] : winQuote(cmd[0]),cmd.length === 1 ? [] : IS_WIN ? cmd.slice(1).map(winQuote) : cmd.slice(1), { stdio: 'inherit', env, shell: cmd.length === 1 || IS_WIN });
 child.on('close', (code) => { free(); process.exit(code ?? 1); });

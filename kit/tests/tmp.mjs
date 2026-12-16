@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const PREFIX = 'mithtech-kit-test-';
+export const PREFIX = 'foreman-test-';
 
 export function removeStale(base = os.tmpdir(), { maxAgeMs = 864e5, now = Date.now() } = {}) {
   const removed = [];

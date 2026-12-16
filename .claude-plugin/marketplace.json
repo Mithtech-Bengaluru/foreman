@@ -1,11 +1,11 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "mithtech-kit",
-  "description": "Mithtech's Claude Code kit: orchestrator with approval gates, reuse-first stack skills, guardrail hooks.",
+  "name": "foreman",
+  "description": "Foreman, Mithtech's Claude Code kit: orchestrator with approval gates, reuse-first stack skills, guardrail hooks.",
   "owner": { "name": "Mithtech" },
   "plugins": [
     {
-      "name": "mithtech",
+      "name": "foreman",
       "description": "Orchestrate skill, Frappe/Medusa/Next.js/Rust/enterprise skills, agents, guardrail and self-update hooks.",
       "source": "./kit",
       "strict": true

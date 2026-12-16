@@ -3,7 +3,7 @@ Icon?
 *.bak-*
 .claude/tasks/
 .claude/index/
-mithtech-kit.local.json
+foreman.local.json
 node_modules/
 
 inbox/pending/

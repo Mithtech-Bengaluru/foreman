@@ -12,7 +12,7 @@ if (process.argv[2] && !setup) { console.error('usage: devtools.mjs [setup]'); p
 if (cfg.tools === false) { console.log('developer tools: turned off in the local config'); process.exit(0); }
 const MAC = process.platform === 'darwin', LINUX = !MAC && !IS_WIN;
 
-const CACHE = path.join(HOME, '.cache', 'mithtech-kit'), LONG = { timeout: 1200000, maxBuffer: 64 << 20 };
+const CACHE = path.join(HOME, '.cache', 'foreman'), LONG = { timeout: 1200000, maxBuffer: 64 << 20 };
 const on = (bin) => run(IS_WIN ? 'where' : 'which', [bin]).code === 0;
 const once = (f) => { let v; return () => (v ??= f()); };
 const brew = once(() => run('brew', ['list', '--versions'], LONG).out.split('\n').map((l) => l.split(' ')[0]));
@@ -57,7 +57,7 @@ gitItem('merge.mergiraf.driver', 'mergiraf merge --git %O %A %B -s %S -x %X -y %
 items.push({ n: 'git merge attributes', when: mergiraf, ok: () => D.mergeFiles.every((e) => readText(ATTR).includes(`*.${e} merge=mergiraf`)), fix: () => {
   const cur = readText(ATTR), add = D.mergeFiles.map((e) => `*.${e} merge=mergiraf`).filter((l) => !cur.includes(l));
   fs.mkdirSync(path.dirname(ATTR), { recursive: true });
-  fs.writeFileSync(ATTR, `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}# Mergiraf: syntax-aware merges (Mithtech kit)\n${add.join('\n')}\n${cur.includes('package-lock.json merge') ? '' : 'package-lock.json merge\n'}`);
+  fs.writeFileSync(ATTR, `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}# Mergiraf: syntax-aware merges (Foreman)\n${add.join('\n')}\n${cur.includes('package-lock.json merge') ? '' : 'package-lock.json merge\n'}`);
   return { code: 0 };
 } });
 // Cargo: share builds through sccache and cap the build jobs (4), so parallel builds do not overload the computer

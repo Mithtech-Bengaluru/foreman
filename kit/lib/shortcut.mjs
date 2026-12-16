@@ -23,8 +23,8 @@ export function shortcutText({ foreman, node, platform = process.platform }) {
   const q = (s) => `"${s}"`;
   if (platform === 'win32') return ['@echo off', 'title Foreman', 'where node >nul 2>nul', `if %errorlevel%==0 (node ${q(foreman)}) else (${q(node)} ${q(foreman)})`, 'pause', ''].join('\r\n');
   const sh = `if command -v node >/dev/null 2>&1; then exec node '${foreman}'; else exec '${node}' '${foreman}'; fi`;
-  if (platform === 'darwin') return `#!/bin/sh\n# Foreman, the Mithtech kit's app. Closing this window stops it.\n${sh}\n`;
-  return ['[Desktop Entry]', 'Type=Application', 'Name=Foreman', 'Comment=See and manage the Mithtech kit', `Exec=sh -c "${sh.replace(/"/g, '\\"')}"`, 'Terminal=true', 'Categories=Development;', ''].join('\n');
+  if (platform === 'darwin') return `#!/bin/sh\n# Foreman. Closing this window stops it.\n${sh}\n`;
+  return ['[Desktop Entry]', 'Type=Application', 'Name=Foreman', 'Comment=See and manage Foreman', `Exec=sh -c "${sh.replace(/"/g, '\\"')}"`, 'Terminal=true', 'Categories=Development;', ''].join('\n');
 }
 
 /** Write the shortcut. Returns its path. */

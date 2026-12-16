@@ -9,7 +9,7 @@ const C = readJSON(path.join(KIT, 'conflicts.json'), { rules: [], settings: {} }
 // the replacement line is the kit rule itself, read from its one home in kit/rules/
 const RULES = Object.fromEntries((() => { try { return loadRules(); } catch { return { groups: [] }; } })().groups.flatMap((g) => g.rules.map((r) => [r.id, r.text])));
 const kitLine = (r) => (RULES[r.rule] ? `${r.rule} ${RULES[r.rule]}` : `kit rule ${r.rule}`);
-const KIT_START = '<!-- mithtech-kit:start -->', KIT_END = '<!-- mithtech-kit:end -->';
+const KIT_START = '<!-- foreman:start -->', KIT_END = '<!-- foreman:end -->';
 
 // the files to check come from the inventory's one list; a memory index is never a target
 const targets = (cfg) => userFiles(cfg).filter((x) => !x.index);

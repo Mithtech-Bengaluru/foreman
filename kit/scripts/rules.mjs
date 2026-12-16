@@ -118,7 +118,7 @@ if (lines > 150) die(`RULES.md would be ${lines} lines (limit 150). Merge rules 
 
 // Global CLAUDE.md template: only the rules for every session, one line per concept.
 // install.mjs fills {{VERSION}}, {{KIT}} and <coding root>.
-const tpl = ['# Mithtech kit v{{VERSION}}: rules for every session. `<kit>` = {{KIT}}. Reasons and checks: <kit>/../RULES.md.'];
+const tpl = ['# Foreman v{{VERSION}}: rules for every session. `<kit>` = {{KIT}}. Reasons and checks: <kit>/../RULES.md.'];
 const MAX_GLOBAL = 20, MAX_GLOBAL_WORDS = 750;
 const nGlobal = always.reduce((n, g) => n + g.rules.length, 0);
 if (nGlobal > MAX_GLOBAL) die(`${nGlobal} global rules (limit ${MAX_GLOBAL}). Merge rules first.`);
