@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { KIT, HOME, CLAUDE_DIR, exists, readText, readJSON, localConfig, git } from './common.mjs';
 import { secretWhy } from './guard.mjs';
-import { findRepos } from './git.mjs';
+import { liveRoots, projectDirs, projectName } from './folders.mjs';
 import { parse } from './rulesrc.mjs';
 
 export const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
@@ -33,7 +33,7 @@ export function sourceKit(cfg = localConfig()) {
   const ok = (d) => d && exists(path.join(d, 'kit', 'rules', 'README.md')) && exists(path.join(d, '.git'));
   const inst = cfg.kitPath && path.resolve(cfg.kitPath);
   const here = path.dirname(KIT);
-  for (const d of [cfg.kitSource, here !== inst && here, cfg.codingRoot && path.join(cfg.codingRoot, 'mithtech-kit')]) if (ok(d)) return path.resolve(d);
+  for (const d of [cfg.kitSource, here !== inst && here, ...liveRoots(cfg).map((r) => path.join(r, 'mithtech-kit'))]) if (ok(d)) return path.resolve(d);
   return null;
 }
 
@@ -43,7 +43,7 @@ export function userFiles(cfg = localConfig()) {
   const t = [], add = (file, scope, o = {}) => { if (exists(file)) t.push({ file, scope, ...o }); };
   add(path.join(CLAUDE_DIR, 'CLAUDE.md'), 'claude_md');
   for (const p of cfg.projects || []) for (const f of ['CLAUDE.md', '.claude/CLAUDE.md']) add(path.join(p, f), 'claude_md');
-  if (cfg.codingRoot) add(path.join(cfg.codingRoot, 'CLAUDE.md'), 'claude_md');
+  for (const r of liveRoots(cfg)) add(path.join(r, 'CLAUDE.md'), 'claude_md');
   for (const d of ls(path.join(CLAUDE_DIR, 'projects'))) for (const m of ls(path.join(CLAUDE_DIR, 'projects', d.name, 'memory'))) if (m.name.endsWith('.md')) add(path.join(CLAUDE_DIR, 'projects', d.name, 'memory', m.name), 'memory', { dir: d.name, index: m.name === 'MEMORY.md' });
   for (const f of ls(path.join(CLAUDE_DIR, 'output-styles'))) if (f.name.endsWith('.md')) add(path.join(CLAUDE_DIR, 'output-styles', f.name), 'output_style');
   for (const d of ls(path.join(CLAUDE_DIR, 'skills'))) add(path.join(CLAUDE_DIR, 'skills', d.name, 'SKILL.md'), 'skill', { name: d.name });
@@ -52,7 +52,7 @@ export function userFiles(cfg = localConfig()) {
 }
 
 export function inventory({ cfg = localConfig() } = {}) {
-  const out = [], root = cfg.codingRoot && exists(cfg.codingRoot) ? path.resolve(cfg.codingRoot) : null;
+  const out = [], roots = liveRoots(cfg), root = roots[0] || null, under = (p) => roots.some((r) => p.startsWith(r + path.sep));
   const src = sourceKit(cfg), repo = src || path.dirname(KIT), kit = path.join(repo, 'kit');
   const show = (p) => (root && p.startsWith(root + path.sep) ? p.slice(root.length + 1) : p.startsWith(HOME + path.sep) ? `~${p.slice(HOME.length)}` : p).split(path.sep).join('/');
   const add = (type, when, name, file, o = {}) => {
@@ -123,17 +123,17 @@ export function inventory({ cfg = localConfig() } = {}) {
   const mcp = (o, file, note, project = '') => { for (const [n, c] of Object.entries(o || {})) add('MCP server', 'needed', n, file, { text: `${c.url ? 'Web address' : 'Program on this computer'}. ${note}`, key: n + note, project, note: 'Keys and settings are hidden.' }); };
   const cj = readJSON(path.join(HOME, '.claude.json'), {});
   mcp(cj.mcpServers, path.join(HOME, '.claude.json'), 'For every project.');
-  for (const [p, c] of Object.entries(cj.projects || {})) if (Object.keys(c.mcpServers || {}).length) mcp(c.mcpServers, path.join(HOME, '.claude.json'), `Only in ${show(p)}.`, root && p.startsWith(root) ? show(p) : '');
+  for (const [p, c] of Object.entries(cj.projects || {})) if (Object.keys(c.mcpServers || {}).length) mcp(c.mcpServers, path.join(HOME, '.claude.json'), `Only in ${show(p)}.`, under(p) ? show(p) : '');
   add('MCP server', 'needed', 'Connectors of your Claude account', '', { place: 'Claude app, Settings, Connectors', text: '', note: 'They live in your account, so this page cannot list them.' });
 
   // projects
-  const projects = root ? findRepos(root) : [], listed = new Set();
+  const projects = projectDirs(cfg).map((d) => projectName(d, cfg)), listed = new Set();
   const owner = (dir) => projects.find((p) => dir === p || dir.startsWith(`${p}/`)) || '';
   const walk = (dir, depth) => {
     for (const e of ls(dir)) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) { if (depth < 7 && !e.isSymbolicLink() && !SKIP.has(e.name) && !/worktrees$/.test(e.name) && !/^_?archived?(_apps)?([-_].*)?$/i.test(e.name)) walk(p, depth + 1); continue; }
-      if (p === path.join(root, 'CLAUDE.md') || listed.has(p)) continue;
+      if (roots.some((r) => p === path.join(r, 'CLAUDE.md')) || listed.has(p)) continue;
       const rel = show(p), pr = owner(show(dir)), o = { project: pr, edit: true, source: 'project' }, inKit = p.startsWith(kit + path.sep);
       if (inKit) continue;
       listed.add(p);
@@ -151,7 +151,7 @@ export function inventory({ cfg = localConfig() } = {}) {
       else if (/docs\/programs\/[^/]+\/(plan\.md|briefs\/.*\.md)$/.test(rel)) add('Plan or brief', 'state', rel, p, { ...o, edit: false, noText: true, note: 'Work notes of a program. Open the file to read it.' });
     }
   };
-  if (root) walk(root, 0);
+  for (const r of roots) walk(r, 0);
   const same = new Map();
   for (const e of out) if (e.source === 'project' && /^(Project file|Other AI tools)$/.test(e.type) && e.words > 50) { const k = hash(e.text); (same.get(k) || same.set(k, []).get(k)).push(e); }
   for (const l of same.values()) if (new Set(l.map((e) => e.project)).size > 1) for (const e of l) Object.assign(e, { edit: false, template: l.length, note: `The same file is in ${l.length} places: a copy of a template. Change it where it comes from, not here.` });

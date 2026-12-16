@@ -1090,6 +1090,129 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   t('rules: a retired id cannot come back', /is retired/.test(rules('--check').stderr));
 }
 
+// desktop app (app/): install --from-app, programs pending --json, foreman --port 0
+{
+  const home = path.join(tmp, 'apphome'), dc = path.join(home, '.claude'), binDir = path.join(tmp, 'appbin'), appKit = path.join(home, '.foreman', 'kit');
+  fs.mkdirSync(path.join(dc, 'plugins'), { recursive: true }); fs.mkdirSync(binDir);
+  fs.writeFileSync(path.join(binDir, 'claude'), '#!/bin/sh\nexit 0\n'); fs.chmodSync(path.join(binDir, 'claude'), 0o755);
+  const e = { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), FOREMAN_SKILLS_BASE: path.join(tmp, 'no-skills') + path.sep, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
+  const app = (...a) => spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', ...a], { env: e, encoding: 'utf8', timeout: 300000 });
+  const events = (r) => r.stdout.split('\n').filter((l) => l.startsWith('@kit ')).map((l) => JSON.parse(l.slice(5)));
+
+  const d0 = events(app('--detect'))[0];
+  t('from-app detect: no clone, so the app owns ~/.foreman/kit; nothing is written', d0?.kitDir === appKit && d0.clone === false && d0.installed === false && Array.isArray(d0.codingRoots) && d0.codingRoots.length === 0 && !fs.existsSync(appKit) && !fs.existsSync(path.join(dc, 'foreman.local.json')), JSON.stringify(d0));
+
+  const r1 = app('--coding-root', tmp, '--no-tools'), ev = events(r1), last = ev.at(-1);
+  const done = ev.filter((x) => x.type === 'step' && x.status === 'done').map((x) => x.id);
+  t('from-app install: copies the kit, installs from the copy and prints step lines', r1.status === 0 && last?.type === 'done' && last.ok && ['copy', 'plugin', 'permissions', 'rules', 'tools'].every((x) => done.includes(x)) && fs.existsSync(path.join(appKit, 'kit', 'install.mjs')) && fs.existsSync(path.join(appKit, '.claude-plugin', 'marketplace.json')), r1.stdout + r1.stderr);
+  t('from-app install: the account lines name the copy and no shortcut is made', ev.find((x) => x.type === 'account')?.lines[1].includes('~/.foreman/kit/kit/install.mjs') && !/ONE STEP FOR YOU/.test(r1.stdout) && !fs.existsSync(path.join(home, 'Desktop')), r1.stdout);
+  t('from-app detect: installed after the run', events(app('--detect'))[0].installed === true);
+
+  fs.writeFileSync(path.join(appKit, 'kit', 'VERSION'), '0.0.1\n');
+  app('--update', '--no-tools');
+  t('from-app update: an older app copy is replaced, the old one is kept aside', fs.readFileSync(path.join(appKit, 'kit', 'VERSION'), 'utf8').trim() !== '0.0.1' && fs.readFileSync(path.join(`${appKit}.prev`, 'kit', 'VERSION'), 'utf8').trim() === '0.0.1');
+
+  const clone = path.join(home, 'mithtech-kit'), stub = path.join(clone, 'kit', 'install.mjs');
+  fs.mkdirSync(path.join(clone, '.git'), { recursive: true }); fs.mkdirSync(path.join(clone, 'kit'));
+  fs.writeFileSync(path.join(dc, 'foreman.local.json'), '{}');
+  fs.writeFileSync(path.join(clone, 'kit', 'VERSION'), '9.9.9\n');
+  fs.writeFileSync(stub, "console.log('old installer ran ' + process.argv.slice(2).join(' '));\n");
+  const r2 = app('--no-tools'), ev2 = events(r2);
+  t('from-app: an existing clone wins; an older installer is shown as one step', r2.status === 0 && ev2.some((x) => x.id === 'install' && x.status === 'done') && ev2.at(-1).kit === clone && !ev2.some((x) => x.id === 'copy'), r2.stdout + r2.stderr);
+  fs.writeFileSync(stub, "console.log('@kit {\"type\":\"done\",\"ok\":true,\"by\":\"clone\"} --from-app');\n");
+  t('from-app: a clone that knows --from-app runs its own installer', events({ stdout: app().stdout.replace(/ --from-app$/m, '') }).at(-1)?.by === 'clone');
+
+  // KA-14: the app lists first; only --apply changes anything
+  const ch = path.join(tmp, 'appclean'), cc = path.join(ch, '.claude');
+  fs.mkdirSync(cc, { recursive: true }); fs.writeFileSync(path.join(cc, 'CLAUDE.md'), '- mine\n<!-- mithtech-kit:start -->\nold\n<!-- mithtech-kit:end -->\n');
+  const listed = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' });
+  const cl = events(listed)[0];
+  t('from-app clean: the list names the old kit and changes nothing', cl?.type === 'clean-list' && cl.ok && /Will remove/.test(cl.text) && /Nothing was changed/.test(cl.text) && !/--apply/.test(cl.text) && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')) && !fs.existsSync(path.join(ch, 'mithtech-kit')), listed.stdout + listed.stderr);
+  // the owner met this: an untracked folder in ~/mithtech-kit stops the clean install, and the app showed no reason
+  const dirty = path.join(ch, 'mithtech-kit'), g = (...a) => spawnSync('git', ['-C', dirty, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  fs.mkdirSync(path.join(dirty, 'kit'), { recursive: true }); fs.writeFileSync(path.join(dirty, 'kit', 'install.mjs'), '');
+  g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'x');
+  fs.mkdirSync(path.join(dirty, 'pending_work')); fs.writeFileSync(path.join(dirty, 'pending_work', 'note.md'), 'x');
+  const st = events(spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean'], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' }))[0];
+  t('from-app clean: a stop gives its reason on its own, and leaves the folder', st?.ok === false && st.stop.length === 1 && /pending_work/.test(st.stop[0]) && /mithtech-kit:/.test(st.stop[0]) && fs.existsSync(path.join(dirty, 'pending_work', 'note.md')), JSON.stringify(st));
+  const ui = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'ui', 'app.js'), 'utf8'), at = ui.indexOf('Cannot continue: ');
+  t('app: the stop reason comes before the list, with Check again', at > 0 && ui.includes("'Check again'") && at < ui.indexOf('...(list.text ? [full] : [])'));
+  fs.renameSync(dirty, `${dirty}-kept`);
+
+  const bad = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--apply', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8', timeout: 120000 });
+  const be = events(bad);
+  t('from-app clean: without the download it fails and leaves the old setup', bad.status === 1 && be.some((x) => x.id === 'clean' && x.status === 'failed') && be.at(-1).ok === false && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')), bad.stdout + bad.stderr);
+
+  const repo = path.join(tmp, 'apprepo'), prog = path.join(repo, 'docs', 'programs', 'p', 'modules', 'm');
+  fs.mkdirSync(prog, { recursive: true }); fs.writeFileSync(path.join(prog, 'G1.md'), '# x');
+  const reg = path.join(tmp, 'app-programs.json'); fs.writeFileSync(reg, JSON.stringify({ programs: { p: { repo, status: 'live' } }, resources: {} }));
+  fs.mkdirSync(path.join(dc, 'foreman'), { recursive: true });
+  fs.writeFileSync(path.join(dc, 'foreman', 'runs.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), kind: 'Full gate', project: 'apprepo', ok: false })}\n`);
+  const pj = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), 'pending', '--json'], { env: { ...e, FOREMAN_PROGRAMS: reg }, encoding: 'utf8' });
+  const p0 = JSON.parse(pj.stdout || '{}').programs?.[0];
+  t('programs pending --json: waiting gates, questions and the last gate', p0?.slug === 'p' && p0.waiting.join() === 'G1/m' && p0.questions === 0 && p0.gate === 'failed', pj.stdout + pj.stderr);
+
+  const { spawn } = await import('node:child_process');
+  const srv = spawn(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', '0', '--exit-on-stdin-close'], { env: e, stdio: ['pipe', 'pipe', 'pipe'] });
+  const url = await new Promise((ok) => { let s = ''; const stop = setTimeout(() => ok(''), 15000); srv.stdout.on('data', (x) => { s += x; const m = s.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?k=[\w-]+/); if (m) { clearTimeout(stop); ok(m[0]); } }); });
+  const page = url ? await fetch(url).then((r) => r.status, () => 0) : 0;
+  const gone = new Promise((ok) => { const stop = setTimeout(() => ok(false), 10000); srv.on('close', () => { clearTimeout(stop); ok(true); }); });
+  srv.stdin.end();
+  const exited = await gone; if (!exited) srv.kill('SIGKILL');
+  t('foreman --port 0 prints the real port and stops when the app goes', /:[1-9]\d+\//.test(url) && page === 200 && exited, `${url} ${page} ${exited}`);
+}
+
+// desktop app: the update manifest lists only signed bundles
+{
+  const L = await import(pathToFileURL(path.join(KIT, '..', 'app', 'scripts', 'latest-json.mjs')).href);
+  const files = ['/t/aarch64-apple-darwin/release/bundle/macos/Foreman.app.tar.gz', '/t/linux-out/Foreman_2.7.0_amd64.AppImage', '/t/linux-out/Foreman_2.7.0_amd64.AppImage.sig', '/t/x86_64-apple-darwin/release/bundle/macos/Foreman.app.tar.gz', '/t/x86_64-apple-darwin/release/bundle/macos/Foreman.app.tar.gz.sig'];
+  const { latest: m, copies } = L.manifest({ version: '2.7.0', notes: 'n', base: 'https://x.example/v/', files, read: () => ' sig \n' });
+  t('latest.json: only signed bundles, one per platform, each under its own file name', Object.keys(m.platforms).join() === 'darwin-x86_64,linux-x86_64' && m.platforms['linux-x86_64'].url === 'https://x.example/v/Foreman_2.7.0_linux-x86_64.AppImage' && m.platforms['darwin-x86_64'].url.endsWith('_darwin-x86_64.app.tar.gz') && m.platforms['darwin-x86_64'].signature === 'sig' && copies.length === 2, JSON.stringify(m));
+  t('latest.json: notes are the newest changelog section', L.changes('# C\n\n## Unreleased\n- a\n\n## 1.0.0\n- b\n') === '- a');
+}
+
+// coding folders: several of them, a scan of the drives, adding by itself, and never a removed one
+{
+  const home = path.join(tmp, 'scanhome'), dc = path.join(home, '.claude'), drive = path.join(tmp, 'scandrive');
+  fs.mkdirSync(dc, { recursive: true });
+  const repo = (...p) => { const d = path.join(...p); fs.mkdirSync(path.join(d, '.git'), { recursive: true }); fs.writeFileSync(path.join(d, 'CLAUDE.md'), `# ${path.basename(d)}\n`); return d; };
+  repo(home, 'Coding', 'shop'); repo(drive, 'Work', 'api'); repo(drive, 'Work', 'web'); repo(drive, 'lone'); repo(drive, 'Backups', 'old'); repo(drive, 'Work', 'api', 'node_modules', 'dep');
+  const e = { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, FOREMAN_SCAN_ROOTS: [home, drive].join(path.delimiter) };
+  const cli = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'folders.mjs'), ...a], { env: e, encoding: 'utf8' });
+  const cfg = () => JSON.parse(fs.readFileSync(path.join(dc, 'foreman.local.json'), 'utf8'));
+  const R = (p) => fs.realpathSync(p);
+  const found = JSON.parse(cli('scan').stdout);
+  t('folders scan: repositories on every drive, grouped by folder, backups and packages left out, nothing written', found.projects === 4 && found.folders.map((f) => `${path.basename(f.path)}:${f.count}`).join() === 'Work:2,lone:1,Coding:1' && !fs.existsSync(path.join(dc, 'foreman.local.json')), JSON.stringify(found));
+  const add = cli('add', path.join(home, 'Coding'), path.join(drive, 'Work'));
+  t('folders add: several folders, the first stays codingRoot', add.status === 0 && cfg().codingRoots.length === 2 && cfg().codingRoot === path.join(home, 'Coding'), add.stdout + add.stderr);
+  t('folders add: a path that is no folder is refused', cli('add', path.join(tmp, 'nothing-here')).status === 1 && cfg().codingRoots.length === 2);
+  const lib = (code) => spawnSync(process.execPath, ['--input-type=module', '-e', `const F = await import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'folders.mjs')).href)}); const I = await import(${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'inventory.mjs')).href)}); ${code}`], { env: e, encoding: 'utf8' });
+  const names = lib("const i = I.inventory(); console.log(JSON.stringify({ p: i.projects, dirs: i.projects.map((x) => F.projectPath(x)), files: i.entries.filter((x) => x.type === 'Project file').map((x) => x.project) }))");
+  const n = JSON.parse(names.stdout || '{}');
+  t('folders: the instructions of every folder show, and a project name leads back to its folder', n.p?.length === 3 && n.dirs.every((d) => fs.existsSync(path.join(d, '.git'))) && new Set(n.files.filter(Boolean)).size === 3, names.stdout + names.stderr);
+  t('folders auto: does nothing until a scan was used', cli('auto').stdout.trim() === 'nothing new');
+  fs.writeFileSync(path.join(dc, 'foreman.local.json'), JSON.stringify({ ...cfg(), autoScan: true }));
+  const a1 = cli('auto');
+  t('folders auto: adds the folder of a new project by itself', cfg().codingRoots.some((r) => path.basename(r) === 'lone') && !!cfg().lastScan, a1.stdout + a1.stderr);
+  cli('remove', cfg().codingRoots.find((r) => path.basename(r) === 'lone'));
+  fs.writeFileSync(path.join(dc, 'foreman.local.json'), JSON.stringify({ ...cfg(), lastScan: undefined }));
+  cli('auto');
+  t('folders auto: a removed folder stays removed', !cfg().codingRoots.some((r) => path.basename(r) === 'lone') && cfg().ignoredFolders.some((r) => path.basename(r) === 'lone'), JSON.stringify(cfg()));
+  const u = lib("F.ignoreFolders([" + JSON.stringify(path.join(drive, 'skip')) + "])");
+  repo(drive, 'skip', 'x'); repo(drive, 'cache', 'y');
+  fs.writeFileSync(path.join(dc, 'foreman.local.json'), JSON.stringify({ ...cfg(), lastScan: undefined }));
+  cli('auto');
+  t('folders: an unticked folder is never added by itself, and caches are not listed', u.status === 0 && !cfg().codingRoots.some((r) => /skip|cache/.test(r)) && JSON.parse(cli('scan').stdout).folders.every((f) => !/[\\/]cache/.test(f.path)), u.stderr + JSON.stringify(cfg()));
+  const inst = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--scan'], { env: e, encoding: 'utf8' });
+  t('from-app scan: the app gets the same list', /^@kit \{"type":"scan"/m.test(inst.stdout) && inst.stdout.includes('"added":true'), inst.stdout + inst.stderr);
+}
+
+// the app hands its TonalDepth folder to Foreman by one variable name; both sides must use it
+{
+  const rs = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'src', 'kit.rs'), 'utf8'), name = (rs.match(/\.env\("(\w*TONALDEPTH)"/) || [])[1];
+  t('foreman reads the TonalDepth folder the app sets', !!name && fs.readFileSync(path.join(KIT, 'foreman.mjs'), 'utf8').includes(`process.env.${name}`), String(name));
+}
+
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);
 else for (const r of failed) console.log(`FAIL ${r.name}${r.detail ? ` (${r.detail})` : ''}`);

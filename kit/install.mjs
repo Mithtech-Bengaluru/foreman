@@ -8,6 +8,9 @@
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
 //   node kit/install.mjs --cloud        cloud session setup script (claude.ai/code): plugin, settings, rules, skills; no machine setup
+//   node kit/install.mjs --from-app [--detect] [--update]   run by the desktop app: never asks, prints `@kit {json}` lines.
+//                                       Uses an existing kit git clone, else its own copy in ~/.foreman/kit (ADR-001)
+//   node kit/install.mjs --from-app --clean [--apply]   the app's "remove the old kit and install": clean-install.mjs, list first
 // Options: --no-tools (skip the developer tools), --no-shortcut (no Foreman shortcut), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
 //   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
@@ -25,10 +28,13 @@ import * as LS from './lib/git.mjs';
 import { helperList } from './scripts/gh-credential.mjs';
 import { makeShortcut, removeShortcut } from './lib/shortcut.mjs';
 import { migrate, unmigrate } from './lib/migrate.mjs';
+import { codingRoots, scan, pickFolders, ignoreFolders, expand } from './lib/folders.mjs';
 
 const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
 const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+// --coding-root may be given once per folder
+const allRoots = () => args.filter((a, i) => args[i - 1] === '--coding-root').map(expand);
 const quiet = has('--quiet'), dry = has('--dry-run');
 // a cloud session (claude.ai/code) is a fresh sandbox: no git aliases, credential helpers, developer tools or shortcut
 const cloud = has('--cloud') || process.env.CLAUDE_CODE_REMOTE === 'true';
@@ -47,10 +53,11 @@ function ensureLocalConfig() {
   // 2.6.0 changed two defaults that older installs wrote into the file; a value the user chose stays
   if (!cfg.defaults && cfg.minFreeGB === 60) delete cfg.minFreeGB;
   if (!cfg.defaults && cfg.maxParallel === 0) delete cfg.maxParallel;
-  const codingRoot = val('--coding-root') || cfg.codingRoot || path.dirname(REPO);
+  const given = allRoots(), had = codingRoots(cfg);
+  const roots = given.length ? given : had.length ? had : [path.dirname(REPO)], codingRoot = roots[0];
   const next = {
     _doc: 'Per-machine kit config. Never committed. Holds machine-specific names (dev sites, customer apps, production patterns).',
-    codingRoot, machine: val('--machine') || cfg.machine || os.hostname().split('.')[0].replace(/[^\w.-]/g, '-'),
+    codingRoot, codingRoots: roots, machine: val('--machine') || cfg.machine || os.hostname().split('.')[0].replace(/[^\w.-]/g, '-'),
     maxParallel: cfg.maxParallel ?? 3, heavySlots: cfg.heavySlots ?? 2, minFreeGB: cfg.minFreeGB ?? 30, leanWorkers: cfg.leanWorkers ?? true, modelRemap: cfg.modelRemap || {}, models: cfg.models || {},
     defaults: '2.6.0', kitPath: REPO, os: process.platform, claudeDir: CLAUDE_DIR,
     devSites: cfg.devSites || [], devNamespaces: cfg.devNamespaces || [], localDatabases: cfg.localDatabases || [], customerApps: cfg.customerApps || {}, prodPatterns: cfg.prodPatterns || [],
@@ -58,8 +65,13 @@ function ensureLocalConfig() {
     benchPath: cfg.benchPath || null, allowFable: cfg.allowFable ?? false,
     // --shared-root auto (or no value ever set): use <Syncthing "default" folder>/0000.codesync
     sharedRoot: val('--shared-root') === 'auto' ? undefined : val('--shared-root') || cfg.sharedRoot || undefined,
-    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'tools', 'toolsExclude', 'health', 'minimax']),
+    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'tools', 'toolsExclude', 'autoScan', 'lastScan', 'ignoredFolders', 'health', 'minimax']),
   };
+  // the app passes --auto-scan when the user chose folders from a scan: later scans add new projects by themselves
+  if (has('--auto-scan')) { next.autoScan = true; next.lastScan = new Date().toISOString(); }
+  // --ignore-folder: found by a scan and not ticked
+  const not = args.filter((a, i) => args[i - 1] === '--ignore-folder').map(expand);
+  if (not.length) next.ignoredFolders = [...new Set([...(next.ignoredFolders || []), ...not])];
   if (!dry) { if (!exists(LOCAL_CFG)) recordCreated(LOCAL_CFG); saveLocalConfig(next); }
   return next;
 }
@@ -177,11 +189,12 @@ function busyWhy(f) {
 }
 const rel = (from, to) => path.relative(from, to).split(path.sep).join('/');
 function updateProjects() {
-  const root = val('--coding-root') || localConfig().codingRoot;
-  if (!root || !exists(root)) return ['FAIL coding root not set or not mounted (--coding-root <dir>)'];
+  const roots = (allRoots().length ? allRoots() : codingRoots()).filter(exists);
+  if (!roots.length) return ['FAIL coding folder not set or not mounted (--coding-root <dir>)'];
+  const root = roots[0];
   const adopt = new Set(args.filter((a, k) => args[k - 1] === '--adopt').map((a) => path.resolve(a)));
   const n = { updated: [], current: 0, old: [], other: 0, busy: [] };
-  for (const f of projectMds(root)) {
+  for (const f of [...new Set(roots.flatMap(projectMds))]) {
     const why = busyWhy(f);
     if (why) { n.busy.push(`${rel(root, f)} (${why})`); continue; }
     const cur = readText(f);
@@ -387,9 +400,138 @@ function shortcut(cfg) {
   try { return `Foreman shortcut: ${makeShortcut({ home: HOME, kit: KIT })} (double-click it to open Foreman)`; } catch (e) { return `Foreman shortcut: not made (${e.message})`; }
 }
 
+// ---------- desktop app (app/, ADR-001) ----------
+// The app runs this from its bundled kit. A git clone on this computer wins; else the bundle is copied to
+// ~/.foreman/kit, which only the app writes. Progress goes out as `@kit {json}` lines.
+const APP_KIT = path.join(HOME, '.foreman', 'kit');
+const APP_FILES = ['kit', '.claude-plugin', 'RULES.md', 'CHANGELOG.md'];
+const emit = (o) => console.log(`@kit ${JSON.stringify(o)}`);
+// one folder can have two names (a linked home folder), and the running script's is the resolved one
+const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const sameDir = (a, b) => real(a) === real(b);
+const versionIn = (dir) => readText(path.join(dir, 'kit', 'VERSION')).trim();
+function findClone() {
+  for (const d of [localConfig().kitPath, path.join(HOME, 'mithtech-kit'), path.join(HOME, 'foreman')]) {
+    if (d && !sameDir(d, APP_KIT) && exists(path.join(d, '.git')) && exists(path.join(d, 'kit', 'install.mjs'))) return path.resolve(d);
+  }
+  return null;
+}
+function detect() {
+  const clone = findClone(), cfg = localConfig(), dir = clone || APP_KIT;
+  const node = run('node', ['--version']);
+  return {
+    kitDir: dir, clone: !!clone, version: versionIn(dir) || null, bundledVersion: kitVersion(),
+    codingRoots: codingRoots(cfg).length ? codingRoots(cfg) : [path.join(HOME, 'Coding')].filter(exists), node: node.code === 0 ? node.out : null,
+    installed: !!versionIn(dir) && !!cfg.kitPath && sameDir(cfg.kitPath, dir),
+  };
+}
+// Replace the app's own copy of the kit. The old one stays as kit.prev until the next update.
+function copyKit() {
+  if (sameDir(REPO, APP_KIT)) return;
+  if (exists(path.join(APP_KIT, '.git'))) throw new Error(`${APP_KIT} is a git clone; the app does not replace it`);
+  if (versionIn(APP_KIT) === kitVersion()) return;
+  const next = `${APP_KIT}.new`, prev = `${APP_KIT}.prev`;
+  fs.rmSync(next, { recursive: true, force: true });
+  fs.mkdirSync(next, { recursive: true });
+  for (const f of APP_FILES) if (exists(path.join(REPO, f))) fs.cpSync(path.join(REPO, f), path.join(next, f), { recursive: true });
+  if (exists(APP_KIT)) { fs.rmSync(prev, { recursive: true, force: true }); fs.renameSync(APP_KIT, prev); }
+  fs.renameSync(next, APP_KIT);
+}
+const firstLine = (s) => (String(s || '').split('\n').find((l) => l.trim()) || '').slice(0, 240);
+function step(id, work, bad = () => false) {
+  emit({ type: 'step', id, status: 'running' });
+  try {
+    const text = work();
+    const failed = bad(text);
+    emit({ type: 'step', id, status: failed ? 'failed' : 'done', detail: firstLine(text) });
+    return !failed;
+  } catch (e) { emit({ type: 'step', id, status: 'failed', detail: firstLine(e.message) }); return false; }
+}
+const accountLines = (dir) => {
+  const shown = dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir).split(path.sep).join('/')}` : dir.replace(/\\/g, '/');
+  return ['Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
+};
+// Runs the kit folder's own installer, so the plugin points at that folder.
+function handOver(dir) {
+  const script = path.join(dir, 'kit', 'install.mjs'), pass = readText(script).includes('--from-app');
+  if (pass) return spawnSync(process.execPath, [script, ...args.filter((a) => !['--clean', '--apply'].includes(a))], { stdio: 'inherit' }).status ?? 1;
+  // an older clone: one step, its plain output
+  // it knows one coding folder only: the first
+  const keep = [...args.filter((a) => ['--update', '--no-tools'].includes(a)), ...(val('--coding-root') ? ['--coding-root', val('--coding-root')] : [])];
+  const ok = step('install', () => {
+    const r = run(process.execPath, [script, ...keep, '--no-shortcut'], { timeout: 1800000 });
+    if (r.code !== 0) throw new Error(r.out.split('\n').find((l) => l.startsWith('FAIL')) || r.err || r.out);
+    return `installed from ${dir}`;
+  });
+  if (ok) emit({ type: 'account', lines: accountLines(dir) });
+  emit({ type: 'done', ok, kit: dir });
+  return ok ? 0 : 1;
+}
+// The old kit goes and Foreman is cloned by clean-install.mjs (KA-14). Without --apply it only lists. The app's
+// "Remove and install" button is the yes that the script asks for.
+// why clean-install.mjs stopped: "STOP: <why>", or "STOP, nothing was changed:" and one "- <why>" per line
+const stopReasons = (text) => {
+  const lines = text.split('\n'), i = lines.findIndex((l) => /^STOP[,:]/.test(l));
+  if (i < 0) return [];
+  const list = lines.slice(i + 1).filter((l) => /^\s*- /.test(l)).map((l) => l.replace(/^\s*- /, ''));
+  return list.length ? list : [lines[i].replace(/^STOP[,:]\s*/, '')];
+};
+function cleanOld() {
+  const target = path.join(HOME, 'mithtech-kit');
+  const a = [path.join(KIT, 'scripts', 'clean-install.mjs'), '--dir', target, ...(val('--repo') ? ['--repo', val('--repo')] : []), ...(has('--no-tools') ? ['--no-tools'] : [])];
+  const go = (more, input) => spawnSync(process.execPath, [...a, ...more], { encoding: 'utf8', input, timeout: 1800000, maxBuffer: 64 << 20 });
+  if (!has('--apply')) {
+    const r = go([]);
+    const text = `${r.stdout || ''}${r.stderr || ''}`.replace(/ To do it: node \S+ --apply/, '').trim(), ok = r.status === 0;
+    // the reason is the last thing the script prints: the app shows it first
+    emit({ type: 'clean-list', ok, stop: ok ? [] : stopReasons(text).length ? stopReasons(text) : [text.split('\n').at(-1)], text });
+    return false;
+  }
+  return step('clean', () => {
+    const r = go(['--apply'], 'yes\n');
+    if (r.status !== 0) { console.log(`${r.stdout}${r.stderr}`); throw new Error(`${r.stderr}`.trim() || `${r.stdout}`.trim().split('\n').at(-1)); }
+    return `Foreman is in ${target}`;
+  });
+}
+function fromApp() {
+  if (has('--detect')) { emit({ type: 'detect', ...detect() }); return 0; }
+  if (has('--scan')) { emit({ type: 'scan', ...scan() }); return 0; }
+  if (has('--pick')) { emit({ type: 'pick', folders: pickFolders() }); return 0; }
+  if (has('--clean')) {
+    const ok = cleanOld();
+    if (!has('--apply')) return 0;
+    if (!ok) { emit({ type: 'done', ok: false, kit: path.join(HOME, 'mithtech-kit') }); return 1; }
+  }
+  const clone = findClone(), dir = clone || APP_KIT;
+  if (!clone && !sameDir(REPO, APP_KIT)) {
+    if (!step('copy', () => { copyKit(); return `kit v${kitVersion()} in ${APP_KIT}`; })) { emit({ type: 'done', ok: false, kit: dir }); return 1; }
+  }
+  if (!sameDir(dir, REPO)) {
+    // never twice: a second hand-over would mean the two folders only look different
+    if (process.env.FOREMAN_FROM_APP_HANDOVER) { emit({ type: 'done', ok: false, kit: dir }); console.log(`FAIL the kit in ${dir} is not the one that runs`); return 1; }
+    process.env.FOREMAN_FROM_APP_HANDOVER = '1';
+    return handOver(dir);
+  }
+  if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
+  let cfg;
+  const results = [
+    step('plugin', () => { cfg = ensureLocalConfig(); return installPlugin(has('--update')); }),
+    step('permissions', mergeSettings),
+    step('rules', () => `${writeGlobalMd()}; ${machineSetup(cfg || localConfig())}`),
+  ];
+  // as on the command line, a failed skill sync or tool never fails the kit install
+  step('skills', skillSync, (t) => /sync problem/.test(t));
+  step('tools', devTools, (t) => /^FAILED/m.test(t));
+  const ok = results.every(Boolean);
+  if (ok) emit({ type: 'account', lines: accountLines(dir) });
+  emit({ type: 'done', ok, kit: dir });
+  return ok ? 0 : 1;
+}
+
 // ---------- main ----------
 const nodeMajor = Number(process.versions.node.split('.')[0]);
 if (nodeMajor < 20) { console.error(`Node ${process.versions.node} is too old; install Node 20 or newer.`); process.exit(1); }
+if (has('--from-app')) process.exit(fromApp());
 if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
 
 let out = [];

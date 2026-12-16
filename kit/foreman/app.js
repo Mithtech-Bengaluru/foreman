@@ -94,6 +94,27 @@ function script(s, box) {
 }
 
 // ---------- screens ----------
+// Work: where the projects are. Folders are picked with the system's dialog, or found by a scan of every local drive.
+function foldersCard() {
+  const c = card('Coding folders'), list = el('div'), found = el('div', 'stack'), bar = el('div', 'btns');
+  const again = () => { S.wfresh = 1; load(true).then(draw, (e) => say(e.message)); };
+  const add = async (paths, scanned, ignore) => { if (!paths.length && !ignore?.length) return; await send('addFolders', { paths, scanned, ignore }); say(`Added ${plural(paths.length, 'folder')}.`); again(); };
+  get('folders').then(({ folders, auto }) => {
+    for (const f of folders) list.append(line(f.path, f.there ? plural(f.projects, 'project') : 'Not there now (is the drive plugged in?)', btn('Remove', async () => { await send('removeFolder', { path: f.path }); again(); })));
+    if (!folders.length) list.append(el('p', 'sub', 'No coding folder yet. Add one, or scan this computer.'));
+    const [al, ai] = check('Add new projects by itself', auto, 'Once a day, after a scan. A removed folder stays removed.'); ai.onchange = () => send('autoScan', { on: ai.checked }).catch((x) => say(x.message));
+    c.append(al);
+  }, (e) => list.append(el('p', 'sub', e.message)));
+  bar.append(btn('Add coding folders', async () => add((await send('pickFolders')).paths, false)), btn('Scan this computer', async () => {
+    found.replaceChildren(el('p', 'sub', 'Scanning every local drive. This can take a minute or two…'));
+    const r = await send('scanFolders'), fresh = r.folders.filter((f) => !f.added), boxes = fresh.map((f) => [f, ...check(f.path, true, `${plural(f.count, 'project')}: ${f.names.join(', ')}`)]);
+    found.replaceChildren(el('p', 'sub', `${plural(r.projects, 'project')} on ${plural(r.drives.length, 'drive')}${r.complete ? '' : ' (stopped after three minutes)'}. ${fresh.length ? 'Tick the folders to add.' : 'Nothing new.'}`), ...boxes.map(([, label]) => label));
+    if (fresh.length) found.append(btn('Add ticked folders', () => add(boxes.filter(([, , input]) => input.checked).map(([f]) => f.path), true, boxes.filter(([, , input]) => !input.checked).map(([f]) => f.path)), true));
+  }));
+  c.append(list, bar, found);
+  return c;
+}
+
 const V = {
   home(m) {
     const all = L.entries.filter(mine), pr = P.items.filter((p) => all.some((e) => e.id === p.id));
@@ -109,7 +130,7 @@ const V = {
 
   work(m) {
     m.append(title('Work', 'What is going on and what waits in every project, with the kit or without it. Newest first.'));
-    const box = el('div', 'stack'); m.append(box);
+    const box = el('div', 'stack'), both = el('div', 'stack'); both.append(foldersCard(), box); m.append(both);
     wait(box, get('work', S.wfresh ? { fresh: 1 } : {}), (d) => {
       S.wfresh = 0;
       const work = (p) => p.changed + p.unpushed + p.stashes + p.worktrees.length + p.unmerged.length, when = (p) => Math.max(Date.parse(p.last?.at || 0) || 0, ...p.sessions.map((x) => Date.parse(x.at)));

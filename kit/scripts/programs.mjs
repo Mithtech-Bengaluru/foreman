@@ -7,11 +7,13 @@
 //   node kit/scripts/programs.mjs release <resource> | --program <slug>  free one, or all of a program's
 //   node kit/scripts/programs.mjs done <slug>                            finish a program and free its resources
 //   node kit/scripts/programs.mjs owner <resource>                       print the owning program (exit 1 if none)
-//   node kit/scripts/programs.mjs pending                                open approvals and questions in every program
+//   node kit/scripts/programs.mjs pending [--json]                       open approvals and questions in every program
+//                                                                       --json adds the last full gate of each (the desktop app)
 // Shared resources: a shared site or stack, a design system, a production site, a contract file. Name them
 // plainly, for example `site:framith-final.localhost`, `repo:tonaldepth`, `prod:<site>`.
 import path from 'node:path';
 import { today } from '../lib/common.mjs';
+import { history } from '../lib/runs.mjs';
 import { REG, load, save, active, pending } from '../lib/programs.mjs';
 
 export { REG };
@@ -59,6 +61,10 @@ if (cmd === 'list' || !cmd) {
   const own = r.resources[arg];
   if (!own) process.exit(1);
   console.log(own);
+} else if (cmd === 'pending' && arg === '--json') {
+  const runs = history(400).filter((x) => x.kind === 'Full gate');
+  const gate = (repo) => { const last = runs.find((x) => x.project === path.basename(repo)); return last ? (last.ok ? 'passed' : 'failed') : null; };
+  console.log(JSON.stringify({ programs: pending(r).map((p) => ({ ...p, gate: gate(p.repo) })) }));
 } else if (cmd === 'pending') {
   console.log('| Program | Waiting for approval | Open questions | Review |\n|---|---|---|---|');
   for (const p of pending(r)) console.log(`| ${p.slug} | ${p.waiting.join(', ') || '-'} | ${p.questions} | cd ${p.repo} && node <kit>/review.mjs ${p.slug} |`);
