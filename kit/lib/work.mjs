@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { CLAUDE_DIR, HOME, exists, readText, localConfig } from './common.mjs';
 import { liveRoots, projectDirs, projectName } from './folders.mjs';
+import { stackSkill } from './reads.mjs';
 import { pending } from './programs.mjs';
 
 const gitA = (cwd, ...a) => new Promise((ok) => execFile('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 20000, windowsHide: true, maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } }, (e, out) => ok(e ? '' : out.trim())));
@@ -59,7 +60,7 @@ export async function project(dir, { sess = [], progs = [], roots = [] } = {}) {
   if (mergedL.length) cl.push(`${mergedL.length} merged branch${mergedL.length > 1 ? 'es' : ''}`);
   const [at, ...sub] = (log || '').split('\t');
   return {
-    name, place, path: dir, inRoot,
+    name, place, path: dir, inRoot, stack: { 'frappe-dev': 'Frappe', 'medusa-dev': 'Medusa', 'nextjs-js': 'Next.js', 'rust-dev': 'Rust' }[stackSkill(dir)] || 'Other',
     kit: exists(path.join(dir, 'STATUS.md')) || exists(path.join(dir, '.claude', 'gate')),
     branch: branch || '(no branch)', changed: lines(status).length, unpushed: Number(up || 0), noRemote: !remotes, stashes: lines(stash).length,
     worktrees: trees, unmerged: lines(unmerged).filter((b) => !skip(b)), merged: mergedL,

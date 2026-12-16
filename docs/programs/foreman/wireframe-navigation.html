@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman wireframe: navigation, shortcuts, all screens</title>
+<style>
+:root{color-scheme:light dark;--bg:#f1f1f1;--card:#fff;--line:#a0a0a0;--soft:#e2e2e2;--fill:#d2d2d2;--ink:#222;--dim:#606060}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--card:#212121;--line:#5c5c5c;--soft:#2e2e2e;--fill:#3f3f3f;--ink:#ececec;--dim:#a6a6a6}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit;color:inherit}
+button,select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:5px 11px;min-height:32px;cursor:pointer}
+button.on,button.main{background:var(--fill);font-weight:600}
+input[type=text],input[type=search]{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:5px 10px;min-height:32px}
+:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--dim)}
+.review{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:6px 12px;border-bottom:1px dashed var(--line);color:var(--dim)}
+.app{display:grid;grid-template-columns:168px minmax(0,1fr);min-height:calc(100vh - 46px)}
+nav{display:flex;flex-direction:column;gap:3px;padding:12px;border-right:1px solid var(--line)}
+nav button{display:flex;justify-content:space-between;align-items:center;border-color:transparent;background:none;text-align:left}
+nav button.on{background:var(--fill)}
+nav .grow{flex:1}nav h3{font-size:11px;text-transform:uppercase;color:var(--dim);margin:12px 6px 2px}
+header{display:flex;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header .go{flex:1;min-width:180px;display:flex;justify-content:space-between;color:var(--dim)}
+.crumb{font-weight:600}
+main{padding:14px;display:grid;gap:10px;align-content:start}
+h1{font-size:19px;margin:0}h2{font-size:14px;margin:0 0 4px}
+p{margin:0;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.line{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:7px 6px;border-top:1px solid var(--soft);flex-wrap:wrap}
+.line small{display:block;color:var(--dim)}
+.line[tabindex]{cursor:pointer}.line.sel{background:var(--soft);box-shadow:inset 3px 0 0 var(--ink)}
+.tag{font-size:12px;background:var(--fill);border-radius:99px;padding:1px 8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.text{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px;font:12px ui-monospace,monospace;white-space:pre-wrap;min-height:90px}
+.bar{height:9px;background:var(--fill);border-radius:4px}
+.hint{display:flex;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:12px;border-top:1px solid var(--line);padding-top:8px}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:start center;padding:6vh 14px;z-index:5}
+.box{width:min(820px,100%);height:min(540px,86vh);background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;grid-template:auto 1fr/180px minmax(0,1fr);overflow:hidden}
+.box>.top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line)}
+.side{display:flex;flex-direction:column;gap:3px;padding:8px;border-right:1px solid var(--line);overflow:auto}.side button{text-align:left;border-color:transparent}
+.body{padding:12px;overflow:auto;display:grid;gap:8px;align-content:start}
+.pal{width:min(620px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.pal input{width:100%}.pal .line{cursor:pointer}
+.toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;display:flex;gap:12px;align-items:center;z-index:9}
+.win{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:14px;display:grid;gap:8px;max-width:640px}
+@media(max-width:820px){.app{grid-template-columns:1fr}nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line)}nav h3,nav .grow{display:none}.split{grid-template-columns:1fr}.box{grid-template-columns:120px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="review"><b>Handover note for the next developer (2026-12-16):</b> the owner approved this drawing in the shell session and it is built (commits 1ed4568, c51b612, not merged). The "Where does it go?" guide for Instructions, asked for later, is a proposal only: not drawn, not approved, not built. Its order: docs/programs/kit-rules-review/sorting.md, "Places".</div>
+<div class="review">Wireframe, clickable. <b>Keys work.</b> Press <kbd>?</kbd> for all of them. App-only windows: <button data-w="first">First run</button><button data-w="tray">Tray menu</button><button data-w="update">Update prompt</button></div>
+<div class="app">
+<nav id="nav" aria-label="Main"></nav>
+<div>
+<header><button id="back" title="Back (Esc)">‹ Back</button><span class="crumb" id="crumb"></span><button class="go" id="goto"><span>Go to anything, or run a command</span><kbd>⌘K</kbd></button><button id="refresh">Refresh <kbd>R</kbd></button><button id="help">?</button></header>
+<main id="main"></main>
+</div>
+</div>
+<div class="modal" id="modal" hidden></div>
+<div class="toast" id="toast" hidden><span></span><button id="undo">Undo <kbd>Z</kbd></button></div>
+<script>
+'use strict';
+const $=i=>document.getElementById(i);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const add=(p,...k)=>{p.append(...k.filter(Boolean));return p};
+const btn=(x,f,c)=>{const b=el('button',c,x);b.type='button';b.onclick=e=>{e.stopPropagation();(f||(()=>say(x+': done')))(e)};return b};
+const tag=x=>el('span','tag',x);
+const line=(t,s,...x)=>add(el('div','line'),add(el('div'),el('b','',t),s?el('small','',s):null),add(el('div','row'),...x));
+const card=(t,...k)=>add(el('section','card'),t?el('h2','',t):null,...k);
+const two=(...k)=>add(el('div','two'),...k);
+const row=(...k)=>add(el('div','row'),...k);
+const note=t=>el('p','',t);
+const text=t=>el('div','text',t);
+const sel=(label,...o)=>{const s=el('select');s.setAttribute('aria-label',label);o.forEach(x=>s.append(el('option','',x)));return s};
+const find=t=>{const i=el('input');i.type='search';i.className='find';i.placeholder=t+'  ( / )';i.setAttribute('aria-label',t);return i};
+const tick=(t,on)=>{const l=el('label','row'),i=el('input');i.type='checkbox';i.checked=!!on;return add(l,i,el('span','',t))};
+const S={screen:'Inbox',proj:null,tab:'Overview',set:'Folders',ib:'All',pf:'Active',drive:'All drives',stack:'All stacks',view:'List',src:'Kit',iv:'All',num:'Time and tokens',at:0,pins:['shop-backend'],trail:[]};
+const chips=(items,key)=>row(...items.map(i=>btn(i,()=>{S[key]=i;S.at=0;draw()},S[key]===i?'on':'')));
+const P=[['shop-backend','bay','Frappe',['2 changed','1 not pushed'],'today'],['billing-app','Extreme','Frappe',['1 worktree'],'2 days ago'],['website','bay','Next.js',['5 changed'],'5 days ago'],['voigen','Extreme','Rust',[],'12 days ago'],['old-pos','Internal','Other',[],'90 days ago']];
+let inbox=[
+['Approvals','Approve wireframe: kit-app shell','kit-app · program review','Approve','G2, 4 pages. Changes: first run, main window, tray, update.'],
+['Approvals','Approve plan: returns module','shop-backend · program review','Approve','G1 pack and build plan. Token estimate 300k.'],
+['Questions','Which drive holds the bench?','shop-backend · asked today','Answer','The session waits for this before it migrates.'],
+['Broken','Full gate failed','shop-backend · today 15:40','Run again','3 tests failed. First: test_coupon_expiry.'],
+['Broken','Folder not there','/Volumes/Extreme/Clients · drive not plugged in','Remove','The folder stays in the list until you remove it.'],
+['Ideas','Run tests for the changed module only','from Time and tokens','Accept','Helps: 6 min a run. Slows: nothing seen.'],
+['Lessons','FG03 becomes a path rule','all Frappe projects','Accept','Looked up 40 times in 60 days.'],
+['Fixes','2 repeats of a kit rule','2 memory files','Preview','Both lines say what rule E07 says.']];
+const SCREENS=['Inbox','Projects','Instructions','Numbers'];
+const SETS=['Folders','AI and models','Tools','Extensions','Kit and upkeep','App','Workflow','Shortcuts'];
+const KEYS=[['1 to 4','Inbox, Projects, Instructions, Numbers'],['⌘K or Ctrl K','Go to anything, run a command'],[',','Settings'],['/','Search this screen'],['↑ ↓ or J K','Move in a list'],['Enter','Open the chosen item'],['A','Accept or approve'],['X','Not now'],['P','Pin a project'],['E','Edit the chosen instruction'],['[ and ]','Previous and next tab'],['R','Refresh'],['Z','Undo the last change'],['Esc','Close, or go back'],['?','This list']];
+
+function go(screen,proj,tab){S.trail.push([S.screen,S.proj,S.tab]);S.screen=screen;S.proj=proj||null;S.tab=tab||'Overview';S.at=0;closeModal();draw()}
+function back(){if(!$('modal').hidden)return closeModal();const t=S.trail.pop();if(t){[S.screen,S.proj,S.tab]=t;S.at=0;draw()}}
+function say(t){$('toast').firstElementChild.textContent=t;$('toast').hidden=false;clearTimeout(say.t);say.t=setTimeout(()=>{$('toast').hidden=true},4000)}
+const pick=(l,i)=>{l.tabIndex=0;if(i===S.at)l.classList.add('sel');l.onclick=()=>{S.at=i;draw()};return l};
+const hint=(...p)=>add(el('div','hint'),...p.map(([k,t])=>add(el('span'),el('kbd','',k),document.createTextNode(' '+t))));
+
+const V={
+Inbox(m){
+ const items=inbox.filter(i=>S.ib==='All'||i[0]===S.ib);S.at=Math.min(S.at,Math.max(0,items.length-1));
+ add(m,add(el('div','row between'),el('h1','','Waits for you'),btn('Do all of this kind (preview first)')),chips(['All','Approvals','Questions','Broken','Ideas','Lessons','Fixes'],'ib'));
+ const list=card('');items.forEach((i,n)=>list.append(pick(line(i[1],`${i[0]} · ${i[2]}`),n)));
+ const c=items[S.at];
+ const side=c?card(c[1],note(c[2]),text(c[4]),row(btn(c[3]+'  (A)',()=>done(c),'main'),btn('Not now  (X)',()=>done(c,true)),btn('Open the project',()=>go('Projects',P[0])))):card('',note('Nothing waits for you. Carry on below.'));
+ add(m,add(el('div','split'),list,side),card('Carry on',line('shop-backend','Last session: coupons module · today',btn('Open project',()=>go('Projects',P[0]),'main')),line('voigen','Last session: updater test · 2 days ago',btn('Open project',()=>go('Projects',P[3])))),
+  hint(['↑↓','move'],['A','accept'],['X','not now'],['Enter','open project']));
+},
+Projects(m){
+ if(S.proj)return projectPage(m,S.proj);
+ add(m,add(el('div','row between'),el('h1','','Projects'),row(btn('Coding folders',()=>openSet('Folders')),btn('Scan this computer'))),
+  note('344 projects in 15 coding folders.'),
+  chips(['Active','Pinned','Waits for me','Unsaved or unpushed','Needs cleanup','Kit projects','All'],'pf'),
+  row(sel('Drive','All drives','Internal','bay','Extreme'),sel('Stack','All stacks','Frappe','Next.js','Rust','Other'),sel('Sort','Newest first','Most open work','Waits for me first','Name'),find('Find a project'),chips(['List','Cards'],'view')));
+ const ok=p=>({Active:p[0]!=='old-pos',Pinned:S.pins.includes(p[0]),'Waits for me':p[0]==='shop-backend','Unsaved or unpushed':/changed|pushed/.test(p[3].join()),'Needs cleanup':p[0]==='billing-app','Kit projects':p[2]!=='Other',All:true})[S.pf];
+ const l=P.filter(ok).sort((a,b)=>S.pins.includes(b[0])-S.pins.includes(a[0]));S.at=Math.min(S.at,Math.max(0,l.length-1));
+ const box=S.view==='Cards'?el('div','two'):card('');
+ l.forEach((p,n)=>{const x=line((S.pins.includes(p[0])?'★ ':'')+p[0],`${p[2]} · ${p[1]} · ${p[4]}`,...p[3].map(tag),btn('Pin',()=>pin(p)),btn('Hide'),btn('Open',()=>go('Projects',p),'main'));box.append(S.view==='Cards'?card('',pick(x,n)):pick(x,n))});
+ add(m,box,l.length?null:note('No project here. Choose "All".'),btn('Show 210 quiet projects: nothing open, no work for 30 days'),hint(['↑↓','move'],['Enter','open'],['P','pin'],['/','find']));
+},
+Instructions(m){
+ add(m,add(el('div','row between'),el('h1','','Instructions'),row(btn('What Claude reads here',()=>reads()),btn('Add a rule','',)),),
+  chips(['Kit','This computer','Projects'],'src'),chips(['All','Problems','Hooks and blockers','Memories','Lessons'],'iv'));
+ if(S.iv==='Hooks and blockers')return add(m,two(card('Problems in hooks and blockers',line('A hook runs twice','settings.json and the plugin',btn('Fix')),line('An ask you always answer yes','git push to a fork',btn('Review'))),card('Try a command',row(find('Type a command'),btn('Check')),text('git push --force origin main\nBlocked: rule E07.'))),card('Hooks that run',line('PreToolUse · guard.mjs','Every command',btn('Open')),line('SessionStart · session-start.mjs','Every session',btn('Open'))));
+ if(S.iv==='Memories')return add(m,card('Near copies of one memory',line('"Deploy needs a fresh gate pass"','shop-backend, billing-app',btn('Keep the newest'))),card('Memories by project',line('shop-backend','12 files',btn('Open')),line('website','4 files',btn('Open'))));
+ if(S.iv==='Lessons')return add(m,card('Sort the lessons',line('FG03 · looked up 40 times','Make it a path rule',btn('Accept')),line('RG07 · looked up 0 times','Retire it',btn('Accept'))),card('All lessons',line('160 lessons in 9 stacks','',btn('Open'))));
+ const rows=S.iv==='Problems'?[['shop-backend/CLAUDE.md','Too long · 1,400 words'],['memory: deploy.md','Says the same as rule E07'],['CLAUDE.md','May contradict rule E32']]:S.src==='Kit'?[['E06 Run targeted tests as you work','Rule · Done and reporting'],['E07 Never force-push','Rule · Git · safety'],['orchestrate','Skill'],['guard.mjs','Hook']]:S.src==='This computer'?[['CLAUDE.md','Your own instructions'],['deploy.md','Memory'],['concise','Output style'],['context7','MCP server']]:[['shop-backend/CLAUDE.md','Project file · Too long'],['billing-app/.claude/gate','Test gate'],['website/STATUS.md','Status']];
+ S.at=Math.min(S.at,rows.length-1);
+ const list=card('');rows.forEach((r,n)=>list.append(pick(line(r[0],r[1]),n)));
+ const c=rows[S.at];
+ add(m,row(sel('Group by','Group by type','By category','By topic','By project','By problem'),sel('When Claude reads it','Any time','Every session','In that project','When needed','Enforced, not read','Work notes'),find('Search instructions'),tick('Has a problem'),tick('Changed lately'),btn('Clear filters')),
+  add(el('div','split'),list,card(c[0],note(c[1]),text('The text of the chosen instruction.\nMarked blocks made by the kit are read only.'),row(btn('Edit  (E)',null,'main'),btn('Fix (preview first)'),btn('Move'),btn('Retire'),btn('Open file'),btn('Open folder'),btn('Copy path'),btn('Ask Claude')))),
+  hint(['↑↓','move'],['E','edit'],['Z','undo'],['/','search']));
+},
+Numbers(m){
+ add(m,add(el('div','row between'),el('h1','','Numbers'),row(sel('Project','All projects','shop-backend','website'),sel('Period','Last 30 days','Last 14 days','Last 90 days'))),chips(['Time and tokens','Use','Guard','Test runs','This computer'],'num'));
+ const bar=(t,w,v)=>line(t,v,(()=>{const b=el('div','bar');b.style.width=w+'px';return b})());
+ const N={
+ 'Time and tokens':[card('Time by kind of run',bar('Frappe migrate',160,'14 h, 3 failed'),bar('Full gate',110,'9 h'),bar('Rust build',60,'4 h')),card('Waiting for you',bar('Approvals',120,'11 h'),bar('Questions',40,'3 h')),card('Tokens per day',bar('Today',90,'210k'),bar('Yesterday',140,'330k')),card('Cost per day',bar('Today',60,'$ 4.20'))],
+ Use:[card('Skills, commands, agents, MCP servers',line('orchestrate','41 uses'),line('tidy','0 uses in 60 days',btn('Remove'))),card('Read at session start',line('2,900 tokens','6 files',btn('Show',()=>reads()))),card('Before and after a change',sel('Change','Shorter global rules, 12 Dec'),line('Tokens per task','-8%')),card('Questions and waits',line('31 questions','median wait 4 min'))],
+ Guard:[card('What it stopped',line('Reading a secret file','51 times'),line('Force push','2 times')),card('What it asked',line('Production data change','7 times, 7 yes'))],
+ 'Test runs':[card('Last runs',line('Gate: mithtech-kit','Passed, 140 s',btn('Output')),line('Changed tests: shop-backend','Failed, 38 s',btn('Output'))),card('Running now',line('1 of 2 heavy slots','shell-linux'))],
+ 'This computer':[card('Now',line('Memory','50% free',btn('Check')),line('Disk','140 GB free'),line('Load','2.1 on 8 cores'))]};
+ add(m,two(...N[S.num]),hint(['[ ]','tabs']));
+}};
+
+const PTABS=['Overview','Instructions','Claude reads','Scripts','Sessions','Numbers','Clean up'];
+function projectPage(m,p){
+ add(m,add(el('div','row between'),row(el('h1','',p[0]),tag(p[2]),tag(p[1])),row(btn('Pin  (P)',()=>pin(p)),btn('Open folder'),btn('Run gate',null,'main'))),row(...PTABS.map(t=>btn(t,()=>{S.tab=t;draw()},S.tab===t?'on':''))));
+ const T={
+ Overview:[two(card('Now and next',line('Now','Coupons module built'),line('Next','Owner approves the wireframe')),card('Waits for you',line('1 approval','returns module',btn('Review',()=>{S.ib='Approvals';go('Inbox')},'main')),line('1 question','Which drive holds the bench?',btn('Answer',()=>{S.ib='Questions';go('Inbox')}))),card('Branch and work',line('Branch main',p[3].join(', ')||'clean'),line('Worktrees','1 finished',btn('Clean up',()=>{S.tab='Clean up';draw()})),line('Unmerged branches','0'),line('Stashes','0')),card('Checks',line('Full gate','Passed today, 140 s',btn('Run')),line('Lines you changed','2 findings',btn('Show'))))],
+ Instructions:[card('In this project',line('CLAUDE.md','Project file · 1,400 words · too long',btn('Open')),line('.claude/rules/api.md','Path rule',btn('Open')),line('.claude/gate','Test gate',btn('Open')),line('STATUS.md','Status',btn('Open'))),btn('Add an instruction')],
+ 'Claude reads':[row(sel('Task','Bug fix','Screen change','Frappe feature','Money or data','Push to main')),card('Read at the start',line('Kit global rules','1,900 tokens'),line('CLAUDE.md','600 tokens'),line('STATUS.md, first 40 lines','250 tokens')),card('Read for this task',line('frappe-dev skill','1,100 tokens'),line('Path rule api.md','when a file matches',btn('Try a path')))],
+ Scripts:[two(card('Test',line('Run the gate','Every test',btn('Run')),line('Test changed files','Only what you changed',btn('Run')),line('Check types','TypeScript',btn('Run')),line('Compare a screen','Light, dark, phone',btn('Run'))),card('Find',line('Look at changed lines','Secrets and mistakes',btn('Run')),line('Find duplicates','Fields and models',btn('Run')),line('Sync a dev site','Changed documents only',btn('Run')),line('Site changes in no app','Custom fields and scripts',btn('Run')))),card('Result',text('Output of the last script, with Stop while it runs.'))],
+ Sessions:[card('Recent sessions',line('Coupons module','"add the expiry check" · today',btn('Open folder')),line('Returns plan','3 days ago',btn('Open folder')))],
+ Numbers:[two(card('Time',line('This month','6 h of runs')),card('Tokens',line('This month','1.4M written')))],
+ 'Clean up':[card('Can go',tick('2 merged branches',true),tick('1 finished worktree',true),tick('Build folders, 3.2 GB',true),row(btn('Remove ticked',null,'main'),btn('Cancel'))),card('Stays until you decide',line('1 branch without a commit','may be work not started'),line('Old handoff files','2',btn('Look')))]};
+ add(m,...T[S.tab],hint(['[ ]','tabs'],['Esc','back to the list']));
+}
+function reads(){sheet('What Claude reads here',row(sel('Project','shop-backend','website'),sel('Task','Bug fix','Screen change','Push to main')),line('At the start','2,900 tokens, 6 files'),line('For this task','1,100 tokens'),line('Every skill description','900 tokens'))}
+
+const SET={
+Folders:()=>[card('Coding folders',line('~/Coding','12 projects',btn('Remove')),line('/Volumes/bay/Coding','149 projects',btn('Remove')),line('/Volumes/Extreme/Coding','150 projects',btn('Remove')),row(btn('Add coding folders'),btn('Scan this computer',()=>scan(),'main'))),tick('Add new projects by itself (once a day)',true),card('Ignored: never added by itself',line('/Volumes/Extreme/Takeaway','',btn('Allow again'))),card('Hidden projects',line('old-pos','',btn('Show again')))],
+'AI and models':()=>[card('Claude: model and effort per kind of work',...['Small fix','Feature','UI work','Money, permissions, data','Search and lookups'].map(x=>line(x,'',sel('Model','Sonnet','Haiku','Opus','Fable'),sel('Effort','medium','low','high','max'))),tick('Allow Fable for the largest work'),row(btn('Save models',null,'main'))),card('MiniMax',tick('Use MiniMax',true),tick('Copy',true),tick('Images',true),tick('Video'),row(btn('Save'),btn('Check its setup'))),card('Other AI helpers on this computer',line('Codex','found',tick('Use')),line('Gemini CLI','not found'),row(btn('Save helpers'))),card('What Claude is told',text('agents: MiniMax copy and images; no other helper.'))],
+Tools:()=>[card('Developer tools',...[['ripgrep','14.1'],['gh','2.62'],['ccusage','15.0'],['restic','not installed']].map(x=>line(x[0],x[1],tick('Use',x[1]!=='not installed'))),row(btn('Install missing tools',null,'main')))],
+Extensions:()=>[card('Skills not from the kit',line('find-skills','added 12 Nov',btn('Remove'))),card('Plugins from outside the kit',line('impeccable','',btn('Remove'))),card('MCP servers',line('context7','every project',btn('Remove'))),note('A copy of each removed item is kept.')],
+'Kit and upkeep':()=>[card('This kit',line('Foreman 3.0.0','Installed from ~/mithtech-kit',btn('Update')),line('Previous version','2.6.1',btn('Roll back'))),card('Checks',line('Check the kit','Version, login, hooks, skills',btn('Run')),line('Memory, load and disk','',btn('Run')),line('Running heavy jobs','',btn('Show')),line('Project kit blocks','CLAUDE.md files',btn('Update'))),card('Old kit',line('Preview: replace an old kit','Changes nothing',btn('Show list')),line('Remove the old kit and install','Lists first, then asks',btn('Show list')))],
+App:()=>[note('Only in the desktop app. In a browser this page is not shown.'),card('Window and tray',tick('Tray icon with the number that waits',true),tick('Keep running when the window closes',true)),card('Updates',line('Foreman 3.0.0','Signed updates only',btn('Check for updates'))),card('Trouble',line('Log','',btn('Show log')),line('Node for Claude Code hooks','v26 found'))],
+Workflow:()=>[card('How work moves, by size',line('Small: fix or one field','Reuse check, build, gate','Waits for: push'),line('Medium: one feature','Pack, wireframe, build','Waits for: pack, push'),line('Large: module or app','Program in waves','Waits for: program, merge, push')),card('Where the time goes',line('Waiting for you','11 h this month'),line('Tests','14 h this month'))],
+Shortcuts:()=>[card('Keyboard shortcuts',...KEYS.map(k=>line(k[1],'',el('kbd','',k[0]))))]
+};
+
+function openModal(node){const m=$('modal');m.replaceChildren(node);m.hidden=false;m.onclick=e=>{if(e.target===m)closeModal()}}
+function closeModal(){$('modal').hidden=true}
+function sheet(title,...k){const b=el('div','pal');add(b,add(el('div','row between'),el('h2','',title),btn('Close (Esc)',closeModal)),...k);openModal(b);b.querySelector('button').focus()}
+function openSet(name){S.set=name||S.set;const box=el('div','box');box.setAttribute('role','dialog');box.setAttribute('aria-label','Settings');
+ add(box,add(el('div','top'),el('b','','Settings: '+S.set),row(find('Find a setting'),btn('Close (Esc)',closeModal))),add(el('div','side'),...SETS.map(n=>btn(n,()=>openSet(n),S.set===n?'on':''))),add(el('div','body'),...SET[S.set]()));
+ openModal(box);box.querySelector('.side .on').focus()}
+function scan(){sheet('Scan this computer',note('344 projects on 3 drives. Tick the folders to add.'),tick('/Volumes/bay/Coding · 149 projects',true),tick('/Volumes/Extreme/Coding · 150 projects',true),tick('~/benches/fw1660/apps · 32 projects',true),tick('/Volumes/Extreme/Takeaway · 2 projects'),note('A folder you do not tick is never added by itself.'),row(btn('Add ticked folders',()=>{closeModal();say('Folders added')},'main'),btn('Cancel',closeModal)))}
+
+const ACTIONS=[...SCREENS.map(s=>['Screen',s,()=>go(s)]),...P.map(p=>['Project',p[0],()=>go('Projects',p)]),...SETS.map(s=>['Settings',s,()=>openSet(s)]),['Command','Scan this computer',scan],['Command','Run the gate of this project',()=>say('Gate started')],['Command','Add a rule',()=>{go('Instructions');say('New rule')}],['Command','Check for updates',()=>win('update')],['Instruction','E07 Never force-push',()=>go('Instructions')]];
+function palette(){const b=el('div','pal'),i=find('Project, screen, setting, instruction or command'),list=el('div');i.className='';let at=0,l=[];
+ const paint=()=>{l=ACTIONS.filter(a=>(a[0]+' '+a[1]).toLowerCase().includes(i.value.toLowerCase())).slice(0,9);at=Math.min(at,Math.max(0,l.length-1));list.replaceChildren(...l.map((a,n)=>{const x=line(a[1],'',tag(a[0]));if(n===at)x.classList.add('sel');x.onclick=()=>run(a);return x}),l.length?'':note('Nothing matches.'))};
+ const run=a=>{closeModal();a[2]()};
+ i.oninput=()=>{at=0;paint()};i.onkeydown=e=>{if(e.key==='ArrowDown'){at=Math.min(at+1,l.length-1);paint();e.preventDefault()}else if(e.key==='ArrowUp'){at=Math.max(at-1,0);paint();e.preventDefault()}else if(e.key==='Enter'&&l[at])run(l[at])};
+ add(b,i,list);paint();openModal(b);i.focus()}
+function win(k){const W={
+ first:['First run',note('Foreman: set up this computer'),card('Kit',note('No kit found: the app installs its own copy.')),card('Coding folders',tick('~/Coding',true),row(btn('Add coding folders'),btn('Scan this computer',scan))),card('',tick('Set up developer tools',true),note('Node for Claude Code hooks: found')),card('Steps',line('Plugin','done'),line('Permission rules','done'),line('Rules file','running')),card('One step for you',text('Paste these lines into the Claude app.'),row(btn('Copy'))),card('If it cannot continue',note('Cannot continue: <reason>. Save, commit or remove what it names.'),row(btn('Check again',null,'main'),btn('Back'))),row(btn('Install',null,'main'),btn('Remove the old kit and install Foreman'),btn('Quit'))],
+ tray:['Tray menu',note('Icon with the number that waits'),card('',line('2 approvals (kit-app, shop-backend)','',tag('opens Inbox')),line('1 failed gate (shop-backend)','',tag('opens Inbox')),line('Open Foreman',''),line('Settings…',''),line('Check for updates',''),line('Quit','')),note('Empty: "Nothing waits for you". Error: "Could not read programs", Open log.')],
+ update:['Update prompt',card('Update available: 3.0.1',text('- What changed, from the changelog'),row(btn('Install and restart',null,'main'),btn('Later')),note('Downloading 45% · A wrong signature or no network: message, nothing changes.'))]}[k];
+ sheet(W[0],add(el('div','win'),...W.slice(1)));$('modal').firstElementChild.style.maxHeight='84vh';$('modal').firstElementChild.style.overflow='auto'}
+
+function pin(p){S.pins=S.pins.includes(p[0])?S.pins.filter(x=>x!==p[0]):[...S.pins,p[0]];draw();say(p[0]+(S.pins.includes(p[0])?' pinned':' unpinned'))}
+function done(item,later){const was=[...inbox];inbox=inbox.filter(x=>x!==item);done.undo=()=>{inbox=was;draw()};draw();say(later?'Kept for later':item[3]+': done. Next item is open.')}
+function draw(){
+ $('nav').replaceChildren(el('b','','Foreman'),...SCREENS.map((s,n)=>add(btn('',()=>go(s),S.screen===s?'on':''),el('span','',s+(s==='Inbox'?` (${inbox.length})`:'')),el('kbd','',String(n+1)))),el('h3','','Pinned'),...S.pins.map(n=>btn('★ '+n,()=>go('Projects',P.find(p=>p[0]===n)),S.proj&&S.proj[0]===n?'on':'')),el('div','grow'),add(btn('',()=>openSet()),el('span','','⚙ Settings'),el('kbd','',',')));
+ $('crumb').textContent=S.proj?`Projects › ${S.proj[0]} › ${S.tab}`:S.screen;
+ $('back').disabled=!S.trail.length;
+ const m=$('main');m.replaceChildren();V[S.screen](m);
+}
+$('back').onclick=back;$('goto').onclick=palette;$('refresh').onclick=()=>say('Read again');$('help').onclick=()=>openSet('Shortcuts');
+$('undo').onclick=()=>{if(done.undo){done.undo();done.undo=null}say('Undone')};
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>win(b.dataset.w));
+addEventListener('keydown',e=>{
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return palette()}
+ if(e.key==='Escape')return back();
+ const typing=/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox';
+ if(typing||e.metaKey||e.ctrlKey||e.altKey||!$('modal').hidden)return;
+ const k=e.key.toLowerCase(),rows=[...document.querySelectorAll('#main .line[tabindex]')];
+ if(SCREENS[Number(k)-1])go(SCREENS[Number(k)-1]);
+ else if(k===',')openSet();
+ else if(k==='?')openSet('Shortcuts');
+ else if(k==='/'){const f=document.querySelector('#main .find');if(f){e.preventDefault();f.focus()}}
+ else if((k==='arrowdown'||k==='j')&&rows.length){e.preventDefault();S.at=Math.min(S.at+1,rows.length-1);draw()}
+ else if((k==='arrowup'||k==='k')&&rows.length){e.preventDefault();S.at=Math.max(S.at-1,0);draw()}
+ else if(k==='enter'&&e.target.tagName!=='BUTTON'){const x=S.screen==='Projects'&&!S.proj?rows[S.at]?.querySelector('.main'):S.screen==='Inbox'?document.querySelector('#main .split .card:last-child button:last-child'):null;x?.click()}
+ else if((k==='a'||k==='x')&&S.screen==='Inbox'){const i=inbox.filter(v=>S.ib==='All'||v[0]===S.ib)[S.at];if(i)done(i,k==='x')}
+ else if(k==='p'){const n=rows[S.at]?.querySelector('b')?.textContent.replace('★ ','');const p=S.proj||(S.screen==='Projects'&&P.find(x=>x[0]===n));if(p)pin(p)}
+ else if(k==='e'&&S.screen==='Instructions')say('Editing: save with ⌘S, undo with Z');
+ else if(k==='r')say('Read again');
+ else if(k==='z')$('undo').click();
+ else if(k==='['||k===']'){const d=k===']'?1:-1,list=S.proj?PTABS:S.screen==='Numbers'?['Time and tokens','Use','Guard','Test runs','This computer']:null,key=S.proj?'tab':'num';if(list){S[key]=list[(list.indexOf(S[key])+d+list.length)%list.length];draw()}}
+});
+draw();
+</script>
+</body>
+</html>

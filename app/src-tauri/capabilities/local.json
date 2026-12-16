@@ -2,6 +2,23 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "local",
   "description": "The app's own pages only. The Foreman window (127.0.0.1) gets no access to the app.",
-  "windows": ["panel", "update"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "windows": [
+    "panel",
+    "update"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-panel-state",
+    "allow-detect",
+    "allow-clean-list",
+    "allow-pick-folders",
+    "allow-scan-folders",
+    "allow-install",
+    "allow-open",
+    "allow-show-log",
+    "allow-quit",
+    "allow-update-state",
+    "allow-update-install"
+  ]
 }

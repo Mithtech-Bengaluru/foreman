@@ -148,6 +148,10 @@ const SCRIPTS = {
   minimax: { name: 'Check MiniMax', what: 'Shows the MiniMax settings of this computer. Never shows the key.', group: 'computer', cmd: () => S('scripts/minimax.mjs', 'doctor') },
   usage: { name: 'Cost per day', what: 'Dollars by day, from ccusage. Token counts are under Time and tokens.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
   oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => S('scripts/clean-install.mjs') },
+  update: { name: 'Update this install', what: 'Installs the kit of its folder again, with the plugin, rules and skills.', group: 'upkeep', cmd: () => S('install.mjs', '--update') },
+  rollback: { name: 'Go back a version', what: 'The previous release tag of the kit folder, then its installer.', group: 'upkeep', ask: 'Go back to the previous version?', cmd: () => S('install.mjs', '--rollback') },
+  blocks: { name: 'Project kit blocks', what: 'Updates the kit block in each project CLAUDE.md.', group: 'upkeep', cmd: () => S('install.mjs', '--update-projects') },
+  cleanapply: { name: 'Remove the old kit and install', what: 'Look at the list first. A copy of everything removed is kept.', group: 'upkeep', ask: 'Remove the old kit and install Foreman? Look at the list first.', input: 'yes\n', cmd: () => S('scripts/clean-install.mjs', '--apply') },
   tools: { name: 'Install missing tools', what: 'Installs what the list below misses.', group: 'tools', cmd: () => S('scripts/devtools.mjs', 'setup') },
 };
 const jobs = new Map(); let jobNo = 0;
@@ -157,7 +161,8 @@ function start(id, o) {
   const c = s.cmd(o || {}), cwd = s.group === 'project' ? projectDir(o.project || (() => { throw new Error('Pick a project at the top first.'); })()) : path.dirname(KIT);
   const j = { id: String(++jobNo), script: id, name: s.name, project: o?.project || '', out: '', code: null, done: false, at: Date.now() };
   const win = IS_WIN && !/\.exe$/i.test(c[0]); // .cmd programs need the shell on Windows; every argument here is checked above
-  const p = spawn(c[0], c.slice(1), { cwd, shell: win, detached: !IS_WIN, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+  const p = spawn(c[0], c.slice(1), { cwd, shell: win, detached: !IS_WIN, windowsHide: true, stdio: [s.input ? 'pipe' : 'ignore', 'pipe', 'pipe'], env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+  if (s.input) p.stdin.on('error', () => {}).end(s.input);
   const take = (d) => { j.out = (j.out + d.toString('utf8').replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')).slice(-60000); };
   p.stdout.on('data', take); p.stderr.on('data', take);
   const end = (code) => { if (j.done) return; j.done = true; j.code = code; j.secs = Math.round((Date.now() - j.at) / 1000); };
@@ -205,8 +210,10 @@ function saveAgents(b) {
   return { ok: true, message: msg.length ? `${msg.join('. ')}.` : 'Nothing changed.' };
 }
 
+// inside the desktop app the page also has the app's own settings, over Tauri's bridge
+const IN_APP = !!process.env.FOREMAN_APP;
 const api = {
-  state: () => { const i = data(), src = i.source; return { version: kitVersion(), computer: localConfig().machine || '', projects: i.projects, root: liveRoots().map(i.show).join(', ') || i.show(HOME), source: src ? i.show(src) : '', undo: last?.what || '', scripts: Object.entries(SCRIPTS).map(([id, s]) => ({ id, name: s.name, what: s.what, group: s.group, need: s.need || '', opt: s.opt || '' })), workflow: readJSON(path.join(UI, 'workflow.json'), { stages: [] }) }; },
+  state: () => { const i = data(), src = i.source; return { app: IN_APP, version: kitVersion(), computer: localConfig().machine || '', projects: i.projects, root: liveRoots().map(i.show).join(', ') || i.show(HOME), source: src ? i.show(src) : '', undo: last?.what || '', scripts: Object.entries(SCRIPTS).map(([id, s]) => ({ id, name: s.name, what: s.what, group: s.group, need: s.need || '', opt: s.opt || '', ask: s.ask || '' })), workflow: readJSON(path.join(UI, 'workflow.json'), { stages: [] }) }; },
   list: (q) => { const i = data(q.fresh === '1'); return { entries: i.entries.map(head), limit: 750, global: words(readText(path.join(i.source || path.dirname(KIT), 'kit', 'templates', 'global-CLAUDE.md'))), groups: i.source ? i.entries.filter((e) => e.type === 'Rule').reduce((m, e) => { const f = path.basename(e.file); if (!m.some((x) => x.file === f)) m.push({ file: f, title: e.cat, id: (readText(e.file).match(/^- group: (\S+)/m) || [])[1], skill: e.skill }); return m; }, []) : [] }; },
   text: (q) => { const e = entry(q.id), file = e.file && e.type !== 'Rule' && e.type !== 'Lesson' && !['Permission', 'MCP server', 'Setting'].includes(e.type) && !(e.type === 'Hook' && e.key); const t = file ? (e.text.length && !e.edit ? e.text : readText(e.file)) : e.text; return { text: t, base: hash(t) }; },
   search: (q) => { const s = String(q.q || '').toLowerCase().slice(0, 100); return { ids: s ? data().entries.filter((e) => `${e.name} ${e.place} ${e.type} ${e.cat} ${e.topics.join(' ')} ${e.text}`.toLowerCase().includes(s)).map((e) => e.id) : [] }; },
@@ -215,7 +222,7 @@ const api = {
   runs: () => ({ runs: history(60).map(({ cmd: _c, state: _s, ...r }) => r) }),
   job: (q) => { const j = jobs.get(q.id); if (!j) throw new Error('This run is gone.'); const { stop, ...x } = j; return x; },
   insights: (q) => numbers(q.fresh === '1'),
-  folders: () => { const all = projectDirs(); return { folders: codingRoots().map((f) => ({ path: f, there: exists(f), projects: all.filter((p) => p === f || p.startsWith(f + path.sep)).length })), auto: !!localConfig().autoScan }; },
+  folders: () => { const all = projectDirs(), c = localConfig(); return { ignored: c.ignoredFolders || [], pins: c.pins || [], hidden: c.hiddenProjects || [], folders: codingRoots().map((f) => ({ path: f, there: exists(f), projects: all.filter((p) => p === f || p.startsWith(f + path.sep)).length })), auto: !!localConfig().autoScan }; },
   suggestions: () => ({ items: Sug.list(), levels: Sug.LEVELS }),
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
   work: (q) => workData(q.fresh === '1'),
@@ -241,6 +248,9 @@ const post = {
   addFolders: (b) => { addFolders((b.paths || []).map(String).filter(Boolean)); if (b.ignore?.length) ignoreFolders(b.ignore.map(String)); if (b.scanned) saveLocalConfig({ ...localConfig(), autoScan: true, lastScan: new Date().toISOString() }); reread(); return { ok: true }; },
   removeFolder: (b) => { removeFolder(String(b.path || '')); reread(); return { ok: true }; },
   autoScan: (b) => { saveLocalConfig({ ...localConfig(), autoScan: !!b.on }); return { ok: true }; },
+  allowFolder: (b) => { const c = localConfig(); saveLocalConfig({ ...c, ignoredFolders: (c.ignoredFolders || []).filter((f) => f !== b.path) }); return { ok: true }; },
+  // pinned and hidden projects, by the path the Projects screen shows
+  mark: (b) => { const key = b.kind === 'pin' ? 'pins' : b.kind === 'hide' ? 'hiddenProjects' : null; if (!key || !b.path) throw new Error('unknown mark'); const c = localConfig(), s = new Set(c[key] || []); if (b.on) s.add(String(b.path).slice(0, 500)); else s.delete(b.path); saveLocalConfig({ ...c, [key]: [...s] }); return { ok: true }; },
   // both run as their own process: the picker waits for the user, a scan reads whole drives
   pickFolders: async () => ({ paths: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'folders.mjs'), 'pick'])) }),
   scanFolders: async () => JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'folders.mjs'), 'scan'])),
@@ -281,7 +291,7 @@ if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css'
 if (TD) STATIC['/td/select.mjs'] = [path.join(path.dirname(TD), 'src', 'behaviour', 'select', 'select.mjs'), 'text/javascript'];
 const same = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const server = http.createServer(async (req, res) => {
-  const send = (code, type, body, h = {}) => { res.writeHead(code, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'", ...h }); res.end(body); };
+  const send = (code, type, body, h = {}) => { res.writeHead(code, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'${IN_APP ? ' ipc: http://ipc.localhost' : ''}; img-src 'self' data:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`, ...h }); res.end(body); };
   const json = (code, o) => send(code, 'application/json', JSON.stringify(o));
   try {
     // another site cannot reach this: the host name, the origin and the key must all fit

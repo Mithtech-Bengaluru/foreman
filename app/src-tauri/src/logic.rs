@@ -9,13 +9,15 @@ use std::path::{Path, PathBuf};
 pub struct Settings {
     pub kit_path: Option<PathBuf>,
     pub tray: bool,
+    /// Closing the window keeps the app in the tray.
+    pub keep_running: bool,
     pub width: f64,
     pub height: f64,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { kit_path: None, tray: true, width: 1280.0, height: 860.0 }
+        Self { kit_path: None, tray: true, keep_running: true, width: 1280.0, height: 860.0 }
     }
 }
 
@@ -161,7 +163,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("shell-settings-{}", std::process::id()));
         let file = dir.join("app.json");
         assert_eq!(Settings::load(&file), Settings::default());
-        let mut s = Settings { kit_path: Some(dir.clone()), tray: false, width: 900.0, height: 700.0 };
+        let mut s = Settings { kit_path: Some(dir.clone()), tray: false, keep_running: false, width: 900.0, height: 700.0 };
         s.save(&file).unwrap();
         assert_eq!(Settings::load(&file), s);
         assert_eq!(s.usable_kit(), None);

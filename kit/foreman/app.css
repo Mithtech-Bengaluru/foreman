@@ -61,3 +61,20 @@ select.field.small { min-height: 38px; padding: 0 8px; font-size: 14px; } select
 .tablewrap { overflow-x: auto; } table.grid { width: 100%; border-collapse: collapse; font-size: 14px; } table.grid td, table.grid th { text-align: left; padding: 7px 8px; box-shadow: inset 0 -1px 0 var(--edge); vertical-align: top; overflow-wrap: anywhere; } table.grid th { font-size: 12px; color: var(--ink3); font-weight: 600; }
 .split { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 6px 0; background: var(--s3); } .split i { display: block; } .split .k { background: var(--td-series-1, var(--bar)); } .split .c { background: var(--td-series-2, var(--ink3)); } .split .p { background: var(--td-series-3, var(--ink2)); }
 .note { font-size: 13px; color: var(--ink2); box-shadow: inset 3px 0 0 var(--bar); padding-left: 12px; margin: 10px 0; }
+
+/* navigation: back and place in the header, keys beside the menu, Settings as a sheet over the screen */
+.crumb { font-weight: 700; overflow-wrap: anywhere; }
+kbd { font: 11px var(--mono); padding: 0 5px; border-radius: 5px; color: var(--ink2); box-shadow: var(--in); }
+nav button.last { margin-top: 24px; }
+.keys { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 0; font-size: 12px; }
+.modal { position: fixed; inset: 0; z-index: 15; display: grid; place-items: start center; padding: 5vh 14px; background: rgb(0 0 0 / .5); }
+.sheet { width: min(1080px, 100%); height: min(720px, 90vh); display: grid; grid-template: auto minmax(0, 1fr) / 200px minmax(0, 1fr); overflow: hidden; border-radius: 16px; background: var(--bg); box-shadow: var(--up); }
+.sheettop { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 16px; background: var(--s2); }
+.sheettop h2 { margin: 0; }
+.sheet .side { display: flex; flex-direction: column; gap: 3px; padding: 10px; overflow: auto; background: var(--s2); }
+.sheet .side button { min-height: 38px; padding: 0 12px; border: 0; border-radius: 10px; background: none; text-align: left; font-weight: 600; color: var(--ink2); }
+.sheet .side button[aria-current] { background: var(--on); color: var(--on-ink); }
+.sheet .body { display: grid; gap: 16px; align-content: start; padding: 16px; overflow: auto; }
+.wrow .btns { margin: 0; padding: 0 12px 8px; }
+@media (max-width: 700px) { .sheet { grid-template-columns: 130px minmax(0, 1fr); } .crumb { display: none; } }
+.filters select.field, .bar select.field { width: auto; }
