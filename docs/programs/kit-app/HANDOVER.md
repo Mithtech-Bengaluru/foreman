@@ -60,7 +60,6 @@ On each of Windows 11 x64 and one Linux x64 (Debian or Ubuntu):
 - `--rollback` across the rename is untested (it restores the old names).
 - The design check left 6 findings in `app/src-tauri/ui/index.html` (pulsing dots, a marquee and others): triage them with `/foreman:ui` or `/impeccable audit`.
 - The "Where does it go?" guide for instruction types is a proposal in the wireframe note, not built.
-- Hook notes from its builder: `docs/programs/kit-app/hook-handover.md`.
 - The Node hooks stay as the fallback and the parity reference. Remove them only after the parity tests pass on all three systems and the owner agrees.
 - Next program: `docs/programs/foreman-next/prompt.md` (six owner requests plus organisation rule sync). Run it after section 1.
 
