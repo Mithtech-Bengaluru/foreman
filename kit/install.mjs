@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mithtech kit installer. Zero tokens, about a minute, safe to re-run.
+// Foreman installer. Zero tokens, about a minute, safe to re-run.
 //   node kit/install.mjs                install or repair
 //   node kit/install.mjs --update       after a pull (also run by the self-updater)
 //   node kit/install.mjs --doctor [--probe-models]   checks and fixes new conflicts
@@ -26,6 +26,7 @@ import { checkRouting } from './lib/route.mjs';
 import * as LS from './lib/git.mjs';
 import { helperList } from './scripts/gh-credential.mjs';
 import { makeShortcut, removeShortcut } from './lib/shortcut.mjs';
+import { migrate, unmigrate } from './lib/migrate.mjs';
 
 const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
@@ -36,8 +37,8 @@ const cloud = has('--cloud') || process.env.CLAUDE_CODE_REMOTE === 'true';
 const say = (...m) => { if (!quiet) console.log(...m); };
 const SETTINGS = path.join(CLAUDE_DIR, 'settings.json');
 const GLOBAL_MD = path.join(CLAUDE_DIR, 'CLAUDE.md');
-const MKT = 'mithtech-kit', PLUGIN = 'mithtech@mithtech-kit';
-const KS = '<!-- mithtech-kit:start -->', KE = '<!-- mithtech-kit:end -->';
+const MKT = 'foreman', PLUGIN = 'foreman@foreman';
+const KS = '<!-- foreman:start -->', KE = '<!-- foreman:end -->';
 const kitPathFwd = REPO.replace(/\\/g, '/');
 
 function claude(...a) { return run('claude', a, { timeout: 120000 }); }
@@ -140,16 +141,17 @@ function writeGlobalMd() {
 // ---------- project CLAUDE.md files (from kit/templates/CLAUDE.<stack>.md) ----------
 // The kit owns only the block between PS... and KE. Marked files and {{KIT_BLOCK}} placeholders update
 // automatically; an old unmarked template file changes only with --adopt <its path> (one per yes).
-const PS = '<!-- mithtech-kit:project';
-const OLD_KIT_LINES = [/^- Follow the Mithtech kit rules \(global CLAUDE\.md\) and the [\w-]+ skill\.?\s*$/, /^Vendored paths are listed in `\.claude\/vendored\.txt`;.*$/, /^Current state and history: \[HANDOFF\.md\]\(HANDOFF\.md\)\.?\s*$/];
+const PS = '<!-- foreman:project';
+const OLD_KIT_LINES = [/^- Follow (the )?(Mithtech kit|Foreman) rules \(global CLAUDE\.md\) and the [\w-]+ skill\.?\s*$/, /^Vendored paths are listed in `\.claude\/vendored\.txt`;.*$/, /^Current state and history: \[HANDOFF\.md\]\(HANDOFF\.md\)\.?\s*$/];
 function projectBlock(skill) {
   return [`${PS} skill=${skill} v=${kitVersion()} -->`, '## Kit',
-    `- Follow the Mithtech kit rules (global CLAUDE.md) and the ${skill} skill.`,
+    `- Follow the Foreman rules (global CLAUDE.md) and the ${skill} skill.`,
     '- Vendored paths are listed in `.claude/vendored.txt`; the kit guard blocks edits there (rule E09).',
     '- Production deploys and production data changes need explicit approval (rule E08).', KE].join('\n');
 }
 const skillOf = (text) => (text.match(/skill=([\w-]+)/) || text.match(/and the ([\w-]+) skill/) || [, 'other-stack'])[1];
 function refreshProjectMd(text, { adopt = false } = {}) {
+  text = text.replace(/<!-- mithtech-kit:(project|end)/g, '<!-- foreman:$1'); // blocks written before the rename
   const i = text.indexOf(PS), j = i >= 0 ? text.indexOf(KE, i) : -1;
   if (i >= 0 && j > i) { const next = text.slice(0, i) + projectBlock(skillOf(text.slice(i, j))) + text.slice(j + KE.length); return { kind: 'marked', next }; }
   if (text.includes('{{KIT_BLOCK}}')) return { kind: 'placeholder', next: text.replace('{{KIT_BLOCK}}', projectBlock(skillOf(text))) };
@@ -351,7 +353,7 @@ function uninstall() {
     if (!rest && m.created.includes(GLOBAL_MD)) fs.rmSync(GLOBAL_MD); else fs.writeFileSync(GLOBAL_MD, rest + '\n');
   }
   if (exists(LOCAL_CFG)) fs.rmSync(LOCAL_CFG);
-  if (!process.env.MITHTECH_NO_BACKGROUND) removeShortcut({ home: HOME });
+  if (!process.env.FOREMAN_NO_BACKGROUND) removeShortcut({ home: HOME });
   return [`kit removed: plugin, ${Object.values(m.added || {}).flat().length} permission rule(s), CLAUDE.md block. No older settings file is restored.`, 'Backups (*.bak-<date>) are kept. Restart Claude Code.'];
 }
 
@@ -363,6 +365,7 @@ function rollback() {
   if (!prev) return [`FAIL no release tag older than ${cur} in ${REPO}`];
   if (git(REPO, 'status', '--porcelain', '--untracked-files=no').out) return [`FAIL ${REPO} has uncommitted changes; commit or stash them first`];
   if (dry) return [`rollback: would move ${cur} -> ${prev} and re-install`];
+  if (semverCmp(prev, 'v3.0.0') < 0) unmigrate({ claude }); // a 2.x installer reads the old names
   const co = git(REPO, 'checkout', '--quiet', '--detach', prev);
   if (co.code !== 0) return [`FAIL checkout ${prev}: ${co.err.split('\n')[0]}`];
   const inst = run(process.execPath, [path.join(REPO, 'kit', 'install.mjs'), '--update', '--quiet'], { timeout: 120000 });
@@ -370,19 +373,19 @@ function rollback() {
 }
 
 // ---------- developer tools (kit/devtools.json), macOS and Windows ----------
-// A failed tool never fails the kit install. Off: --no-tools, or tools: false in the local config. The tests set MITHTECH_NO_BACKGROUND.
+// A failed tool never fails the kit install. Off: --no-tools, or tools: false in the local config. The tests set FOREMAN_NO_BACKGROUND.
 function devTools() {
   if (dry) return 'developer tools: dry run';
-  if (has('--no-tools') || process.env.MITHTECH_NO_BACKGROUND) return 'developer tools: not set up (--no-tools)';
+  if (has('--no-tools') || process.env.FOREMAN_NO_BACKGROUND) return 'developer tools: not set up (--no-tools)';
   if (!quiet) console.log('Setting up developer tools. The first time can take several minutes.');
   const r = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'devtools.mjs'), 'setup'], { encoding: 'utf8', stdio: ['ignore', 'pipe', quiet ? 'ignore' : 'inherit'], maxBuffer: 64 << 20 });
   return (r.stdout || '').split('\n').filter((l) => /^(FAILED|later|skipped|developer tools)/.test(l)).join('\n') || 'developer tools: did not run';
 }
 
 // ---------- a Foreman shortcut for people who do not use a terminal ----------
-// Off: --no-shortcut, or shortcut: false in the local config. The tests set MITHTECH_NO_BACKGROUND.
+// Off: --no-shortcut, or shortcut: false in the local config. The tests set FOREMAN_NO_BACKGROUND.
 function shortcut(cfg) {
-  if (dry || has('--no-shortcut') || cfg.shortcut === false || process.env.MITHTECH_NO_BACKGROUND) return 'Foreman shortcut: not made';
+  if (dry || has('--no-shortcut') || cfg.shortcut === false || process.env.FOREMAN_NO_BACKGROUND) return 'Foreman shortcut: not made';
   try { return `Foreman shortcut: ${makeShortcut({ home: HOME, kit: KIT })} (double-click it to open Foreman)`; } catch (e) { return `Foreman shortcut: not made (${e.message})`; }
 }
 
@@ -487,11 +490,12 @@ if (has('--from-app')) process.exit(fromApp());
 if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
 
 let out = [];
-if (has('--uninstall')) out = uninstall();
+if (has('--uninstall')) { migrate({ dry, claude }); out = uninstall(); }
 else if (has('--rollback')) out = rollback();
 else if (has('--update-projects')) out = updateProjects();
 else if (has('--doctor')) { ensureLocalConfig(); out = doctor(); }
 else {
+  out.push(...migrate({ dry, claude })); // before the settings are read
   const cfg = ensureLocalConfig();
   out.push(`kit v${kitVersion()} on ${cfg.machine} (${process.platform}); coding root ${cfg.codingRoot}`);
   out.push(`${installPlugin(has('--update'))}; ${mergeSettings()}; ${writeGlobalMd()}`);
@@ -506,10 +510,10 @@ if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--upd
   const shown = REPO.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, REPO).split(path.sep).join('/')}` : kitPathFwd;
   console.log([
     '',
-    'ONE STEP FOR YOU: the kit cannot edit your account instructions.',
-    'Open the Claude app: Settings > Your Claude > Instructions. Remove any older Mithtech kit lines there, then paste these two lines:',
+    'ONE STEP FOR YOU: Foreman cannot edit your account instructions.',
+    'Open the Claude app: Settings > Your Claude > Instructions. Remove any older Mithtech kit or Foreman lines there, then paste these two lines:',
     '',
-    '    Follow the Mithtech kit rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).',
+    '    Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).',
     `    If they are missing, ask me to run: node ${shown}/kit/install.mjs`,
     '',
     'That page is shared by all your computers (Mac, Windows, Linux). If another computer keeps the kit in a different folder, add one "ask me to run" line per computer.',

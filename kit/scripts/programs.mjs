@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Registry of live programs for the director level (rules P07, P08). One file per machine:
-// ~/.claude/mithtech-kit/programs.json. Zero tokens.
+// ~/.claude/foreman/programs.json. Zero tokens.
 //   node kit/scripts/programs.mjs list
 //   node kit/scripts/programs.mjs register <slug> --repo <path> [--site <test site>] [--coordinator <session id>] [--shared-repo]
 //   node kit/scripts/programs.mjs claim <resource> --program <slug>      one owner per shared resource

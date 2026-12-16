@@ -6,7 +6,7 @@ import { KIT, HOME, CLAUDE_DIR, exists, readText, readJSON, git, globToRegex, lo
 import { words } from './inventory.mjs';
 
 export const tokens = (w) => Math.round(w * 1.35);
-const KS = '<!-- mithtech-kit:start -->', KE = '<!-- mithtech-kit:end -->';
+const KS = '<!-- foreman:start -->', KE = '<!-- foreman:end -->';
 const desc = (f) => (readText(f).match(/^description:\s*(.*)$/m) || [, ''])[1];
 
 // the stack skill, as the session-start hook picks it
@@ -52,7 +52,7 @@ export function reads(dir, task = 'Bug fix', cfg = localConfig()) {
   let kitSk = 0, otherSk = 0;
   for (const d of fs.readdirSync(path.join(KIT, 'skills'))) kitSk += words(desc(path.join(KIT, 'skills', d, 'SKILL.md')));
   for (const d of (() => { try { return fs.readdirSync(path.join(CLAUDE_DIR, 'skills')); } catch { return []; } })()) otherSk += words(desc(path.join(CLAUDE_DIR, 'skills', d, 'SKILL.md')));
-  for (const [, v] of Object.entries(readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {})) { const r = v[0]?.installPath; if (!r || r.includes('mithtech')) continue; try { for (const d of fs.readdirSync(path.join(r, 'skills'))) otherSk += words(desc(path.join(r, 'skills', d, 'SKILL.md'))); } catch { /* no skills */ } }
+  for (const [n, v] of Object.entries(readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {})) { const r = v[0]?.installPath; if (!r || /^(foreman@|mithtech@mithtech-kit$)/.test(n)) continue; try { for (const d of fs.readdirSync(path.join(r, 'skills'))) otherSk += words(desc(path.join(r, 'skills', d, 'SKILL.md'))); } catch { /* no skills */ } }
   add(start, 'Kit skill descriptions', 'kit', kitSk, 'Every session'); add(start, 'Other skill descriptions', 'computer', otherSk, 'Every session, used or not');
   const T = TASKS[task] || TASKS['Bug fix'], more = [], stack = stackSkill(dir);
   for (const s of T.skills.map((x) => (x === '$stack' ? stack : x))) { const f = path.join(KIT, 'skills', s, 'SKILL.md'); if (exists(f)) add(more, `Skill ${s}`, 'kit', readText(f), s === stack ? 'The stack of this project' : 'This kind of task'); }

@@ -1,6 +1,6 @@
-// Suggestions to improve the workflow. Kept on this computer (~/.claude/mithtech-kit/suggestions.json); never in the kit repo.
+// Suggestions to improve the workflow. Kept on this computer (~/.claude/foreman/suggestions.json); never in the kit repo.
 // Two sources: `measured()` turns numbers of this computer into suggestions without tokens; Claude adds others with
-// `foreman.mjs suggest '<json>'` when the user asks for it (/mithtech:suggest).
+// `foreman.mjs suggest '<json>'` when the user asks for it (/foreman:suggest).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import { CLAUDE_DIR, localConfig, readJSON, writeJSON } from './common.mjs';
 
 export const KINDS = ['Tool', 'Hook', 'Instruction', 'Tests', 'Workflow'];
 export const LEVELS = ['much better', 'better', 'a little better', 'no change', 'a little worse', 'worse'];
-const FILE = () => path.join(CLAUDE_DIR, 'mithtech-kit', 'suggestions.json');
+const FILE = () => path.join(CLAUDE_DIR, 'foreman', 'suggestions.json');
 const computer = () => localConfig().machine || os.hostname().split('.')[0];
 const load = () => readJSON(FILE(), { items: [] }) || { items: [] };
 const save = (d) => { fs.mkdirSync(path.dirname(FILE()), { recursive: true }); writeJSON(FILE(), d); };

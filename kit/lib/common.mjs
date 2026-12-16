@@ -5,14 +5,17 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
+// Variables under the old MITHTECH_ prefix still work for one release (renamed in 3.0.0).
+for (const [k, v] of Object.entries(process.env)) if (k.startsWith('MITHTECH_')) process.env[`FOREMAN_${k.slice(9)}`] ??= v;
+
 export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const REPO = path.dirname(KIT);
 export const HOME = os.homedir();
 export const CLAUDE_DIR = process.env.CLAUDE_CONFIG_DIR || path.join(HOME, '.claude');
-export const LOCAL_CFG = path.join(CLAUDE_DIR, 'mithtech-kit.local.json');
-export const STATE = path.join(CLAUDE_DIR, 'mithtech-kit.state.json');
-export const MANIFEST = path.join(CLAUDE_DIR, 'mithtech-kit.manifest.json');
-export const CONFLICT_LOG = path.join(CLAUDE_DIR, 'mithtech-kit-conflicts.log');
+export const LOCAL_CFG = path.join(CLAUDE_DIR, 'foreman.local.json');
+export const STATE = path.join(CLAUDE_DIR, 'foreman.state.json');
+export const MANIFEST = path.join(CLAUDE_DIR, 'foreman.manifest.json');
+export const CONFLICT_LOG = path.join(CLAUDE_DIR, 'foreman-conflicts.log');
 export const IS_WIN = process.platform === 'win32';
 
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -58,7 +61,8 @@ export function run(cmd, args, opts = {}) {
 export const git = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 
 export function localConfig() {
-  return readJSON(LOCAL_CFG, {});
+  // the old file name, until install.mjs has moved it (3.x only): the guard must not lose the protected sites
+  return readJSON(LOCAL_CFG, null) ?? readJSON(path.join(CLAUDE_DIR, 'mithtech-kit.local.json'), {});
 }
 export function saveLocalConfig(cfg) { writeJSON(LOCAL_CFG, cfg); }
 

@@ -7,7 +7,7 @@ import { CLAUDE_DIR, HOME, exists, readText, readJSON, localConfig } from './com
 import { scanConflicts } from './conflicts.mjs';
 import { decide } from './guard.mjs';
 
-const GUARD_LOG = () => path.join(CLAUDE_DIR, 'mithtech-kit', 'guard.jsonl');
+const GUARD_LOG = () => path.join(CLAUDE_DIR, 'foreman', 'guard.jsonl');
 const SCRIPT = /(["']?)((?:\/|~\/|[A-Za-z]:[\\/])[^"'\s]+\.(?:mjs|cjs|js|py|sh|ts))\1/;
 const show = (p) => (p.startsWith(HOME + path.sep) ? `~${p.slice(HOME.length)}` : p).split(path.sep).join('/');
 const ruleOf = (t) => (String(t).match(/\brules? ([A-Z]{1,2}\d\d)\b/) || [])[1] || '';
@@ -62,7 +62,7 @@ async function outcomes(ids, days) {
           if (x.type === 'tool_use') { if (after) { next.set(after, { name: x.name, id: x.id }); after = null; } continue; }
           if (x.type !== 'tool_result' || !ids.has(x.tool_use_id)) continue;
           const t = typeof x.content === 'string' ? x.content : (x.content || []).map((y) => y.text || '').join(' ');
-          res.set(x.tool_use_id, /doesn.t want to proceed|rejected|was denied|user declined/i.test(t) ? 'no' : /hook error|Mithtech kit:/.test(t) && x.is_error ? 'blocked' : 'yes');
+          res.set(x.tool_use_id, /doesn.t want to proceed|rejected|was denied|user declined/i.test(t) ? 'no' : /hook error|Mithtech kit:|Foreman:/.test(t) && x.is_error ? 'blocked' : 'yes');
           after = x.tool_use_id;
         }
       }

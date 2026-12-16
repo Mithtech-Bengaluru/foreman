@@ -5,7 +5,7 @@
 //   minimax.mjs mmx <args>    run the mmx CLI with the key (text chat, search, quota ...)
 //   minimax.mjs setup         register both MCP servers in Claude Code (user scope)
 //   minimax.mjs doctor        show the settings this computer uses; never prints the key
-// Settings: `minimax` in ~/.claude/mithtech-kit.local.json:
+// Settings: `minimax` in ~/.claude/foreman.local.json:
 //   envFile    file that holds the key (KEY=value lines); read at launch, never copied
 //   keyVar     the variable in envFile that holds the key (default MINIMAX_API_KEY_DEV)
 //   apiHost    default https://api.minimax.io (global region)

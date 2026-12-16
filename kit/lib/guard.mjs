@@ -189,9 +189,9 @@ function benchSite({ w, dir }, cfg) {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
     if (/[$%]/.test(site)) return deny(`write the site name in the command itself; the guard cannot see what ${site} holds`);
     if (!isDev) return deny(`migrate on non-dev site ${site} is blocked (rule F22)`);
-    return { decision: 'allow', reason: `Mithtech kit: migrate on dev site ${site}.` };
+    return { decision: 'allow', reason: `Foreman: migrate on dev site ${site}.` };
   }
-  if (isDev && ['backup', 'run-tests'].includes(sub)) return { decision: 'allow', reason: `Mithtech kit: ${sub} on dev site ${site}.` };
+  if (isDev && ['backup', 'run-tests'].includes(sub)) return { decision: 'allow', reason: `Foreman: ${sub} on dev site ${site}.` };
   if (site && !isDev && SITE_WRITES.has(sub)) return ask(`bench ${sub} on non-dev site ${site}`);
   return null;
 }
@@ -323,6 +323,6 @@ function edit(abs, cwd) {
 }
 
 const lines = (f) => readText(f).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-const deny = (why) => ({ decision: 'deny', reason: `Mithtech kit: ${why}. If this block is wrong, tell the user and wait; do not work around it.` });
-const ask = (why) => ({ decision: 'ask', reason: `Mithtech kit: ${why}.` });
+const deny = (why) => ({ decision: 'deny', reason: `Foreman: ${why}. If this block is wrong, tell the user and wait; do not work around it.` });
+const ask = (why) => ({ decision: 'ask', reason: `Foreman: ${why}.` });
 export const _home = HOME;

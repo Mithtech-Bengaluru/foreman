@@ -19,8 +19,8 @@ const notes = [];   // kit messages, printed last when there is room
 const st = readJSON(STATE, {});
 if (st.message && !st.shown) { notes.push(`kit: ${st.message}`); st.shown = true; writeJSON(STATE, st); }
 if (st.skillsMessage && !st.skillsShown) { notes.push(st.skillsMessage); st.skillsShown = true; writeJSON(STATE, st); }
-// MITHTECH_NO_BACKGROUND: the tests set it, so no detached child outlives them and refills their temp folder.
-const background = !process.env.MITHTECH_NO_BACKGROUND;
+// FOREMAN_NO_BACKGROUND: the tests set it, so no detached child outlives them and refills their temp folder.
+const background = !process.env.FOREMAN_NO_BACKGROUND;
 if (background && (!st.lastCheck || Date.now() - Date.parse(st.lastCheck) > 24 * 3600e3)) {
   st.lastCheck = new Date().toISOString(); writeJSON(STATE, st);
   const child = spawn(process.execPath, [path.join(KIT, 'scripts', 'update.mjs'), '--background'], { detached: true, stdio: 'ignore' });
@@ -46,7 +46,7 @@ const skill = /^frappe/.test(stack) ? 'frappe-dev' : stack === 'medusa' ? 'medus
 const inRepo = !!git(cwd, 'rev-parse', '--show-toplevel').out;
 const childRepos = inRepo ? [] : subRepos(top);
 if (!inRepo && stack === 'other' && childRepos.length) out.push(`project: none (${path.basename(top)} holds ${childRepos.length} repos, for example ${childRepos.slice(0, 3).join(', ')}). Name the repo you work in; skip project steps until then.`);
-else out.push(`project: ${path.basename(top)} | stack: ${stack} | branch: ${branch} | skill: mithtech:${skill}${stack === 'frappe bench' ? ' | each app under apps/ is its own repo' : ''}`);
+else out.push(`project: ${path.basename(top)} | stack: ${stack} | branch: ${branch} | skill: foreman:${skill}${stack === 'frappe bench' ? ' | each app under apps/ is its own repo' : ''}`);
 // hooks run from the plugin cache, scripts from the clone: say so when they differ
 const cfg0 = localConfig();
 const cloneV = cfg0.kitPath ? readText(path.join(cfg0.kitPath, 'kit', 'VERSION')).trim() : '';
@@ -84,7 +84,7 @@ if (!worker && has('STATUS.md')) {
   const read = ['HANDOFF.md', 'pending_work'].filter(has);
   if (read.length) out.push(`read first: ${read.join(', ')} (no STATUS.md yet)`);
 }
-if (!worker && inRepo) out.push(`before you change code: load ${'mithtech:' + skill}; add mithtech:enterprise-core for money, permissions or data. Read only the docs the task needs.${status.length ? ' Never re-ask a point under Decided; finish open items that belong to the task.' : ''}`);
+if (!worker && inRepo) out.push(`before you change code: load ${'foreman:' + skill}; add foreman:enterprise-core for money, permissions or data. Read only the docs the task needs.${status.length ? ' Never re-ask a point under Decided; finish open items that belong to the task.' : ''}`);
 // the AI helper choices made in Foreman (one line, only when one differs from the default)
 const ag = agentsLine(cfg0); if (ag) safety.push(ag);
 if (worker) safety.push('worker session: edit only files in .claude/owns.txt; questions go to questions.md');

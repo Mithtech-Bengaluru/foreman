@@ -4,7 +4,7 @@ import path from 'node:path';
 import { HOME, run, exists, readText } from './common.mjs';
 import { changedFiles, addedLines } from './changed.mjs';
 
-export const SEMGREP_RULES = path.join(HOME, '.cache', 'mithtech-kit', 'semgrep-frappe', 'rules');
+export const SEMGREP_RULES = path.join(HOME, '.cache', 'foreman', 'semgrep-frappe', 'rules');
 const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
 const missing = (r) => !r.out && !r.err; // the program did not start
 

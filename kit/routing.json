@@ -1,5 +1,5 @@
 {
-  "_doc": "Model and effort routing: the single source. Resolve with `node kit/scripts/route.mjs <route-id|describe:work> [--floor id]`; never copy these values into skills or templates. Aliases resolve through ~/.claude/mithtech-kit.local.json modelRemap (written by install --doctor). Verified 2026-11-08 against code.claude.com/docs/en/model-config.",
+  "_doc": "Model and effort routing: the single source. Resolve with `node kit/scripts/route.mjs <route-id|describe:work> [--floor id]`; never copy these values into skills or templates. Aliases resolve through ~/.claude/foreman.local.json modelRemap (written by install --doctor). Verified 2026-11-08 against code.claude.com/docs/en/model-config.",
   "models": {
     "haiku": { "alias": "haiku", "id": "claude-haiku-5-5" },
     "sonnet": { "alias": "sonnet", "id": "claude-sonnet-5-5" },

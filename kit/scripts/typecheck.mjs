@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { HOME, exists, readJSON, KIT, IS_WIN } from '../lib/common.mjs';
 
-const bin = path.join(HOME, '.cache', 'mithtech-kit', 'ts7', 'node_modules', '.bin', IS_WIN ? 'tsc.cmd' : 'tsc');
+const bin = path.join(HOME, '.cache', 'foreman', 'ts7', 'node_modules', '.bin', IS_WIN ? 'tsc.cmd' : 'tsc');
 if (!exists(bin)) { console.error(`typecheck: TypeScript 7 is missing; run node ${KIT}/scripts/devtools.mjs setup`); process.exit(2); }
 let p = path.resolve(process.argv[2] || '.');
 if (!/\.json$/.test(p)) for (let d = p; ; d = path.dirname(d)) { if (exists(path.join(d, 'tsconfig.json'))) { p = path.join(d, 'tsconfig.json'); break; } if (path.dirname(d) === d) { console.error('typecheck: no tsconfig.json here or above'); process.exit(2); } }

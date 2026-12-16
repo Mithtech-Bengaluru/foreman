@@ -1,5 +1,5 @@
 // The one router. Every path that starts work (worker.mjs, the route-guard hook, the CLI, --doctor) uses this file.
-// Source data: kit/routing.json. Per-machine remap: ~/.claude/mithtech-kit.local.json (modelRemap).
+// Source data: kit/routing.json. Per-machine remap: ~/.claude/foreman.local.json (modelRemap).
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, readJSON, readText, exists, localConfig } from './common.mjs';

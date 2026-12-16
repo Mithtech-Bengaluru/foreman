@@ -1,7 +1,7 @@
 {
-  "name": "mithtech",
-  "version": "2.6.1",
-  "description": "Mithtech kit: orchestrate with approval gates, reuse-first stack skills, guardrail hooks, self-update.",
+  "name": "foreman",
+  "version": "3.0.0",
+  "description": "Foreman: orchestrate with approval gates, reuse-first stack skills, guardrail hooks, self-update.",
   "author": {
     "name": "Mithtech"
   },

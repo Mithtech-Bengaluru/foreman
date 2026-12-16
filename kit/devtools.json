@@ -1,5 +1,5 @@
 {
-  "_doc": "Developer tools the kit installs (owner's choice, 2026-12-15). mac: Homebrew; win: winget id; npm, cargo, uv: name@version. Linux uses Homebrew when it is installed, else uv or cargo. needs: skip when that command is missing. Opt out on one computer with `tools: false` or `toolsExclude: [\"id\"]` in ~/.claude/mithtech-kit.local.json.",
+  "_doc": "Developer tools the kit installs (owner's choice, 2026-12-15). mac: Homebrew; win: winget id; npm, cargo, uv: name@version. Linux uses Homebrew when it is installed, else uv or cargo. needs: skip when that command is missing. Opt out on one computer with `tools: false` or `toolsExclude: [\"id\"]` in ~/.claude/foreman.local.json.",
   "tools": [
     { "id": "mergiraf", "bin": "mergiraf", "mac": "mergiraf", "win": "Mergiraf.Mergiraf", "cargo": "mergiraf@0.20.0" },
     { "id": "ast-grep", "bin": "ast-grep", "mac": "ast-grep", "win": "ast-grep.ast-grep", "cargo": "ast-grep@0.51.3" },

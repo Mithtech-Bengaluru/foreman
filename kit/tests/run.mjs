@@ -16,7 +16,7 @@ import { makeTmp, removeStale } from './tmp.mjs';
 
 const quiet = process.argv.includes('--quiet'), IS_WIN_T = process.platform === 'win32';
 const tmp = makeTmp();
-const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), MITHTECH_NO_BACKGROUND: '1', MITHTECH_SLOT_DIR: path.join(tmp, 'slots-env'), MITHTECH_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) };
+const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), FOREMAN_NO_BACKGROUND: '1', FOREMAN_SLOT_DIR: path.join(tmp, 'slots-env'), FOREMAN_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) };
 fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
 const results = [];
 const t = (name, ok, detail = '') => results.push({ name, ok, detail });
@@ -38,7 +38,7 @@ fs.writeFileSync(path.join(repo, '.claude', 'vendored.txt'), 'apps/erpnext/**\n'
 t('force-push blocked', bash('git push --force origin feat/x').code === 2);
 t('force-push -f blocked', bash('git push -f origin feat/x').code === 2);
 t('force-with-lease blocked', bash('git push --force-with-lease origin x').code === 2);
-{ const gl = path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit', 'guard.jsonl'), tx = fs.existsSync(gl) ? fs.readFileSync(gl, 'utf8') : '';
+{ const gl = path.join(env.CLAUDE_CONFIG_DIR, 'foreman', 'guard.jsonl'), tx = fs.existsSync(gl) ? fs.readFileSync(gl, 'utf8') : '';
   t('guard log: a block is written with its reason and never the command text', /"d":"deny"/.test(tx) && !/force-with-lease origin x/.test(tx) && /force-push|force push/i.test(tx), tx.slice(0, 300)); }
 t('push to main allowed', bash('git push origin main').code === 0);
 t('push HEAD:main allowed', bash('git push origin HEAD:main').code === 0);
@@ -202,7 +202,7 @@ t('session start prints the worker limit first', /^worker session:/.test(ss.out)
 }
 {
   let s = {};
-  try { s = JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit.state.json'), 'utf8')); } catch {}
+  try { s = JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.state.json'), 'utf8')); } catch {}
   t('session start starts no background child in tests', !s.lastCheck && !s.lastSkillSync);
 }
 
@@ -364,8 +364,8 @@ t('hook ignores an offer card (title only)', rg(SS, { initiation: 'offer', title
 t('hook ignores a started proposal', rg(SS, { proposal_id: 'task_1' }).code === 0);
 { const r = rg('Agent', { subagent_type: 'general-purpose', prompt: 'x' }); t('hook fills an Agent with no model', r.code === 0 && !!filled(r)?.model && filled(r)?.prompt === 'x', r.out + r.err); }
 t('hook allows an Agent with a model', rg('Agent', { subagent_type: 'Explore', prompt: 'x', model: 'haiku' }).code === 0);
-t('hook allows a kit agent', rg('Agent', { subagent_type: 'mithtech:worker', prompt: 'x' }).code === 0);
-{ const f = filled(rg('Agent', { subagent_type: 'mithtech:worker', prompt: 'Floor: money' })); t('hook raises a kit agent to a named floor', f?.effort === 'high' && f?.subagent_type === 'mithtech:worker', JSON.stringify(f)); }
+t('hook allows a kit agent', rg('Agent', { subagent_type: 'foreman:worker', prompt: 'x' }).code === 0);
+{ const f = filled(rg('Agent', { subagent_type: 'foreman:worker', prompt: 'Floor: money' })); t('hook raises a kit agent to a named floor', f?.effort === 'high' && f?.subagent_type === 'foreman:worker', JSON.stringify(f)); }
 { const f = filled(rg('Agent', { subagent_type: 'general-purpose', prompt: 'Floor: money', model: 'opus' })); t('hook sets effort for a floor on a general Agent', f?.model === 'opus' && f?.effort === 'high', JSON.stringify(f)); }
 t('hook blocks an Agent set below a floor', rg('Agent', { subagent_type: 'general-purpose', prompt: 'Floor: money', model: 'haiku', effort: 'low' }).code === 2);
 t('hook allows an Agent fork (it inherits)', rg('Agent', { subagent_type: 'fork', prompt: 'x' }).code === 0);
@@ -439,8 +439,8 @@ const sha2 = G('rev-parse', 'HEAD').stdout.trim();
 const fakeKit = path.join(tmp, 'fakekit'); fs.mkdirSync(path.join(fakeKit, 'kit', 'registry'), { recursive: true });
 const setReg = (packs) => fs.writeFileSync(path.join(fakeKit, 'kit', 'registry', 'skills.json'), JSON.stringify({ version: 1, packs }));
 const pk = (ref, names) => ({ id: 'p', repo: 'o/r', ref, use: 'u', skills: names.map((n) => ({ name: n, path: `skills/${n}`, desc: 'd' })) });
-fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit.local.json'), JSON.stringify({ kitPath: fakeKit }));
-const senv = { ...env, MITHTECH_SKILLS_BASE: gh + path.sep };
+fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), JSON.stringify({ kitPath: fakeKit }));
+const senv = { ...env, FOREMAN_SKILLS_BASE: gh + path.sep };
 const sk = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'skills.mjs'), ...a], { env: senv, encoding: 'utf8' });
 const SD = path.join(env.CLAUDE_CONFIG_DIR, 'skills');
 fs.mkdirSync(path.join(SD, 'gamma'), { recursive: true }); fs.writeFileSync(path.join(SD, 'gamma', 'SKILL.md'), 'mine\n');
@@ -466,14 +466,14 @@ t('sync keeps a locally edited skill (no --force)', /edited here/.test(fs.readFi
 sk('sync', '--force');
 t('sync --force replaces it with the pinned copy', /v1/.test(fs.readFileSync(path.join(SD, 'alpha', 'SKILL.md'), 'utf8')));
 setReg([pk(sha1, ['alpha', 'beta'])]);
-fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit.local.json'), JSON.stringify({ kitPath: fakeKit, skillsExclude: ['beta'] }));
+fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), JSON.stringify({ kitPath: fakeKit, skillsExclude: ['beta'] }));
 sk('sync');
 t('skillsExclude skips a skill on this computer', !fs.existsSync(path.join(SD, 'beta')));
 setReg([{ ...pk(sha1, ['alpha']), repo: 'o/missing' }]);
-fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit.local.json'), JSON.stringify({ kitPath: fakeKit }));
+fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), JSON.stringify({ kitPath: fakeKit }));
 const s5 = sk('sync', '--force');
 t('sync reports a failed install and leaves the old skill', s5.status === 1 && /failed/.test(s5.stdout + s5.stderr) && fs.existsSync(path.join(SD, 'alpha', 'SKILL.md')), s5.stdout + s5.stderr);
-fs.rmSync(path.join(env.CLAUDE_CONFIG_DIR, 'mithtech-kit.local.json'), { force: true });
+fs.rmSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), { force: true });
 const sdc = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'skills.mjs'), 'docs', '--check'], { encoding: 'utf8' });
 t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
 
@@ -490,7 +490,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
 
 // tidy --apply: removes only safe things, only after a yes, only with a person at the terminal
 {
-  const tr = path.join(tmp, 'tidyapply'), home = path.join(tmp, 'tidyhome'); fs.mkdirSync(tr); fs.mkdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech', '1.0.0'), { recursive: true });
+  const tr = path.join(tmp, 'tidyapply'), home = path.join(tmp, 'tidyhome'); fs.mkdirSync(tr); fs.mkdirSync(path.join(home, 'plugins', 'cache', 'foreman', 'foreman', '1.0.0'), { recursive: true });
   const gg = (...a) => spawnSync('git', ['-C', tr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
   gg('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(tr, '.gitignore'), '.env\n'); gg('add', '-A'); gg('commit', '-qm', 'x');
   // a branch with one commit of its own, merged
@@ -501,9 +501,9 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   fs.writeFileSync(path.join(wt('dirty'), 'work'), '1'); fs.writeFileSync(path.join(wt('secret'), '.env'), 'x');
   for (let d = 1; d < 6; d++) fs.writeFileSync(path.join(home, `settings.json.bak-2026-01-0${d}`), '');
   fs.writeFileSync(path.join(home, 'settings.json.bak-mine'), '');
-  fs.mkdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech', '2.0.0'));
-  fs.writeFileSync(path.join(home, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'mithtech@mithtech-kit': [{ version: '2.0.0' }] } }));
-  const go = (input, test = true) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--apply', 'work', 'kit', '--dir', tr], { env: { ...env, CLAUDE_CONFIG_DIR: home, ...(test ? { MITHTECH_TIDY_TEST: '1' } : {}) }, input, encoding: 'utf8' });
+  fs.mkdirSync(path.join(home, 'plugins', 'cache', 'foreman', 'foreman', '2.0.0'));
+  fs.writeFileSync(path.join(home, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { 'foreman@foreman': [{ version: '2.0.0' }] } }));
+  const go = (input, test = true) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--apply', 'work', 'kit', '--dir', tr], { env: { ...env, CLAUDE_CONFIG_DIR: home, ...(test ? { FOREMAN_TIDY_TEST: '1' } : {}) }, input, encoding: 'utf8' });
   const branches = () => gg('branch', '--format=%(refname:short)').stdout.split('\n').filter(Boolean).sort().join(), baks = () => fs.readdirSync(home).filter((f) => /bak/.test(f)).length;
   t('tidy --apply refuses without a terminal', go('y\ny\ny\n', false).status === 2 && branches() === 'clean,dirty,main,merged,open,secret');
   // --merged, for consolidate: no questions; a folder in use stays
@@ -523,7 +523,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   go('n\n\n\n'); t('tidy --apply removes nothing without a yes', branches() === 'clean,dirty,fresh,fresh2,main,merged,open,secret' && baks() === 6);
   const o = go('y\ny\ny\n');
   t('tidy --apply removes merged work and keeps the rest', branches() === 'dirty,fresh,fresh2,main,open,secret' && !fs.existsSync(wt('clean')) && fs.existsSync(path.join(wt('dirty'), 'work')) && fs.existsSync(path.join(wt('secret'), '.env')), branches() + o.stdout + o.stderr);
-  t('tidy --apply keeps the newest three copies, your own files and the plugin in use', fs.readdirSync(home).filter((f) => /bak/.test(f)).sort().join() === 'settings.json.bak-2026-01-03,settings.json.bak-2026-01-04,settings.json.bak-2026-01-05,settings.json.bak-mine' && fs.readdirSync(path.join(home, 'plugins', 'cache', 'mithtech-kit', 'mithtech')).join() === '2.0.0', o.stdout);
+  t('tidy --apply keeps the newest three copies, your own files and the plugin in use', fs.readdirSync(home).filter((f) => /bak/.test(f)).sort().join() === 'settings.json.bak-2026-01-03,settings.json.bak-2026-01-04,settings.json.bak-2026-01-05,settings.json.bak-mine' && fs.readdirSync(path.join(home, 'plugins', 'cache', 'foreman', 'foreman')).join() === '2.0.0', o.stdout);
 }
 
 // Foreman: sandbox home and coding folder; the server answers only with its key, edits with a copy, and undoes
@@ -537,29 +537,29 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const longSt = Array.from({ length: 60 }, (_, i) => `- line ${i}`).join('\n'), tplText = '# Video template\n' + 'Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. Keep the build quick and the screens calm for every visitor of the video. ';
   put(fr, 'shop/archived_apps/old/HANDOFF.md', 'old'); put(fr, 'shop/specs/a/STATUS.md', longSt); put(fr, 'shop/video/CLAUDE.md', tplText); put(fr, 'other/video/CLAUDE.md', tplText);
   put(fr, 'shop/docs/programs/p2/plan.md', '# Plan\n' + 'Build the returns module first. '.repeat(100));
-  put(fh, 'CLAUDE.md', '# Mine\n<!-- mithtech-kit:start -->\n# Mithtech kit v0.0.1: an old block\n<!-- mithtech-kit:end -->\n');
-  put(fr, 'shop/apps/x/CLAUDE.md', '# X\n- Coupons live in src/coupon.\n- Follow rule E13 for every sync.\n<!-- mithtech-kit:project skill=x v=1 -->\n- Follow rule E13 inside the kit block.\n<!-- mithtech-kit:end -->\n'); put(fr, 'shop/HANDOFF.md', 'old'); put(fr, 'shop/.env', 'SECRET=1'); spawnSync('git', ['init', '-q', '-b', 'main', path.join(fr, 'shop')]);
-  put(fh, 'mithtech-kit.local.json', JSON.stringify({ codingRoot: fr, machine: 'test-mac', kitSource: '/nowhere' })); put(fh, 'settings.json', '{"permissions":{"allow":["Bash(x)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node /nowhere/gone-hook.mjs"}]}]}}'); put(fh, 'settings.local.json', '{ not json');
+  put(fh, 'CLAUDE.md', '# Mine\n<!-- foreman:start -->\n# Foreman v0.0.1: an old block\n<!-- foreman:end -->\n');
+  put(fr, 'shop/apps/x/CLAUDE.md', '# X\n- Coupons live in src/coupon.\n- Follow rule E13 for every sync.\n<!-- foreman:project skill=x v=1 -->\n- Follow rule E13 inside the kit block.\n<!-- foreman:end -->\n'); put(fr, 'shop/HANDOFF.md', 'old'); put(fr, 'shop/.env', 'SECRET=1'); spawnSync('git', ['init', '-q', '-b', 'main', path.join(fr, 'shop')]);
+  put(fh, 'foreman.local.json', JSON.stringify({ codingRoot: fr, machine: 'test-mac', kitSource: '/nowhere' })); put(fh, 'settings.json', '{"permissions":{"allow":["Bash(x)"]},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"node /nowhere/gone-hook.mjs"}]}]}}'); put(fh, 'settings.local.json', '{ not json');
   put(fh, 'projects/-p/memory/MEMORY.md', '- [A](a.md) x\n- [B](b.md) y\n'); put(fh, 'projects/-p/memory/a.md', 'memory a');
   const ts = new Date().toISOString(), use = (id, c) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { id: `m${id}`, usage: { output_tokens: 10 }, content: [{ type: 'tool_use', id, name: 'Bash', input: { command: c } }] } }), res = (id, x) => JSON.stringify({ type: 'user', timestamp: new Date(Date.now() + 60000).toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: id, content: x }] } });
-  const log = [use('t1', 'bench --site a migrate'), res('t1', 'ok'), use('t2', 'cat .env'), res('t2', 'PreToolUse:Bash hook error: Mithtech kit: .env files are never read (rule E10).')].join('\n');
+  const log = [use('t1', 'bench --site a migrate'), res('t1', 'ok'), use('t2', 'cat .env'), res('t2', 'PreToolUse:Bash hook error: Foreman: .env files are never read (rule E10).')].join('\n');
   put(fh, 'projects/-p/one.jsonl', log); put(fh, 'projects/-p/fork.jsonl', log); // a fork repeats its history
   const e = { ...env, CLAUDE_CONFIG_DIR: fh, HOME: path.join(tmp, 'fmhome'), USERPROFILE: path.join(tmp, 'fmhome') }; fs.mkdirSync(e.HOME);
   // Work: a STATUS.md with an owner line, a merged branch, and a titled session in the project
   const shop = path.join(fr, 'shop'), sg = (...a) => spawnSync('git', ['-C', shop, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
   put(fr, 'shop/STATUS.md', '# shop\n\n## Now\n- Returns module built.\n\n## Next\n- Coupons.\n- Owner: approve the wireframe.\n'); sg('add', 'STATUS.md'); sg('commit', '-qm', 'first'); sg('branch', 'done-work');
-  put(fh, 'projects/-shop/s1.jsonl', [JSON.stringify({ type: 'user', cwd: shop }), JSON.stringify({ type: 'custom-title', customTitle: 'Returns module' }), JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'tool_use', id: 'sk1', name: 'Skill', input: { skill: 'mithtech:frappe-dev' } }, { type: 'text', text: 'Lesson FG03 applies.' }] } }), JSON.stringify({ type: 'last-prompt', lastPrompt: 'run the gate' })].join('\n') + '\n');
+  put(fh, 'projects/-shop/s1.jsonl', [JSON.stringify({ type: 'user', cwd: shop }), JSON.stringify({ type: 'custom-title', customTitle: 'Returns module' }), JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'tool_use', id: 'sk1', name: 'Skill', input: { skill: 'foreman:frappe-dev' } }, { type: 'text', text: 'Lesson FG03 applies.' }] } }), JSON.stringify({ type: 'last-prompt', lastPrompt: 'run the gate' })].join('\n') + '\n');
   put(fh, 'projects/-a/memory/fact.md', 'Test logins on local dev sites use the shared test password from the kit rules.'); put(fh, 'projects/-b/memory/fact.md', 'Test logins on local dev sites use the shared test password from the kit rules.');
   // removal: a skill from outside, a user MCP server with a secret, and the kit's own MiniMax server
   put(fh, 'skills/outside/SKILL.md', '---\nname: outside\n---\n'); put(e.HOME, '.claude.json', JSON.stringify({ mcpServers: { vault: { command: 'v', env: { TOKEN: 'sk-secret' } }, minimax: { command: 'node' } } }));
-  const fake = path.join(tmp, 'fakeclaude'); fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 }); e.MITHTECH_CLAUDE_BIN = fake;
+  const fake = path.join(tmp, 'fakeclaude'); fs.writeFileSync(fake, '#!/bin/sh\nexit 0\n', { mode: 0o755 }); e.FOREMAN_CLAUDE_BIN = fake;
   // a live program with one written pack, for the review page
-  put(fr, 'shop/docs/programs/p1/modules/m/G1.md', '# Pack\n- one'); e.MITHTECH_PROGRAMS = path.join(tmp, 'fm-programs.json'); fs.writeFileSync(e.MITHTECH_PROGRAMS, JSON.stringify({ programs: { p1: { repo: shop, status: 'live' } }, resources: {} }));
+  put(fr, 'shop/docs/programs/p1/modules/m/G1.md', '# Pack\n- one'); e.FOREMAN_PROGRAMS = path.join(tmp, 'fm-programs.json'); fs.writeFileSync(e.FOREMAN_PROGRAMS, JSON.stringify({ programs: { p1: { repo: shop, status: 'live' } }, resources: {} }));
   const fm = (a, input) => spawnSync(process.execPath, [path.join(KIT, 'foreman.mjs'), ...a], { env: e, input, encoding: 'utf8' });
   const ins = JSON.parse(fm(['insights']).stdout);
   t('insights: a forked session is counted once', ins.runs.find((r) => r.kind === 'Frappe migrate')?.n === 1 && ins.blocks[0]?.n === 1 && ins.tokens.days[0]?.out === 20, JSON.stringify(ins));
   const good = { kind: 'Tool', title: 'T', change: 'c', helps: 'h', slows: 's', time: 'better', tokens: 'no change', mac: 'worse', evidence: 'e', from: 'f' };
-  t('suggestions: a missing effect is refused, a full one says which computer and when', fm(['suggest', '-'], JSON.stringify({ ...good, slows: '' })).status === 1 && fm(['suggest', '-'], JSON.stringify(good)).status === 0 && (() => { const s = JSON.parse(fs.readFileSync(path.join(fh, 'mithtech-kit', 'suggestions.json'), 'utf8')).items[0]; return s.computer === 'test-mac' && Date.parse(s.at) > 0 && s.state === 'new'; })());
+  t('suggestions: a missing effect is refused, a full one says which computer and when', fm(['suggest', '-'], JSON.stringify({ ...good, slows: '' })).status === 1 && fm(['suggest', '-'], JSON.stringify(good)).status === 0 && (() => { const s = JSON.parse(fs.readFileSync(path.join(fh, 'foreman', 'suggestions.json'), 'utf8')).items[0]; return s.computer === 'test-mac' && Date.parse(s.at) > 0 && s.state === 'new'; })());
   const { spawn } = await import('node:child_process'), port = 40000 + (process.pid % 20000), srv = spawn(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', String(port)], { env: e, stdio: ['ignore', 'pipe', 'pipe'] });
   const first = await new Promise((ok) => { srv.stdout.once('data', (d) => ok(String(d))); setTimeout(() => ok(''), 8000); }), k = (first.match(/k=([\w-]+)/) || [])[1], base = `http://127.0.0.1:${port}`;
   const rq = async (m, p, b, h = {}) => { const r = await fetch(base + p, { method: m, headers: { 'x-foreman': k, ...h }, body: b && JSON.stringify(b) }); return { s: r.status, j: await r.json().catch(() => null) }; };
@@ -580,7 +580,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const ag0 = (await rq('GET', '/api/agents')).j;
   t('agents: MiniMax is on for every use by default and nothing is printed', ag0.minimax.on && ag0.minimax.uses.every((u) => u.on) && ag0.line === '' && ag0.others.length > 10, JSON.stringify(ag0.minimax));
   const sv = await rq('POST', '/api/agents', { minimax: { on: true, uses: { music: false } }, others: { codex: { on: true, use: 'second opinion', model: 'gpt-5; rm' }, nosuch: { on: true } } });
-  const ag1 = (await rq('GET', '/api/agents')).j, lc = JSON.parse(fs.readFileSync(path.join(fh, 'mithtech-kit.local.json'), 'utf8'));
+  const ag1 = (await rq('GET', '/api/agents')).j, lc = JSON.parse(fs.readFileSync(path.join(fh, 'foreman.local.json'), 'utf8'));
   t('agents: a save keeps known helpers only, cleans the model and makes one line', sv.s === 200 && /off for music/.test(ag1.line) && /Codex CLI may be used for: second opinion \(model gpt-5rm\)/.test(ag1.line) && !lc.agents.others.nosuch, ag1.line);
   const rbefore = fs.readFileSync(path.join(KIT, 'routing.json'), 'utf8'), rbad = (await rq('POST', '/api/agents', { routes: [{ id: 'light', model: 'gpt', effort: 'low' }] })).j.error || '';
   t('agents: a model that routing.json does not know is refused and nothing is written', /(Not a valid choice|source folder)/.test(rbad) && fs.readFileSync(path.join(KIT, 'routing.json'), 'utf8') === rbefore, rbad);
@@ -607,9 +607,9 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const bl = (await rq('GET', '/api/blockers?fresh=1')).j, kinds = bl.items.map((x) => x.kind);
   t('blockers: a broken settings file and a hook with a missing script are found', kinds.includes('Broken settings') && kinds.includes('Broken hook'), JSON.stringify(bl.items));
   const us = (await rq('GET', '/api/usage?days=30')).j, s1 = fs.readFileSync(path.join(fh, 'projects/-shop/s1.jsonl'), 'utf8');
-  fs.appendFileSync(path.join(fh, 'projects/-shop/s1.jsonl'), JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'tool_use', id: 'sk2', name: 'Skill', input: { skill: 'mithtech:frappe-dev' } }] } }) + '\n');
-  const us2 = (await rq('GET', '/api/usage?days=30&fresh=1')).j, ixf = JSON.parse(fs.readFileSync(path.join(fh, 'mithtech-kit', 'usage-index.json'), 'utf8'));
-  t('usage index: counts skills and cited lessons, then reads only what is new', us.skill['mithtech:frappe-dev'] === 1 && us.lesson.FG03 === 1 && us2.skill['mithtech:frappe-dev'] === 2 && ixf.files[path.join(fh, 'projects/-shop/s1.jsonl')].off > s1.length, JSON.stringify([us.skill, us2.skill]));
+  fs.appendFileSync(path.join(fh, 'projects/-shop/s1.jsonl'), JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'tool_use', id: 'sk2', name: 'Skill', input: { skill: 'foreman:frappe-dev' } }] } }) + '\n');
+  const us2 = (await rq('GET', '/api/usage?days=30&fresh=1')).j, ixf = JSON.parse(fs.readFileSync(path.join(fh, 'foreman', 'usage-index.json'), 'utf8'));
+  t('usage index: counts skills and cited lessons, then reads only what is new', us.skill['foreman:frappe-dev'] === 1 && us.lesson.FG03 === 1 && us2.skill['foreman:frappe-dev'] === 2 && ixf.files[path.join(fh, 'projects/-shop/s1.jsonl')].off > s1.length, JSON.stringify([us.skill, us2.skill]));
   const rd = (await rq('GET', '/api/reads?project=shop&task=Bug%20fix')).j;
   t('what Claude reads: start and task, split kit / computer / project, with tokens', rd.start.some((x) => x.name === 'shop/CLAUDE.md' && x.source === 'project' && x.tokens > 0) && rd.total === rd.split.kit + rd.split.computer + rd.split.project && rd.tasks.length >= 4, JSON.stringify(rd));
   const ls = (await rq('GET', '/api/lessons')).j;
@@ -625,7 +625,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   if (!IS_WIN_T) {
     const os1 = (await rq('GET', '/api/outsiders')).j.items, sk = os1.find((x) => x.name === 'outside'), vault = os1.find((x) => x.name === 'vault');
     t('outsiders: lists a skill and an MCP server from outside, never the kit\'s own', !!sk && !!vault && !os1.some((x) => x.name === 'minimax'), JSON.stringify(os1));
-    const rm = (await rq('POST', '/api/outsiders', { ids: [sk.id, vault.id] })).j.done, cp = path.join(fh, 'mithtech-kit', 'removed'), kept = fs.readdirSync(cp).map((d) => fs.readFileSync(path.join(cp, d, 'removed.json'), 'utf8')).join();
+    const rm = (await rq('POST', '/api/outsiders', { ids: [sk.id, vault.id] })).j.done, cp = path.join(fh, 'foreman', 'removed'), kept = fs.readdirSync(cp).map((d) => fs.readFileSync(path.join(cp, d, 'removed.json'), 'utf8')).join();
     t('outsiders: removal keeps a copy of the skill and the server, never a secret value', rm.every((x) => x.ok) && !fs.existsSync(path.join(fh, 'skills', 'outside')) && fs.readdirSync(path.join(fh, 'skills', '.trash')).length === 1 && /vault/.test(kept) && !/sk-secret/.test(kept), JSON.stringify(rm) + kept);
   }
   srv.kill();
@@ -649,46 +649,78 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('shortcut: uninstall removes ours and leaves a file that is not', r1 === mac && r2 === null && fs.existsSync(mac));
 }
 
-// clean-install.py, in a sandbox home with a stand-in kit repo
-const PY = ['python3', 'python'].find((p) => spawnSync(p, ['-c', 'import sys; sys.exit(sys.version_info < (3, 8))']).status === 0);
-if (PY) {
-  const hm = path.join(tmp, 'cihome'), cl = path.join(hm, '.claude'), src = path.join(tmp, 'cisrc');
+// the rename to Foreman and clean-install.mjs, each in a sandbox home with stand-ins for claude and the kit repo
+{
   const put = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };
   const gg = (d, ...a) => spawnSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  const has = (...p) => fs.existsSync(path.join(...p)), text = (...p) => fs.readFileSync(path.join(...p), 'utf8');
+  const bin = path.join(tmp, 'mvbin'), calls = path.join(tmp, 'mv-calls'), src = path.join(tmp, 'cisrc');
+  put(bin, 'claude', '#!/bin/sh\necho "$*" >> "' + calls + '"\n'); fs.chmodSync(path.join(bin, 'claude'), 0o755);
+  const { CLAUDE_CONFIG_DIR: _c, CLAUDE_CODE_REMOTE: _r, ...base } = env;
+  const boxEnv = (hm, extra) => ({ ...base, HOME: hm, USERPROFILE: hm, GIT_CONFIG_GLOBAL: path.join(hm, '.gitconfig'), FOREMAN_SKILLS_BASE: path.join(tmp, 'no-skills') + path.sep, PATH: bin + path.delimiter + process.env.PATH, ...extra });
+  const oldInstall = (hm) => {
+    const cl = path.join(hm, '.claude');
+    put(cl, 'CLAUDE.md', '# Mine\n- my rule\n\n<!-- mithtech-kit:start -->\nold kit\n<!-- mithtech-kit:end -->\n- my last rule\n');
+    put(cl, 'mithtech-kit.local.json', JSON.stringify({ devSites: ['a'], protectedSites: ['p.localhost'] }));
+    put(cl, 'mithtech-kit.manifest.json', JSON.stringify({ backups: [], created: [], added: { allow: ['Bash(kit rule)'], ask: [], deny: [] } }));
+    put(cl, 'mithtech-kit/programs.json', '{"programs":{}}'); put(cl, 'mithtech-kit-old/20260101-000000/x', '1');
+    put(cl, 'mithtech-skills.local.json', JSON.stringify({ installed: { theirs: { adopted: true }, ours: {} } }));
+    put(cl, 'skills/theirs/SKILL.md', 'x'); put(cl, 'skills/ours/SKILL.md', 'x');
+    put(cl, 'plugins/installed_plugins.json', JSON.stringify({ plugins: { 'mithtech@mithtech-kit': [{ version: '2.6.1' }] } }));
+    put(cl, 'plugins/known_marketplaces.json', '{"mithtech-kit":{}}');
+    put(cl, 'plugins/cache/mithtech-kit/mithtech/2.6.1/x', '1');
+    put(cl, 'projects/p/memory/m.md', 'memory');
+    put(cl, 'settings.json', JSON.stringify({ model: 'x', enabledPlugins: { 'mithtech@mithtech-kit': true, 'other@x': true }, extraKnownMarketplaces: { 'mithtech-kit': {} }, statusLine: { type: 'command', command: 'node "' + hm + '/mithtech-claude-kit/kit/scripts/statusline.mjs"' }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node "' + hm + '/mithtech-kit/kit/hooks/guard.mjs"' }, { type: 'command', command: 'mine' }] }] }, permissions: { allow: ['Bash(mine)', 'Bash(kit rule)', 'Bash(node ' + hm + '/mithtech-claude-kit/kit/x.mjs)'], deny: ['Read(mine)'] } }));
+    return cl;
+  };
+
+  // install.mjs moves an old install
+  const mh = path.join(tmp, 'mvhome'), cl = oldInstall(mh);
+  const inst = (...a) => spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--coding-root', tmp, ...a], { env: boxEnv(mh, { CLAUDE_CONFIG_DIR: cl, CLAUDE_CODE_REMOTE: 'true' }), encoding: 'utf8', timeout: 300000 });
+  const dry = inst('--dry-run');
+  t('rename: a dry run reports the move and changes nothing', /would move/.test(dry.stdout) && has(cl, 'mithtech-kit.local.json') && !has(cl, 'foreman.local.json') && !has(cl, 'foreman-old', 'x') && text(cl, 'CLAUDE.md').includes('mithtech-kit:start'), dry.stdout + dry.stderr);
+  const r = inst(), md = text(cl, 'CLAUDE.md'), s = JSON.parse(text(cl, 'settings.json')), cfg = JSON.parse(text(cl, 'foreman.local.json')), did = text(calls);
+  t('rename: config and data move to the new names, with a copy', cfg.protectedSites[0] === 'p.localhost' && cfg.devSites[0] === 'a' && has(cl, 'foreman', 'programs.json') && has(cl, 'foreman-old', '20260101-000000', 'x') && !has(cl, 'mithtech-kit') && !has(cl, 'mithtech-kit.local.json') && !has(cl, 'mithtech-kit-old') && fs.readdirSync(path.join(cl, 'foreman-old')).some((d) => has(cl, 'foreman-old', d, 'mithtech-kit.local.json')), r.stdout + r.stderr);
+  t('rename: one new block, your own lines stay', md.split('<!-- foreman:start -->').length === 2 && !/mithtech-kit:|old kit/.test(md) && /my rule/.test(md) && /my last rule/.test(md), md);
+  t('rename: the old plugin and marketplace go, other plugins stay', /plugin uninstall mithtech@mithtech-kit/.test(did) && /plugin marketplace remove mithtech-kit/.test(did) && !s.enabledPlugins['mithtech@mithtech-kit'] && s.enabledPlugins['other@x'] && !s.extraKnownMarketplaces?.['mithtech-kit'], did + JSON.stringify(s));
+  const again = inst();
+  t('rename: a second run moves nothing', again.status === 0 && !/renamed to Foreman/.test(again.stdout), again.stdout);
+  const ev = spawnSync(process.execPath, ['--input-type=module', '-e', 'await import(' + JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href) + '); process.stdout.write(process.env.FOREMAN_PROBE + process.env.FOREMAN_TWO)'], { env: { ...env, MITHTECH_PROBE: 'old', MITHTECH_TWO: 'old', FOREMAN_TWO: 'new' }, encoding: 'utf8' });
+  t('rename: old variables still work, new ones win', ev.stdout === 'oldnew', ev.stdout + ev.stderr);
+
+  // clean-install.mjs
+  const hm = path.join(tmp, 'cihome'), cc = path.join(hm, '.claude');
   put(src, 'kit/VERSION', '9.0.0\n'); put(src, '.gitignore', 'inbox/pending/\n');
   put(src, 'kit/install.mjs', "import fs from 'node:fs'; import os from 'node:os'; if (process.env.CI_FAIL) process.exit(1); fs.writeFileSync(os.homedir() + '/.claude/installed', 'yes');");
   gg(src, 'init', '-q', '-b', 'main'); gg(src, 'add', '-A'); gg(src, 'commit', '-qm', 'x');
   const reset = () => {
-    fs.rmSync(hm, { recursive: true, force: true }); fs.mkdirSync(cl, { recursive: true });
+    fs.rmSync(hm, { recursive: true, force: true }); oldInstall(hm);
     for (const c of ['mithtech-claude-kit', 'used-kit']) spawnSync('git', ['clone', '-q', src, path.join(hm, c)]);
     put(hm, 'used-kit/notes.md', 'unsaved'); put(hm, 'mithtech-claude-kit/inbox/pending/l.json', '{}');
-    put(cl, 'CLAUDE.md', '# Mine\n- my rule\n\n<!-- mithtech-kit:start -->\nold kit\n<!-- mithtech-kit:end -->\n- my last rule\n');
-    put(cl, 'settings.json', JSON.stringify({ model: 'x', statusLine: { type: 'command', command: `node "${hm}/mithtech-claude-kit/kit/scripts/statusline.mjs"` }, permissions: { allow: ['Bash(mine)', 'Bash(kit rule)', `Bash(node ${hm}/mithtech-claude-kit/kit/x.mjs)`], deny: ['Read(mine)'] } }));
-    put(cl, 'mithtech-kit.manifest.json', JSON.stringify({ added: { allow: ['Bash(kit rule)'] } })); put(cl, 'mithtech-kit.local.json', JSON.stringify({ kitPath: path.join(hm, 'used-kit'), devSites: ['a'] }));
-    put(cl, 'mithtech-livesync.log', 'x'); put(cl, 'projects/p/memory/m.md', 'memory');
+    const c = JSON.parse(text(cc, 'mithtech-kit.local.json')); put(cc, 'mithtech-kit.local.json', JSON.stringify({ ...c, kitPath: path.join(hm, 'used-kit') }));
+    put(cc, 'mithtech-livesync.log', 'x');
   };
-  const { CLAUDE_CONFIG_DIR: _c, ...base } = env;
-  const ci = (a, input = '', extra = {}) => spawnSync(PY, [path.join(KIT, '..', 'clean-install.py'), '--repo', src, ...a], { env: { ...base, HOME: hm, USERPROFILE: hm, ...extra }, input, encoding: 'utf8' });
-  const snap = () => ['CLAUDE.md', 'settings.json'].map((f) => fs.readFileSync(path.join(cl, f), 'utf8')).join() + fs.readdirSync(hm).sort() + fs.readdirSync(cl).sort();
+  const ci = (a, input = '', extra = {}) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'clean-install.mjs'), '--repo', src, ...a], { env: boxEnv(hm, extra), input, encoding: 'utf8', timeout: 300000 });
+  const snap = () => ['CLAUDE.md', 'settings.json'].map((f) => text(cc, f)).join() + fs.readdirSync(hm).sort() + fs.readdirSync(cc).sort() + fs.readdirSync(path.join(cc, 'skills')).sort();
   reset(); const before = snap();
-  const dry = ci([]), no = ci(['--apply'], 'no\n');
-  t('clean install: preview and "no" change nothing', dry.status === 0 && /Nothing was changed/.test(dry.stdout) && no.status === 1 && snap() === before, dry.stdout + dry.stderr);
+  const list = ci([]), no = ci(['--apply'], 'no\n');
+  t('clean install: the list and "no" change nothing', list.status === 0 && /Nothing was changed/.test(list.stdout) && /plugin mithtech@mithtech-kit/.test(list.stdout) && /skills the kit installed \(1\): ours/.test(list.stdout) && no.status === 1 && snap() === before, list.stdout + list.stderr);
   const bad = ci(['--apply', '--repo', path.join(tmp, 'nowhere')], 'yes\n');
   t('clean install: no download leaves the old setup alone', bad.status === 1 && /not changed/.test(bad.stderr) && snap() === before, bad.stdout + bad.stderr);
   const fail = ci(['--apply'], 'yes\n', { CI_FAIL: '1' });
-  t('clean install: a failed install puts the settings back', fail.status === 1 && fs.readFileSync(path.join(cl, 'CLAUDE.md'), 'utf8').includes('old kit') && /statusline/.test(fs.readFileSync(path.join(cl, 'settings.json'), 'utf8')) && fs.existsSync(path.join(hm, 'mithtech-claude-kit')), fail.stdout + fail.stderr);
-  reset(); const ok = ci(['--apply'], 'yes\n'), s = JSON.parse(fs.readFileSync(path.join(cl, 'settings.json'), 'utf8')), md = fs.readFileSync(path.join(cl, 'CLAUDE.md'), 'utf8');
-  t('clean install: old kit out, new kit in', ok.status === 0 && fs.existsSync(path.join(cl, 'installed')) && fs.existsSync(path.join(hm, 'mithtech-kit', 'kit')) && !fs.existsSync(path.join(hm, 'mithtech-claude-kit')) && !s.statusLine && !/old kit/.test(md) && !fs.existsSync(path.join(cl, 'mithtech-livesync.log')), ok.stdout + ok.stderr);
-  t('clean install: your own rules, settings and memories stay', /my rule/.test(md) && /my last rule/.test(md) && s.model === 'x' && s.permissions.allow.join() === 'Bash(mine)' && s.permissions.deny.join() === 'Read(mine)' && fs.existsSync(path.join(cl, 'projects/p/memory/m.md')) && /devSites/.test(fs.readFileSync(path.join(cl, 'mithtech-kit.local.json'), 'utf8')), md + JSON.stringify(s));
-  t('clean install: unsaved work, unsent lessons and copies are kept', fs.existsSync(path.join(hm, 'used-kit', 'notes.md')) && fs.existsSync(path.join(hm, 'mithtech-kit', 'inbox', 'pending', 'l.json')) && fs.existsSync(path.join(cl, 'mithtech-kit-old', fs.readdirSync(path.join(cl, 'mithtech-kit-old'))[0], 'mithtech-claude-kit', 'kit')), ok.stdout);
-  put(hm, 'mithtech-kit/new.txt', '1'); const stop = ci(['--apply'], 'yes\n');
-  t('clean install: stops when the kit folder has unsaved work', stop.status === 1 && /STOP, nothing was changed/.test(stop.stderr), stop.stdout + stop.stderr);
+  t('clean install: a failed install puts the settings and skills back', fail.status === 1 && text(cc, 'CLAUDE.md').includes('old kit') && /statusline/.test(text(cc, 'settings.json')) && has(cc, 'skills', 'ours') && has(hm, 'mithtech-claude-kit'), fail.stdout + fail.stderr);
+  reset(); const ok = ci(['--apply'], 'yes\n'), cs = JSON.parse(text(cc, 'settings.json')), cm = text(cc, 'CLAUDE.md');
+  t('clean install: old kit out, new kit in', ok.status === 0 && has(cc, 'installed') && has(hm, 'mithtech-kit', 'kit') && !has(hm, 'mithtech-claude-kit') && !cs.statusLine && !/old kit/.test(cm) && !has(cc, 'mithtech-livesync.log') && !has(cc, 'skills', 'ours') && !has(cc, 'mithtech-kit.manifest.json') && !cs.enabledPlugins['mithtech@mithtech-kit'] && !JSON.stringify(cs.hooks).includes('guard.mjs'), ok.stdout + ok.stderr);
+  t('clean install: your own rules, hooks, settings, skills and memories stay', /my rule/.test(cm) && /my last rule/.test(cm) && cs.model === 'x' && cs.enabledPlugins['other@x'] && cs.hooks.PreToolUse[0].hooks[0].command === 'mine' && cs.permissions.allow.join() === 'Bash(mine)' && cs.permissions.deny.join() === 'Read(mine)' && has(cc, 'skills', 'theirs') && has(cc, 'projects', 'p', 'memory', 'm.md') && /devSites/.test(text(cc, 'mithtech-kit.local.json')), cm + JSON.stringify(cs));
+  t('clean install: unsaved work, unsent lessons and copies are kept', has(hm, 'used-kit', 'notes.md') && has(hm, 'mithtech-kit', 'inbox', 'pending', 'l.json') && fs.readdirSync(path.join(cc, 'foreman-old')).some((d) => has(cc, 'foreman-old', d, 'mithtech-claude-kit', 'kit') && has(cc, 'foreman-old', d, 'skills', 'ours')), ok.stdout);
+  put(hm, 'mithtech-kit/new.txt', '1'); const halt = ci(['--apply'], 'yes\n');
+  t('clean install: stops when the kit folder has unsaved work', halt.status === 1 && /STOP, nothing was changed/.test(halt.stderr), halt.stdout + halt.stderr);
 }
 
 // local development runs unasked; remote, shared or stored data still asks (owner, 2026-12-15)
 {
   const ld = path.join(tmp, 'localdev'), shop = path.join(tmp, 'shop'); fs.mkdirSync(ld); fs.mkdirSync(shop); spawnSync('git', ['init', '-q', shop]);
-  fs.writeFileSync(path.join(ld, 'mithtech-kit.local.json'), JSON.stringify({ devNamespaces: ['dev-me'], localDatabases: ['shop'] }));
+  fs.writeFileSync(path.join(ld, 'foreman.local.json'), JSON.stringify({ devNamespaces: ['dev-me'], localDatabases: ['shop'] }));
   const e = { ...env, CLAUDE_CONFIG_DIR: ld }; delete e.DATABASE_URL; delete e.DOCKER_HOST;
   const asks = (command, cwd = tmp) => { const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'guard.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd }), env: e, encoding: 'utf8' }); return r.status === 2 || /"ask"/.test(r.stdout); };
   const runs = ['docker stop web', 'docker rm -f web', 'docker compose -f dev.yml down', 'kubectl apply -n dev-me -f a.yaml', 'kubectl delete pod web --namespace=dev-me', 'KUBECONFIG=k kubectl -n dev-me scale deploy/web --replicas=0', 'helm upgrade web ./c -n dev-me',
@@ -729,7 +761,7 @@ if (PY) {
   t('devtools: every tool installs on macOS (uv is for Windows only)', D.tools.every((x) => x.npm || x.mac || x.id === 'uv'));
   t('devtools: npm, cargo and uv tools are pinned', D.tools.every((x) => [x.npm, x.cargo, x.uv].filter(Boolean).every((v) => /.@\d+\.\d+\.\d+$/.test(v))));
   t('devtools: TonalDepth installs from npm.po5.in, not the public registry', /TD_SCOPE = '--@mithtech-bengaluru:registry=https:\/\/npm\.po5\.in\/'/.test(fs.readFileSync(path.join(KIT, 'scripts', 'devtools.mjs'), 'utf8')) && /'--ignore-scripts', TD_SCOPE,/.test(fs.readFileSync(path.join(KIT, 'scripts', 'devtools.mjs'), 'utf8')));
-  const off = path.join(tmp, 'toolsoff'); fs.mkdirSync(off); fs.writeFileSync(path.join(off, 'mithtech-kit.local.json'), '{"tools":false}');
+  const off = path.join(tmp, 'toolsoff'); fs.mkdirSync(off); fs.writeFileSync(path.join(off, 'foreman.local.json'), '{"tools":false}');
   t('devtools: a computer can turn the tools off', /turned off/.test(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'devtools.mjs'), 'setup'], { env: { ...env, CLAUDE_CONFIG_DIR: off }, encoding: 'utf8' }).stdout));
   t('screens and typecheck refuse bad input', spawnSync(process.execPath, [path.join(KIT, 'scripts', 'screens.mjs'), 'x'], { env }).status === 2 && spawnSync(process.execPath, [path.join(KIT, 'scripts', 'typecheck.mjs'), tmp], { env }).status === 2);
 }
@@ -847,7 +879,7 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   fs.writeFileSync(path.join(tr, 'package.json'), JSON.stringify({ dependencies: { 'used-pkg': '1', 'unused-pkg': '1' } }));
   fs.writeFileSync(path.join(tr, 'a.js'), "import 'used-pkg';\n");
   gg('add', '-A'); gg('commit', '-qm', 'x'); gg('checkout', '-q', '-b', 'done-branch'); gg('commit', '-q', '--allow-empty', '-m', 'd'); gg('checkout', '-q', 'main'); gg('merge', '-q', '--ff-only', 'done-branch');
-  const tidy = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), ...a, '--dir', tr], { env: { ...env, MITHTECH_NO_KNIP: '1' }, encoding: 'utf8' });
+  const tidy = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), ...a, '--dir', tr], { env: { ...env, FOREMAN_NO_KNIP: '1' }, encoding: 'utf8' });
   const o = tidy().stdout;
   t('tidy finds a merged branch and the old state file', /merged branch: done-branch/.test(o) && /old state file: HANDOFF\.md/.test(o), o);
   t('tidy finds a repeated rule and a retired id, not a project fact', /CLAUDE\.md:2 repeats E28/.test(o) && /CLAUDE\.md:3 names retired rule E34/.test(o) && !/CLAUDE\.md:4/.test(o), o);
@@ -865,13 +897,13 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   fs.writeFileSync(path.join(sr, 'Cargo.toml'), ''); fs.writeFileSync(path.join(sr, 'HANDOFF.md'), 'old\n');
   const run = () => hook('session-start.mjs', { cwd: sr, hook_event_name: 'SessionStart' }).out;
   const before = run();
-  t('session start names the skill to load', /skill: mithtech:rust-dev/.test(before), before);
+  t('session start names the skill to load', /skill: foreman:rust-dev/.test(before), before);
   t('session start names the old handoff file without STATUS.md', /read first: HANDOFF\.md \(no STATUS/.test(before), before);
   fs.writeFileSync(path.join(sr, 'STATUS.md'), ['# x: status', ...Array.from({ length: 60 }, (_, i) => `- item ${i}`)].join('\n') + '\n');
   const o = run();
   t('session start prints STATUS.md, cut at 40 lines', /- item 38\n/.test(o) && !/- item 39\n/.test(o) && /has 61 lines/.test(o) && !/read first/.test(o), o);
   fs.writeFileSync(path.join(sr, '.claude', 'owns.txt'), 'src/**\n');
-  t('session start says what to load and not to re-ask', /load mithtech:rust-dev; add mithtech:enterprise-core/.test(o) && /Never re-ask/.test(o), o);
+  t('session start says what to load and not to re-ask', /load foreman:rust-dev; add foreman:enterprise-core/.test(o) && /Never re-ask/.test(o), o);
   t('session start prints no STATUS.md for a worker', !/- item 1\n/.test(run()));
 }
 
@@ -879,8 +911,8 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
 {
   const cr = path.join(tmp, 'coding');
   const mk = (rel, text) => { fs.mkdirSync(path.join(cr, rel), { recursive: true }); spawnSync('git', ['init', '-q', path.join(cr, rel)]); fs.writeFileSync(path.join(cr, rel, 'CLAUDE.md'), text); };
-  mk('a', '# A\n## Gate\n- npm test\n\n<!-- mithtech-kit:project skill=nextjs-js v=0.1.0 -->\n## Kit\n- old line\n<!-- mithtech-kit:end -->\n');
-  const oldB = '# B\n## Gate (must pass before "done")\n- cargo test\n\n## OWN vs VENDORED\n- OWN: src\nVendored paths are listed in `.claude/vendored.txt`; the kit guard blocks edits there.\n\n## Project hard rules\n- Follow the Mithtech kit rules (global CLAUDE.md) and the rust-dev skill.\n- Keep crate x small.\n\nCurrent state and history: [HANDOFF.md](HANDOFF.md).\n';
+  mk('a', '# A\n## Gate\n- npm test\n\n<!-- foreman:project skill=nextjs-js v=0.1.0 -->\n## Kit\n- old line\n<!-- foreman:end -->\n');
+  const oldB = '# B\n## Gate (must pass before "done")\n- cargo test\n\n## OWN vs VENDORED\n- OWN: src\nVendored paths are listed in `.claude/vendored.txt`; the kit guard blocks edits there.\n\n## Project hard rules\n- Follow Foreman rules (global CLAUDE.md) and the rust-dev skill.\n- Keep crate x small.\n\nCurrent state and history: [HANDOFF.md](HANDOFF.md).\n';
   mk('b', oldB);
   mk('c', '# C\nfree notes\n');
   const up = (...a) => spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--update-projects', '--coding-root', cr, ...a], { env, encoding: 'utf8' });
@@ -893,12 +925,12 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   t('project md free-form file untouched', rd('c') === '# C\nfree notes\n');
   up('--adopt', path.join(cr, 'b', 'CLAUDE.md'));
   const b = rd('b');
-  t('project md adopt wraps the kit lines', b.includes('<!-- mithtech-kit:project skill=rust-dev') && b.includes('- Keep crate x small.') && !/HANDOFF\.md\]/.test(b) && !b.includes('blocks edits there.\n'), b);
+  t('project md adopt wraps the kit lines', b.includes('<!-- foreman:project skill=rust-dev') && b.includes('- Keep crate x small.') && !/HANDOFF\.md\]/.test(b) && !b.includes('blocks edits there.\n'), b);
   t('project md backup kept', fs.readdirSync(path.join(cr, 'b')).some((f) => f.startsWith('CLAUDE.md.bak-')));
-  mk('d', '# D\n<!-- mithtech-kit:project skill=rust-dev v=0.1.0 -->\nold\n<!-- mithtech-kit:end -->\n');
+  mk('d', '# D\n<!-- foreman:project skill=rust-dev v=0.1.0 -->\nold\n<!-- foreman:end -->\n');
   spawnSync('git', ['-C', path.join(cr, 'd'), 'add', 'CLAUDE.md']); spawnSync('git', ['-C', path.join(cr, 'd'), '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'x']);
   fs.appendFileSync(path.join(cr, 'd', 'CLAUDE.md'), 'my edit\n');
-  mk('e', '# E\n<!-- mithtech-kit:project skill=rust-dev v=0.1.0 -->\nold\n<!-- mithtech-kit:end -->\n');
+  mk('e', '# E\n<!-- foreman:project skill=rust-dev v=0.1.0 -->\nold\n<!-- foreman:end -->\n');
   fs.mkdirSync(path.join(cr, 'e', '.git', 'rebase-merge'));
   const ub = up();
   t('project md skips uncommitted edits', rd('d').includes('old\n') && /busy, try later: d\/CLAUDE.md \(uncommitted edits\)/.test(ub.stdout), ub.stdout);
@@ -915,7 +947,7 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8' });
   const made = r.stdout.trim();
   t('test temp folder removed after a crash', r.status !== 0 && made.startsWith(base) && !fs.existsSync(made), r.stderr.slice(0, 200));
-  const old = path.join(base, 'mithtech-kit-test-old'), fresh = path.join(base, 'mithtech-kit-test-new'), other = path.join(base, 'other-old');
+  const old = path.join(base, 'foreman-test-old'), fresh = path.join(base, 'foreman-test-new'), other = path.join(base, 'other-old');
   for (const d of [old, fresh, other]) fs.mkdirSync(d);
   const at = new Date(Date.now() - 2 * 864e5);
   fs.utimesSync(old, at, at); fs.utimesSync(other, at, at);
@@ -926,7 +958,7 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
 // parallel work: heavy slots, disk floor, programs registry, worker guards (rules P01-P08)
 {
   const SL = await import(pathToFileURL(path.join(KIT, 'lib', 'slots.mjs')).href);
-  process.env.MITHTECH_SLOT_DIR = path.join(tmp, 'slots');
+  process.env.FOREMAN_SLOT_DIR = path.join(tmp, 'slots');
   const a = SL.tryAcquire('heavy', { n: 2, label: 'a' }), b = SL.tryAcquire('heavy', { n: 2, label: 'b' }), c = SL.tryAcquire('heavy', { n: 2, label: 'c' });
   t('slots: two of two taken, third refused', !!a && !!b && c === null);
   SL.release(a);
@@ -934,11 +966,11 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   fs.writeFileSync(b, '999999\tdead\t-\n');
   t('slots: a dead holder is freed by its process id', SL.holders('heavy').length === 1 && !!SL.tryAcquire('heavy', { n: 2 }));
   t('disk floor blocks below minFreeGB, 0 turns it off', !SL.diskCheck(tmp, { minFreeGB: 1e9 }).ok && SL.diskCheck(tmp, { minFreeGB: 0 }).ok);
-  const senv = { ...env, MITHTECH_SLOT_DIR: path.join(tmp, 'slots2') };
-  const sr = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'slot.mjs'), 'run', '--label', 'x', '--', 'node', '-e', 'process.exit(process.env.MITHTECH_SLOT && process.env.CARGO_BUILD_JOBS ? 3 : 4)'], { env: senv, encoding: 'utf8' });
+  const senv = { ...env, FOREMAN_SLOT_DIR: path.join(tmp, 'slots2') };
+  const sr = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'slot.mjs'), 'run', '--label', 'x', '--', 'node', '-e', 'process.exit(process.env.FOREMAN_SLOT && process.env.CARGO_BUILD_JOBS ? 3 : 4)'], { env: senv, encoding: 'utf8' });
   t('slot.mjs runs inside a slot, passes the exit code and frees the slot', sr.status === 3 && fs.readdirSync(path.join(tmp, 'slots2', 'heavy')).length === 0, sr.stderr);
 
-  const penv = { ...env, MITHTECH_PROGRAMS: path.join(tmp, 'programs.json') };
+  const penv = { ...env, FOREMAN_PROGRAMS: path.join(tmp, 'programs.json') };
   const pg = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), ...a], { env: penv, encoding: 'utf8' });
   const r1 = pg('register', 'alpha', '--repo', path.join(tmp, 'ra'), '--site', 'a.localhost');
   const r2 = pg('register', 'beta', '--repo', path.join(tmp, 'rb'), '--site', 'a.localhost');
@@ -956,7 +988,7 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   spawnSync('git', ['init', '-q', '-b', 'main', wr]);
   spawnSync('git', ['-C', wr, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
   fs.writeFileSync(path.join(wr, 'docs', 'programs', 'p', 'briefs', 'u1.md'), '# u1\nRoute: feature\nToken estimate: 10k\n```owns\nsrc/**\n```\n');
-  const wenv = (cfg) => { const d = path.join(tmp, `wcfg${Math.random().toString(36).slice(2)}`); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'mithtech-kit.local.json'), JSON.stringify(cfg)); return { ...env, CLAUDE_CONFIG_DIR: d, MITHTECH_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) }; };
+  const wenv = (cfg) => { const d = path.join(tmp, `wcfg${Math.random().toString(36).slice(2)}`); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'foreman.local.json'), JSON.stringify(cfg)); return { ...env, CLAUDE_CONFIG_DIR: d, FOREMAN_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) }; };
   const wk = (cfg, ...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', 'u1', ...a], { cwd: wr, env: wenv(cfg), encoding: 'utf8' });
   const H = await import(pathToFileURL(path.join(KIT, 'lib', 'health.mjs')).href);
   const hs = (o) => ({ freePct: 45, swapMB: 0, load: 3, cores: 12, diskGB: 300, ...o });
@@ -966,9 +998,9 @@ t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user 
   t('health: very low memory or growing swap is pause', H.level(hs({ freePct: 8 }), null, {}).code === 2 && H.level(hs({ swapMB: 500 }), hs({ swapMB: 100, level: 'hold' }), {}).code === 2);
   t('health: after a hold, resume needs the resume level', H.level(hs({ freePct: 25 }), hs({ level: 'hold' }), {}).level === 'hold' && H.level(hs({ freePct: 35 }), hs({ level: 'pause' }), {}).level === 'ok');
   t('health: thresholds come from the local config', H.level(hs({ freePct: 45 }), null, { health: { holdFreePct: 50 } }).level === 'hold');
-  const hr = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'health.mjs')], { env: { ...env, MITHTECH_SLOT_DIR: path.join(tmp, 'hslots'), MITHTECH_HEALTH_SAMPLE: JSON.stringify(hs({ freePct: 5 })) }, encoding: 'utf8' });
+  const hr = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'health.mjs')], { env: { ...env, FOREMAN_SLOT_DIR: path.join(tmp, 'hslots'), FOREMAN_HEALTH_SAMPLE: JSON.stringify(hs({ freePct: 5 })) }, encoding: 'utf8' });
   t('health.mjs exits 2 at pause and names the reason', hr.status === 2 && /pause .*free memory 5%/.test(hr.stdout), hr.stdout + hr.stderr);
-  const wkh = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', 'u1'], { cwd: wr, env: { ...wenv({ minFreeGB: 0 }), MITHTECH_SLOT_DIR: path.join(tmp, 'hslots2'), MITHTECH_HEALTH_SAMPLE: JSON.stringify(hs({ swapMB: 900, freePct: 25 })) }, encoding: 'utf8' });
+  const wkh = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', 'u1'], { cwd: wr, env: { ...wenv({ minFreeGB: 0 }), FOREMAN_SLOT_DIR: path.join(tmp, 'hslots2'), FOREMAN_HEALTH_SAMPLE: JSON.stringify(hs({ swapMB: 900, freePct: 25 })) }, encoding: 'utf8' });
   t('worker: refuses to start at health hold or pause', /machine health (hold|pause)/.test(wkh.stdout), wkh.stdout + wkh.stderr);
   t('worker: refuses to start below the disk floor', /below the .* GB floor/.test(wk({ minFreeGB: 1e9 }).stdout));
   const run = path.join(wr, '.claude', 'tasks', 'p', 'running');
@@ -996,13 +1028,13 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   const bn = path.join(tmp, 'bench'); fs.mkdirSync(path.join(bn, 'sites'), { recursive: true }); fs.mkdirSync(path.join(bn, 'apps', 'frappe', 'frappe', 'flow'), { recursive: true });
   fs.writeFileSync(path.join(bn, 'sites', 'apps.txt'), 'frappe\nframith_flowengine\nerpnext\n');
   fs.writeFileSync(path.join(bn, 'apps', 'frappe', 'frappe', '__init__.py'), '__version__ = "16.60.2"\n');
-  const fd = (cwd, ...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'frappe-docs.mjs'), ...a], { cwd, env: { ...env, MITHTECH_FRAPPE_DOCS_DIR: fx }, encoding: 'utf8' });
+  const fd = (cwd, ...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'frappe-docs.mjs'), ...a], { cwd, env: { ...env, FOREMAN_FRAPPE_DOCS_DIR: fx }, encoding: 'utf8' });
   const s1 = fd(bn, 'search', 'flow');
   t('frappe-docs: search lists the bench version, same-name app and core folder', s1.status === 0 && /Frappe 16\.60\.2/.test(s1.stdout) && /framith_flowengine/.test(s1.stdout) && /core: flow/.test(s1.stdout));
   t('frappe-docs: search lists only matching pages', /flow\/introduction\.md/.test(s1.stdout) && /flow\/agents\.md/.test(s1.stdout) && !/hooks\.md/.test(s1.stdout));
   const g1 = fd(bn, 'get', 'framework/flow/introduction');
   t('frappe-docs: get prints the page with its updated date and no front matter', g1.status === 0 && /updated 2026-11-18/.test(g1.stdout) && /AI assistant/.test(g1.stdout) && !/title:/.test(g1.stdout));
-  const off = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'frappe-docs.mjs'), 'search', 'flow', '--bench', bn], { env: { ...env, MITHTECH_FRAPPE_DOCS_BASE: 'http://127.0.0.1:9' }, encoding: 'utf8' });
+  const off = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'frappe-docs.mjs'), 'search', 'flow', '--bench', bn], { env: { ...env, FOREMAN_FRAPPE_DOCS_BASE: 'http://127.0.0.1:9' }, encoding: 'utf8' });
   t('frappe-docs: unreachable docs exit 3 and say to use the bench source', off.status === 3 && /bench source/.test(off.stdout));
 }
 

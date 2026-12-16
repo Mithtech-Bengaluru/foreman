@@ -42,7 +42,7 @@ async function scanFile(file, since, acc) {
         if (!u || t < since) continue;
         const text = typeof x.content === 'string' ? x.content : (x.content || []).map((y) => y.text || '').join(' ');
         const mins = Math.max(0, (t - u.t) / 60000);
-        const why = /hook error/.test(text) && (text.match(/Mithtech kit: ([^\n]{5,160})/) || [])[1];
+        const why = /hook error/.test(text) && (text.match(/(?:Mithtech kit|Foreman): ([^\n]{5,160})/) || [])[1];
         if (why) { const k = why.replace(/ If this block is wrong.*/, '').replace(/(site|of|file) [\w./-]*[./][\w./-]*/g, '$1 …').replace(/^[\w./-]*[./][\w./-]* is/, '… is').trim(); const b = (acc.blocks[k] ||= { n: 0, projects: new Set() }); b.n++; b.projects.add(project); continue; }
         if (u.name === 'AskUserQuestion') { acc.questions.n++; acc.questions.mins.push(mins); if (mins > 10) acc.questions.long++; continue; }
         const kind = u.cmd && kindOf(u.cmd); if (!kind || mins > 180) continue;

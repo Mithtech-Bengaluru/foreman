@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { CLAUDE_DIR, git, readText } from './common.mjs';
 
-const FILE = () => path.join(CLAUDE_DIR, 'mithtech-kit', 'runs.jsonl');
+const FILE = () => path.join(CLAUDE_DIR, 'foreman', 'runs.jsonl');
 export function record(r) {
   try {
     fs.mkdirSync(path.dirname(FILE()), { recursive: true });

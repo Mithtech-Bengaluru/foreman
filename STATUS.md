@@ -1,6 +1,7 @@
 # mithtech-kit: status
 
 ## Now
+- 3.0.0 (rename to Foreman, `clean-install.mjs`) is committed on the `kit-app` branch: not pushed and not installed on any computer. Tested in sandbox homes only.
 - 2.6.0 is on Forgejo and the public GitHub repo, and installed on the MacBook Air (2026-12-15). The Mac mini runs 2.6.1 (checked 2026-12-15).
 
 ## Next

@@ -267,7 +267,7 @@ const V = {
         for (const k of ['', 'Tool', 'Hook', 'Instruction', 'Tests', 'Workflow']) { const b = el('button', '', k || 'All kinds'); b.type = 'button'; b.setAttribute('aria-pressed', String(S.kind === k)); b.onclick = () => { S.kind = k; draw2(); }; seg.append(b); }
         box.append(seg);
         const l = items.filter((x) => x.state === S.show && (!S.kind || x.kind === S.kind)), g = el('div', 'halves');
-        if (!l.length) box.append(el('p', 'sub', S.show === 'new' ? 'No new suggestions here. To get more from Claude, type /mithtech:suggest in a session.' : 'None here.'));
+        if (!l.length) box.append(el('p', 'sub', S.show === 'new' ? 'No new suggestions here. To get more from Claude, type /foreman:suggest in a session.' : 'None here.'));
         const tone = (v) => (/worse/.test(v) ? 'bad' : /no change/.test(v) ? '' : 'good');
         for (const s of l) {
           const c = card(s.title), t = el('div', 'meta'); t.append(el('span', 'tag', s.kind)); if (s.effort) t.append(el('span', 'tag', s.effort)); if (s.risk) t.append(el('span', `tag ${s.risk === 'low' ? 'good' : 'warn'}`, `Risk: ${s.risk}`)); c.append(t, el('p', '', s.change));
@@ -365,7 +365,7 @@ const since30 = (t) => !t || Date.now() - Date.parse(t) > 2592e6;
 function toolsView(w, rows, k) {
   const c = card(`${S.at}: use in the last 30 days`); w.append(c);
   wait(c, Promise.all([get('usage', { days: 30 }), get('outsiders')]), ([u, o]) => {
-    const base = (e) => e.name.replace(/^\/mithtech:/, '').replace(/ \(.*\)$/, '').replace(/\.md$/, '').replace(/^.*: /, ''), key = (e) => (k === 'skill' && e.source === 'kit' ? `mithtech:${base(e)}` : base(e));
+    const base = (e) => e.name.replace(/^\/foreman:/, '').replace(/ \(.*\)$/, '').replace(/\.md$/, '').replace(/^.*: /, ''), key = (e) => (k === 'skill' && e.source === 'kit' ? `foreman:${base(e)}` : base(e));
     const out = (e) => o.items.find((x) => (x.kind === 'Skill' && k === 'skill' && x.name === base(e)) || (x.kind === 'MCP server' && k === 'mcp' && x.name === base(e)));
     c.append(el('p', 'sub', `Counted from your session records since ${u.since || 'the index started'}. Unused for 30 days is marked: a candidate to remove.`));
     const list = rows.map((e) => ({ e, n: u[k][key(e)] || 0, last: u.last[`${k}:${key(e)}`] })).sort((a, b) => b.n - a.n);

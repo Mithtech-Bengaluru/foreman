@@ -54,7 +54,7 @@ const head = ({ text, file, ...e }) => e;
 
 // ---------- edits: one at a time, with a copy and one undo ----------
 let last = null;
-const copyDir = () => { const d = path.join(CLAUDE_DIR, 'mithtech-kit', 'edits', new Date().toISOString().replace(/[:.]/g, '-')); fs.mkdirSync(d, { recursive: true }); return d; };
+const copyDir = () => { const d = path.join(CLAUDE_DIR, 'foreman', 'edits', new Date().toISOString().replace(/[:.]/g, '-')); fs.mkdirSync(d, { recursive: true }); return d; };
 const put = (f, text) => { const t = `${f}.foreman-tmp`; fs.writeFileSync(t, text); try { fs.chmodSync(t, fs.statSync(f).mode); } catch { /* new file */ } fs.renameSync(t, f); };
 function remember(what, before) { last = { what, files: Object.entries(before).filter(([f, t]) => readText(f) !== t).map(([f, t]) => ({ f, t, now: hash(readText(f)) })) }; }
 function ruleFiles(src) {
@@ -128,7 +128,6 @@ const edits = {
 };
 
 // ---------- scripts: a fixed list ----------
-const py = () => ['python3', 'python'].find((p) => run(p, ['--version']).code === 0) || 'python3';
 const S = (f, ...a) => [process.execPath, path.join(KIT, f), ...a];
 const site = (o) => { if (!/^[\w.-]{3,80}$/.test(o.site || '')) throw new Error('Type the name of a dev site first.'); return o.site; };
 const local = (o) => { if (!/^https?:\/\/(localhost|127\.0\.0\.1|[\w-]+\.localhost)(:\d+)?(\/\S*)?$/.test(o.url || '')) throw new Error('Type the address of a page on this computer, such as http://localhost:5173'); return o.url; };
@@ -147,7 +146,7 @@ const SCRIPTS = {
   pending: { name: 'What waits for me', what: 'Approvals and questions of every program.', group: 'computer', cmd: () => S('scripts/programs.mjs', 'pending') },
   minimax: { name: 'Check MiniMax', what: 'Shows the MiniMax settings of this computer. Never shows the key.', group: 'computer', cmd: () => S('scripts/minimax.mjs', 'doctor') },
   usage: { name: 'Cost per day', what: 'Dollars by day, from ccusage. Token counts are under Time and tokens.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
-  oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => [py(), path.join(path.dirname(KIT), 'clean-install.py')] },
+  oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => S('scripts/clean-install.mjs') },
   tools: { name: 'Install missing tools', what: 'Installs what the list below misses.', group: 'tools', cmd: () => S('scripts/devtools.mjs', 'setup') },
 };
 const jobs = new Map(); let jobNo = 0;
@@ -179,7 +178,7 @@ const routingFile = () => path.join(data().source || path.dirname(KIT), 'kit', '
 function agentsView() {
   const R = readJSON(routingFile(), { models: {}, routes: [], floors: [], effortLevels: [] }), c = localConfig(), ch = Agents.choices(c), mm = c.minimax || {};
   const problem = !mm.envFile ? 'minimax.envFile is not set' : !exists(mm.envFile) ? 'the file in minimax.envFile is missing' : !(mm.outputDir || process.env.TTS_OUTPUT) ? 'minimax.outputDir is not set' : '';
-  return { source: data().source ? data().show(data().source) : '', cfg: data().show(path.join(CLAUDE_DIR, 'mithtech-kit.local.json')), allowFable: !!c.allowFable, models: R.models, efforts: R.effortLevels, routes: R.routes.map(({ id, work, model, effort }) => ({ id, work, model, effort })), floors: R.floors,
+  return { source: data().source ? data().show(data().source) : '', cfg: data().show(path.join(CLAUDE_DIR, 'foreman.local.json')), allowFable: !!c.allowFable, models: R.models, efforts: R.effortLevels, routes: R.routes.map(({ id, work, model, effort }) => ({ id, work, model, effort })), floors: R.floors,
     minimax: { ready: !problem, problem, on: ch.minimax.on, uses: Agents.MINIMAX_USES.map((u) => ({ ...u, on: ch.minimax.uses[u.id] })) },
     others: Agents.detect().map((x) => ({ ...x, where: x.where ? data().show(x.where) : '', on: !!ch.others[x.id]?.on, use: ch.others[x.id]?.use || '', model: ch.others[x.id]?.model || '' })), line: Agents.line(c) };
 }
@@ -217,7 +216,7 @@ const api = {
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
   work: (q) => workData(q.fresh === '1'),
   usage: async (q) => { await cached('usage', 3e5, q.fresh === '1'); const ix = readJSON(U.INDEX(), { days: {}, last: {} }), days = Math.min(90, Number(q.days) || 30), first = Object.keys(ix.days).sort()[0] || null;
-    const guard = readText(path.join(CLAUDE_DIR, 'mithtech-kit', 'guard.jsonl')).split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && Date.parse(x.t) > Date.now() - days * 864e5 && (!q.project || U.projectName(x.cwd) === q.project));
+    const guard = readText(path.join(CLAUDE_DIR, 'foreman', 'guard.jsonl')).split('\n').map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((x) => x && Date.parse(x.t) > Date.now() - days * 864e5 && (!q.project || U.projectName(x.cwd) === q.project));
     const asks = {}; for (const g of guard.filter((x) => x.d === 'ask')) asks[g.why] = (asks[g.why] || 0) + 1;
     return { ...U.summary(ix, { days, project: q.project || '' }), last: ix.last, since: first, asks, all: Object.keys(Object.assign({}, ...Object.values(ix.days))).sort() }; },
   reads: (q) => { const d = q.project ? projectDir(q.project) : process.cwd(); return { ...reads(d, q.task), tasks: Object.keys(TASKS), problems: problems(data()).filter((p) => p.kind === 'Conflict' && data().entries.find((e) => e.id === p.id)?.project === q.project).length }; },
@@ -265,7 +264,7 @@ function reviewPage(slug) {
 
 // ---------- server ----------
 // the installed package, else the copy the desktop app ships (a computer set up without developer tools)
-const TD = [path.join(HOME, '.cache', 'mithtech-kit', 'tonaldepth', 'node_modules', '@mithtech-bengaluru', 'tonaldepth-core'), process.env.MITHTECH_TONALDEPTH].filter(Boolean).map((d) => path.join(d, 'dist')).find(exists);
+const TD = [path.join(HOME, '.cache', 'foreman', 'tonaldepth', 'node_modules', '@mithtech-bengaluru', 'tonaldepth-core'), process.env.MITHTECH_TONALDEPTH].filter(Boolean).map((d) => path.join(d, 'dist')).find(exists);
 const STATIC = { '/app.js': [path.join(UI, 'app.js'), 'text/javascript'], '/app.css': [path.join(UI, 'app.css'), 'text/css'] };
 if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css', 'compat.css'], ['selection.css', 'components/selection.css'], ['button.css', 'components/button.css'], ['select.css', 'components/select.css']]) STATIC[`/td/${u}`] = [path.join(TD, f), 'text/css'];
 // TonalDepth's Select: its state and keyboard logic, drawn by the page (rule E25: no native select)
@@ -303,7 +302,7 @@ const server = http.createServer(async (req, res) => {
   } catch (e) { return json(400, { error: e.message }); }
 });
 // the address of a running Foreman, readable only by this user: a second start (a double-click) opens it again
-const RUNNING = path.join(CLAUDE_DIR, 'mithtech-kit', 'foreman.url');
+const RUNNING = path.join(CLAUDE_DIR, 'foreman', 'foreman.url');
 const browse = (url) => { if (process.argv.includes('--no-open')) return; const c = process.platform === 'darwin' ? ['open', [url]] : IS_WIN ? ['rundll32', ['url.dll,FileProtocolHandler', url]] : ['xdg-open', [url]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); };
 server.on('error', (e) => {
   const was = e.code === 'EADDRINUSE' && readText(RUNNING).trim();

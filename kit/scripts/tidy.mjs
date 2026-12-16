@@ -10,7 +10,7 @@
 // yes at the end of a program, is the yes for this; nothing else may call it.
 // --apply removes only: merged branches, clean worktrees of merged branches, ignored build folders, Rust builds older
 // than 30 days, and old kit copies (the newest three stay). It never touches stashes, unmerged or uncommitted work,
-// packages or instruction text: those are findings for you, or for /mithtech:tidy. It needs a real terminal.
+// packages or instruction text: those are findings for you, or for /foreman:tidy. It needs a real terminal.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -48,11 +48,13 @@ function oldKit() {
   const ls = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
   const kinds = {};
   for (const f of ls(CLAUDE_DIR)) { const m = f.match(/^(CLAUDE\.md|settings\.json)\.bak-\d{4}-\d\d-\d\d$/); if (m) (kinds[m[1]] ||= []).push(path.join(CLAUDE_DIR, f)); }
-  const old = path.join(CLAUDE_DIR, 'mithtech-kit-old');
+  const old = path.join(CLAUDE_DIR, 'foreman-old');
   kinds.old = ls(old).filter((f) => /^\d{8}-\d{6}$/.test(f)).map((f) => path.join(old, f));
-  const cache = path.join(CLAUDE_DIR, 'plugins', 'cache', 'mithtech-kit', 'mithtech');
-  const used = (readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins?.['mithtech@mithtech-kit'] || []).map((x) => x.version);
-  return { copies: Object.values(kinds).flatMap((l) => l.sort().slice(0, -3)), plugins: used.length ? ls(cache).filter((v) => /^\d+\.\d+\.\d+$/.test(v) && !used.includes(v)).map((v) => path.join(cache, v)) : [] };
+  const cache = path.join(CLAUDE_DIR, 'plugins', 'cache', 'foreman', 'foreman');
+  const used = (readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins?.['foreman@foreman'] || []).map((x) => x.version);
+  const before = path.join(CLAUDE_DIR, 'plugins', 'cache', 'mithtech-kit'); // the plugin under its old name
+  const stale = exists(before) && !readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins?.['mithtech@mithtech-kit'] ? [before] : [];
+  return { copies: Object.values(kinds).flatMap((l) => l.sort().slice(0, -3)), plugins: [...stale, ...(used.length ? ls(cache).filter((v) => /^\d+\.\d+\.\d+$/.test(v) && !used.includes(v)).map((v) => path.join(cache, v)) : [])] };
 }
 // git calls a new branch merged too. It has no work of its own while its tip is still the commit it was created on.
 function notStarted(b) {
@@ -128,7 +130,7 @@ function removePicked(ids) {
 }
 
 async function apply(areas) {
-  if (!process.stdin.isTTY && !process.env.MITHTECH_TIDY_TEST) { console.error('tidy --apply asks you before each step, so run it yourself in a terminal'); process.exit(2); }
+  if (!process.stdin.isTTY && !process.env.FOREMAN_TIDY_TEST) { console.error('tidy --apply asks you before each step, so run it yourself in a terminal'); process.exit(2); }
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const answers = rl[Symbol.asyncIterator]();
   const yes = async (what, list) => {
@@ -185,7 +187,7 @@ const scan = {
   deps() {
     const out = [];
     // Knip knows imports, scripts and config files; the text search below is for computers without it
-    const k = tracked.includes('package.json') && !process.env.MITHTECH_NO_KNIP ? run('knip', ['--dependencies', '--no-exit-code', '--reporter', 'json'], { cwd: top, timeout: 300000, maxBuffer: 64 << 20 }) : null;
+    const k = tracked.includes('package.json') && !process.env.FOREMAN_NO_KNIP ? run('knip', ['--dependencies', '--no-exit-code', '--reporter', 'json'], { cwd: top, timeout: 300000, maxBuffer: 64 << 20 }) : null;
     let found = null; try { found = JSON.parse(k.out).issues; } catch { /* not installed, or it could not read the repo */ }
     if (found) { for (const x of found) for (const d of [...(x.dependencies || []), ...(x.devDependencies || [])]) out.push(`${x.file}: unused package ${d.name} (Knip)`); return out; }
     for (const f of tracked.filter((x) => /(^|\/)package\.json$/.test(x)).slice(0, 40)) {
@@ -221,7 +223,7 @@ if (args.includes('--pick')) { console.log(JSON.stringify(removePicked(fs.readFi
 if (args.includes('--merged')) { merged(); process.exit(0); }
 if (args.includes('--apply')) {
   const can = ['work', 'disk', 'kit'], no = pick.find((x) => !can.includes(x));
-  if (no) { console.error(`--apply cannot clean ${no}: it needs your judgement. Run the scan, or /mithtech:tidy ${no}`); process.exit(2); }
+  if (no) { console.error(`--apply cannot clean ${no}: it needs your judgement. Run the scan, or /foreman:tidy ${no}`); process.exit(2); }
   await apply(pick.length ? pick : can);
   process.exit(0);
 }

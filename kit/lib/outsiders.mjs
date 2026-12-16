@@ -10,7 +10,7 @@ import { SERVERS } from '../scripts/minimax.mjs';
 const id = (k, n) => crypto.createHash('sha1').update(`${k}|${n}`).digest('hex').slice(0, 12);
 const ls = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } };
 const KIT_MCP = new Set(Object.values(SERVERS).map((s) => s.name));
-export const COPIES = path.join(CLAUDE_DIR, 'mithtech-kit', 'removed');
+export const COPIES = path.join(CLAUDE_DIR, 'foreman', 'removed');
 const CJ = () => path.join(HOME, '.claude.json');
 const show = (p) => (p.startsWith(HOME + path.sep) ? `~${p.slice(HOME.length)}` : p).split(path.sep).join('/');
 
@@ -20,7 +20,7 @@ export function list() {
     const s = synced[e.name];
     out.push({ id: id('skill', e.name), kind: 'Skill', name: e.name, where: show(path.join(SKILLS_DIR, e.name)), how: s ? 'Synced from your skills list' : '', back: s ? 'This computer stops getting it from the skills list. For every computer, run: node <kit>/scripts/skills.mjs remove ' + e.name : 'The folder moves to ~/.claude/skills/.trash; move it back to restore it.' });
   }
-  for (const [n, v] of Object.entries(readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {})) if (!n.startsWith('mithtech@')) {
+  for (const [n, v] of Object.entries(readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {})) if (!n.startsWith('foreman@')) {
     const [name, market] = n.split('@'); out.push({ id: id('plugin', n), kind: 'Plugin', name, key: n, where: `${market || 'local'}${v[0]?.version ? `, version ${v[0].version}` : ''}`, back: `Install it again with: claude plugin install ${n}` });
   }
   const cj = readJSON(CJ(), {});
@@ -33,7 +33,7 @@ export function list() {
 const scrub = (c) => ({ ...c, ...(c.env ? { env: Object.fromEntries(Object.keys(c.env).map((k) => [k, '(was set; not copied)'])) } : {}), ...(c.headers ? { headers: Object.fromEntries(Object.keys(c.headers).map((k) => [k, '(was set; not copied)'])) } : {}) });
 
 /** Remove the picked ids. Returns [{ id, name, ok, why }]. claude: the Claude Code program (the tests set a stand-in). */
-export function remove(ids, { claude = process.env.MITHTECH_CLAUDE_BIN || 'claude' } = {}) {
+export function remove(ids, { claude = process.env.FOREMAN_CLAUDE_BIN || 'claude' } = {}) {
   const all = list(), dir = path.join(COPIES, new Date().toISOString().replace(/[:.]/g, '-')), done = [], kept = [];
   for (const x of all.filter((y) => ids.includes(y.id))) {
     try {
