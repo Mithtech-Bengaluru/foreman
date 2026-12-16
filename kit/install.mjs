@@ -9,7 +9,8 @@
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
 //   node kit/install.mjs --cloud        cloud session setup script (claude.ai/code): plugin, settings, rules, skills; no machine setup
 //   node kit/install.mjs --from-app [--detect] [--update]   run by the desktop app: never asks, prints `@kit {json}` lines.
-//                                       Uses an existing kit git clone, else its own copy in ~/.mithtech/kit (ADR-001)
+//                                       Uses an existing kit git clone, else its own copy in ~/.foreman/kit (ADR-001)
+//   node kit/install.mjs --from-app --clean [--apply]   the app's "remove the old kit and install": clean-install.mjs, list first
 // Options: --no-tools (skip the developer tools), --no-shortcut (no Foreman shortcut), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
 //   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
@@ -391,16 +392,16 @@ function shortcut(cfg) {
 
 // ---------- desktop app (app/, ADR-001) ----------
 // The app runs this from its bundled kit. A git clone on this computer wins; else the bundle is copied to
-// ~/.mithtech/kit, which only the app writes. Progress goes out as `@kit {json}` lines.
-const APP_KIT = path.join(HOME, '.mithtech', 'kit');
-const APP_FILES = ['kit', '.claude-plugin', 'RULES.md', 'CHANGELOG.md', 'clean-install.py'];
+// ~/.foreman/kit, which only the app writes. Progress goes out as `@kit {json}` lines.
+const APP_KIT = path.join(HOME, '.foreman', 'kit');
+const APP_FILES = ['kit', '.claude-plugin', 'RULES.md', 'CHANGELOG.md'];
 const emit = (o) => console.log(`@kit ${JSON.stringify(o)}`);
 // one folder can have two names (a linked home folder), and the running script's is the resolved one
 const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
 const sameDir = (a, b) => real(a) === real(b);
 const versionIn = (dir) => readText(path.join(dir, 'kit', 'VERSION')).trim();
 function findClone() {
-  for (const d of [localConfig().kitPath, path.join(HOME, 'mithtech-kit')]) {
+  for (const d of [localConfig().kitPath, path.join(HOME, 'mithtech-kit'), path.join(HOME, 'foreman')]) {
     if (d && !sameDir(d, APP_KIT) && exists(path.join(d, '.git')) && exists(path.join(d, 'kit', 'install.mjs'))) return path.resolve(d);
   }
   return null;
@@ -438,12 +439,12 @@ function step(id, work, bad = () => false) {
 }
 const accountLines = (dir) => {
   const shown = dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir).split(path.sep).join('/')}` : dir.replace(/\\/g, '/');
-  return ['Follow the Mithtech kit rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
+  return ['Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
 };
 // Runs the kit folder's own installer, so the plugin points at that folder.
 function handOver(dir) {
-  const script = path.join(dir, 'kit', 'install.mjs'), pass = args.includes('--from-app') && readText(script).includes('--from-app');
-  if (pass) return spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' }).status ?? 1;
+  const script = path.join(dir, 'kit', 'install.mjs'), pass = readText(script).includes('--from-app');
+  if (pass) return spawnSync(process.execPath, [script, ...args.filter((a) => !['--clean', '--apply'].includes(a))], { stdio: 'inherit' }).status ?? 1;
   // an older clone: one step, its plain output
   const keep = args.filter((a, i) => ['--update', '--no-tools'].includes(a) || a === '--coding-root' || args[i - 1] === '--coding-root');
   const ok = step('install', () => {
@@ -455,16 +456,38 @@ function handOver(dir) {
   emit({ type: 'done', ok, kit: dir });
   return ok ? 0 : 1;
 }
+// The old kit goes and Foreman is cloned by clean-install.mjs (KA-14). Without --apply it only lists. The app's
+// "Remove and install" button is the yes that the script asks for.
+function cleanOld() {
+  const target = path.join(HOME, 'mithtech-kit');
+  const a = [path.join(KIT, 'scripts', 'clean-install.mjs'), '--dir', target, ...(val('--repo') ? ['--repo', val('--repo')] : []), ...(has('--no-tools') ? ['--no-tools'] : [])];
+  const go = (more, input) => spawnSync(process.execPath, [...a, ...more], { encoding: 'utf8', input, timeout: 1800000, maxBuffer: 64 << 20 });
+  if (!has('--apply')) {
+    const r = go([]);
+    emit({ type: 'clean-list', ok: r.status === 0, text: `${r.stdout || ''}${r.stderr || ''}`.replace(/ To do it: node \S+ --apply/, '').trim() });
+    return false;
+  }
+  return step('clean', () => {
+    const r = go(['--apply'], 'yes\n');
+    if (r.status !== 0) { console.log(`${r.stdout}${r.stderr}`); throw new Error(`${r.stderr}`.trim() || `${r.stdout}`.trim().split('\n').at(-1)); }
+    return `Foreman is in ${target}`;
+  });
+}
 function fromApp() {
   if (has('--detect')) { emit({ type: 'detect', ...detect() }); return 0; }
+  if (has('--clean')) {
+    const ok = cleanOld();
+    if (!has('--apply')) return 0;
+    if (!ok) { emit({ type: 'done', ok: false, kit: path.join(HOME, 'mithtech-kit') }); return 1; }
+  }
   const clone = findClone(), dir = clone || APP_KIT;
   if (!clone && !sameDir(REPO, APP_KIT)) {
     if (!step('copy', () => { copyKit(); return `kit v${kitVersion()} in ${APP_KIT}`; })) { emit({ type: 'done', ok: false, kit: dir }); return 1; }
   }
   if (!sameDir(dir, REPO)) {
     // never twice: a second hand-over would mean the two folders only look different
-    if (process.env.MITHTECH_FROM_APP_HANDOVER) { emit({ type: 'done', ok: false, kit: dir }); console.log(`FAIL the kit in ${dir} is not the one that runs`); return 1; }
-    process.env.MITHTECH_FROM_APP_HANDOVER = '1';
+    if (process.env.FOREMAN_FROM_APP_HANDOVER) { emit({ type: 'done', ok: false, kit: dir }); console.log(`FAIL the kit in ${dir} is not the one that runs`); return 1; }
+    process.env.FOREMAN_FROM_APP_HANDOVER = '1';
     return handOver(dir);
   }
   if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });

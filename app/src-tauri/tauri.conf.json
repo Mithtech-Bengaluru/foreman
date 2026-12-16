@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Mithtech Kit",
-  "mainBinaryName": "mithtech-kit-app",
-  "version": "2.7.0",
-  "identifier": "in.mithtech.kit",
+  "productName": "Foreman",
+  "mainBinaryName": "foreman-app",
+  "version": "3.0.0",
+  "identifier": "in.mithtech.foreman",
   "build": { "frontendDist": "./ui" },
   "app": {
     "withGlobalTauri": true,
@@ -13,17 +13,16 @@
   "bundle": {
     "active": true,
     "category": "DeveloperTool",
-    "shortDescription": "Install the Mithtech Claude Code kit and manage it",
-    "longDescription": "Installs the Mithtech Claude Code kit, shows Foreman in its own window and tells you what waits for you.",
+    "shortDescription": "Install the Foreman kit for Claude Code and manage it",
+    "longDescription": "Installs the Foreman kit for Claude Code, shows it in its own window and tells you what waits for you.",
     "publisher": "Mithtech",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "externalBin": ["binaries/mithtech-node"],
+    "externalBin": ["binaries/foreman-node"],
     "resources": {
       "../../kit/": "kit/kit/",
       "../../.claude-plugin/": "kit/.claude-plugin/",
       "../../RULES.md": "kit/RULES.md",
       "../../CHANGELOG.md": "kit/CHANGELOG.md",
-      "../../clean-install.py": "kit/clean-install.py",
       "ui/td/": "tonaldepth/"
     },
     "linux": { "deb": { "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libayatana-appindicator3-1"] } }

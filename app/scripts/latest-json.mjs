@@ -10,8 +10,8 @@ const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // updater platform -> the signed file Tauri makes for it
 const PLATFORMS = { 'darwin-aarch64': /aarch64-apple-darwin.*\.app\.tar\.gz$/, 'darwin-x86_64': /x86_64-apple-darwin.*\.app\.tar\.gz$/, 'linux-x86_64': /\.AppImage$/, 'windows-x86_64': /-setup\.exe$/ };
 
-/** Both Mac builds are called `Mithtech Kit.app.tar.gz`, so a release file is named by its platform. */
-export const releaseName = (version, platform, file) => `Mithtech-Kit_${version}_${platform}${file.match(/(\.app\.tar\.gz|\.AppImage|-setup\.exe)$/)[0]}`;
+/** Both Mac builds are called `Foreman.app.tar.gz`, so a release file is named by its platform. */
+export const releaseName = (version, platform, file) => `Foreman_${version}_${platform}${file.match(/(\.app\.tar\.gz|\.AppImage|-setup\.exe)$/)[0]}`;
 
 export function manifest({ version, notes, base, files, read = (f) => fs.readFileSync(f, 'utf8'), now = new Date() }) {
   const platforms = {}, copies = [];

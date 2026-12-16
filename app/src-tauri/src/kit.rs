@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 /// The pinned Node shipped beside the app's own program (`externalBin`). Never `node` from PATH (ADR-002).
 pub fn node() -> PathBuf {
-    let name = if cfg!(windows) { "mithtech-node.exe" } else { "mithtech-node" };
+    let name = if cfg!(windows) { "foreman-node.exe" } else { "foreman-node" };
     std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join(name))).unwrap_or_else(|| name.into())
 }
 
@@ -94,7 +94,7 @@ impl Foreman {
         let text = std::fs::read_to_string(&script).map_err(|e| format!("{}: {e}", script.display()))?;
         let port = if text.contains("server.address()") { 0 } else { free_port() };
         let mut c = command(&script);
-        c.args(["--no-open", "--exit-on-stdin-close", "--port", &port.to_string()]).env("MITHTECH_TONALDEPTH", tonaldepth);
+        c.args(["--no-open", "--exit-on-stdin-close", "--port", &port.to_string()]).env("FOREMAN_TONALDEPTH", tonaldepth);
         let mut child = c
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

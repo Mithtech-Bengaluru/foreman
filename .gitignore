@@ -1,5 +1,7 @@
 .DS_Store
 Icon?
+# "Icon?" is for Finder's icon file; it also matches this folder on macOS
+!icons/
 *.bak-*
 .claude/tasks/
 .claude/index/

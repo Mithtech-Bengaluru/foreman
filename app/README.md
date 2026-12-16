@@ -1,14 +1,16 @@
-# Mithtech Kit desktop app
+# Foreman desktop app
 
 A thin Tauri 2 shell around the kit. It installs the kit, shows Foreman in its window and counts what waits for you in the tray.
 Approved design: `../docs/programs/kit-app/modules/shell/`.
 
 ## Parts
 - `src-tauri/`: the shell (windows, tray, first run, updates). The kit's logic stays in `kit/`.
-- The app bundles `kit/` and a pinned Node 22 (`mithtech-node`). Claude Code hooks still need `node` on the computer.
+- The app bundles `kit/` and a pinned Node 22 (`foreman-node`). Claude Code hooks still need `node` on the computer.
 - The build copies TonalDepth's published styles from the installed package into the app. The app's pages and Foreman use them.
-- The first run calls `kit/install.mjs --from-app`. A kit git clone (`~/mithtech-kit` or `kitPath`) wins; else the app keeps its copy in `~/.mithtech/kit`.
+- The first run calls `kit/install.mjs --from-app`. A kit git clone (`kitPath`, `~/mithtech-kit` or `~/foreman`) wins; else the app keeps its copy in `~/.foreman/kit`.
 - Settings: `app.json` in the app's config folder (`tray`, window size, kit path). Log: `app.log` in the app's log folder ("Show log").
+
+- "Remove the old kit and install Foreman" on the first run lists what `kit/scripts/clean-install.mjs` would do, then does it. It needs git and access to the kit's repo.
 
 ## Build
 Needs Rust and Node; the script downloads the pinned Node and runs the Tauri CLI through `npx`. TonalDepth must be installed (`node kit/scripts/devtools.mjs setup`).
@@ -34,7 +36,7 @@ The app installs only update files signed with the kit's update key. Without a p
 2. Its public key is in `tauri.conf.json`, `plugins.updater.pubkey`.
 3. Build with `TAURI_SIGNING_PRIVATE_KEY` set to the key's content and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` set to an empty value. The bundles then get `.sig` files.
 4. `node app/scripts/latest-json.mjs <base download URL>` puts `latest.json` and the signed files in `app/target/release-files/`.
-5. Publishing the files and `latest.json` is a release. It needs the owner's yes. The app reads the address in `MITHTECH_UPDATE_URL` at build time; the default is the latest release of the public GitHub copy.
+5. Publishing the files and `latest.json` is a release. It needs the owner's yes. The app reads the address in `FOREMAN_UPDATE_URL` at build time; the default is the latest release of the public GitHub copy.
 
 ## Tests
 In a fresh checkout, build once first (`--app-only` is enough): the Rust build needs the Node sidecar and TonalDepth.

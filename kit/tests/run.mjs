@@ -1092,20 +1092,20 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
 
 // desktop app (app/): install --from-app, programs pending --json, foreman --port 0
 {
-  const home = path.join(tmp, 'apphome'), dc = path.join(home, '.claude'), binDir = path.join(tmp, 'appbin'), appKit = path.join(home, '.mithtech', 'kit');
+  const home = path.join(tmp, 'apphome'), dc = path.join(home, '.claude'), binDir = path.join(tmp, 'appbin'), appKit = path.join(home, '.foreman', 'kit');
   fs.mkdirSync(path.join(dc, 'plugins'), { recursive: true }); fs.mkdirSync(binDir);
   fs.writeFileSync(path.join(binDir, 'claude'), '#!/bin/sh\nexit 0\n'); fs.chmodSync(path.join(binDir, 'claude'), 0o755);
-  const e = { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), MITHTECH_SKILLS_BASE: path.join(tmp, 'no-skills') + path.sep, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
+  const e = { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), FOREMAN_SKILLS_BASE: path.join(tmp, 'no-skills') + path.sep, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
   const app = (...a) => spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', ...a], { env: e, encoding: 'utf8', timeout: 300000 });
   const events = (r) => r.stdout.split('\n').filter((l) => l.startsWith('@kit ')).map((l) => JSON.parse(l.slice(5)));
 
   const d0 = events(app('--detect'))[0];
-  t('from-app detect: no clone, so the app owns ~/.mithtech/kit; nothing is written', d0?.kitDir === appKit && d0.clone === false && d0.installed === false && d0.codingRoot === path.join(home, 'Coding') && !fs.existsSync(appKit) && !fs.existsSync(path.join(dc, 'mithtech-kit.local.json')), JSON.stringify(d0));
+  t('from-app detect: no clone, so the app owns ~/.foreman/kit; nothing is written', d0?.kitDir === appKit && d0.clone === false && d0.installed === false && d0.codingRoot === path.join(home, 'Coding') && !fs.existsSync(appKit) && !fs.existsSync(path.join(dc, 'foreman.local.json')), JSON.stringify(d0));
 
   const r1 = app('--coding-root', tmp, '--no-tools'), ev = events(r1), last = ev.at(-1);
   const done = ev.filter((x) => x.type === 'step' && x.status === 'done').map((x) => x.id);
   t('from-app install: copies the kit, installs from the copy and prints step lines', r1.status === 0 && last?.type === 'done' && last.ok && ['copy', 'plugin', 'permissions', 'rules', 'tools'].every((x) => done.includes(x)) && fs.existsSync(path.join(appKit, 'kit', 'install.mjs')) && fs.existsSync(path.join(appKit, '.claude-plugin', 'marketplace.json')), r1.stdout + r1.stderr);
-  t('from-app install: the account lines name the copy and no shortcut is made', ev.find((x) => x.type === 'account')?.lines[1].includes('~/.mithtech/kit/kit/install.mjs') && !/ONE STEP FOR YOU/.test(r1.stdout) && !fs.existsSync(path.join(home, 'Desktop')), r1.stdout);
+  t('from-app install: the account lines name the copy and no shortcut is made', ev.find((x) => x.type === 'account')?.lines[1].includes('~/.foreman/kit/kit/install.mjs') && !/ONE STEP FOR YOU/.test(r1.stdout) && !fs.existsSync(path.join(home, 'Desktop')), r1.stdout);
   t('from-app detect: installed after the run', events(app('--detect'))[0].installed === true);
 
   fs.writeFileSync(path.join(appKit, 'kit', 'VERSION'), '0.0.1\n');
@@ -1114,7 +1114,7 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
 
   const clone = path.join(home, 'mithtech-kit'), stub = path.join(clone, 'kit', 'install.mjs');
   fs.mkdirSync(path.join(clone, '.git'), { recursive: true }); fs.mkdirSync(path.join(clone, 'kit'));
-  fs.writeFileSync(path.join(dc, 'mithtech-kit.local.json'), '{}');
+  fs.writeFileSync(path.join(dc, 'foreman.local.json'), '{}');
   fs.writeFileSync(path.join(clone, 'kit', 'VERSION'), '9.9.9\n');
   fs.writeFileSync(stub, "console.log('old installer ran ' + process.argv.slice(2).join(' '));\n");
   const r2 = app('--no-tools'), ev2 = events(r2);
@@ -1122,12 +1122,22 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   fs.writeFileSync(stub, "console.log('@kit {\"type\":\"done\",\"ok\":true,\"by\":\"clone\"} --from-app');\n");
   t('from-app: a clone that knows --from-app runs its own installer', events({ stdout: app().stdout.replace(/ --from-app$/m, '') }).at(-1)?.by === 'clone');
 
+  // KA-14: the app lists first; only --apply changes anything
+  const ch = path.join(tmp, 'appclean'), cc = path.join(ch, '.claude');
+  fs.mkdirSync(cc, { recursive: true }); fs.writeFileSync(path.join(cc, 'CLAUDE.md'), '- mine\n<!-- mithtech-kit:start -->\nold\n<!-- mithtech-kit:end -->\n');
+  const listed = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' });
+  const cl = events(listed)[0];
+  t('from-app clean: the list names the old kit and changes nothing', cl?.type === 'clean-list' && cl.ok && /Will remove/.test(cl.text) && /Nothing was changed/.test(cl.text) && !/--apply/.test(cl.text) && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')) && !fs.existsSync(path.join(ch, 'mithtech-kit')), listed.stdout + listed.stderr);
+  const bad = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--apply', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8', timeout: 120000 });
+  const be = events(bad);
+  t('from-app clean: without the download it fails and leaves the old setup', bad.status === 1 && be.some((x) => x.id === 'clean' && x.status === 'failed') && be.at(-1).ok === false && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')), bad.stdout + bad.stderr);
+
   const repo = path.join(tmp, 'apprepo'), prog = path.join(repo, 'docs', 'programs', 'p', 'modules', 'm');
   fs.mkdirSync(prog, { recursive: true }); fs.writeFileSync(path.join(prog, 'G1.md'), '# x');
   const reg = path.join(tmp, 'app-programs.json'); fs.writeFileSync(reg, JSON.stringify({ programs: { p: { repo, status: 'live' } }, resources: {} }));
-  fs.mkdirSync(path.join(dc, 'mithtech-kit'), { recursive: true });
-  fs.writeFileSync(path.join(dc, 'mithtech-kit', 'runs.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), kind: 'Full gate', project: 'apprepo', ok: false })}\n`);
-  const pj = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), 'pending', '--json'], { env: { ...e, MITHTECH_PROGRAMS: reg }, encoding: 'utf8' });
+  fs.mkdirSync(path.join(dc, 'foreman'), { recursive: true });
+  fs.writeFileSync(path.join(dc, 'foreman', 'runs.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), kind: 'Full gate', project: 'apprepo', ok: false })}\n`);
+  const pj = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), 'pending', '--json'], { env: { ...e, FOREMAN_PROGRAMS: reg }, encoding: 'utf8' });
   const p0 = JSON.parse(pj.stdout || '{}').programs?.[0];
   t('programs pending --json: waiting gates, questions and the last gate', p0?.slug === 'p' && p0.waiting.join() === 'G1/m' && p0.questions === 0 && p0.gate === 'failed', pj.stdout + pj.stderr);
 
@@ -1144,9 +1154,9 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
 // desktop app: the update manifest lists only signed bundles
 {
   const L = await import(pathToFileURL(path.join(KIT, '..', 'app', 'scripts', 'latest-json.mjs')).href);
-  const files = ['/t/aarch64-apple-darwin/release/bundle/macos/Mithtech Kit.app.tar.gz', '/t/linux-out/Mithtech Kit_2.7.0_amd64.AppImage', '/t/linux-out/Mithtech Kit_2.7.0_amd64.AppImage.sig', '/t/x86_64-apple-darwin/release/bundle/macos/Mithtech Kit.app.tar.gz', '/t/x86_64-apple-darwin/release/bundle/macos/Mithtech Kit.app.tar.gz.sig'];
+  const files = ['/t/aarch64-apple-darwin/release/bundle/macos/Foreman.app.tar.gz', '/t/linux-out/Foreman_2.7.0_amd64.AppImage', '/t/linux-out/Foreman_2.7.0_amd64.AppImage.sig', '/t/x86_64-apple-darwin/release/bundle/macos/Foreman.app.tar.gz', '/t/x86_64-apple-darwin/release/bundle/macos/Foreman.app.tar.gz.sig'];
   const { latest: m, copies } = L.manifest({ version: '2.7.0', notes: 'n', base: 'https://x.example/v/', files, read: () => ' sig \n' });
-  t('latest.json: only signed bundles, one per platform, each under its own file name', Object.keys(m.platforms).join() === 'darwin-x86_64,linux-x86_64' && m.platforms['linux-x86_64'].url === 'https://x.example/v/Mithtech-Kit_2.7.0_linux-x86_64.AppImage' && m.platforms['darwin-x86_64'].url.endsWith('_darwin-x86_64.app.tar.gz') && m.platforms['darwin-x86_64'].signature === 'sig' && copies.length === 2, JSON.stringify(m));
+  t('latest.json: only signed bundles, one per platform, each under its own file name', Object.keys(m.platforms).join() === 'darwin-x86_64,linux-x86_64' && m.platforms['linux-x86_64'].url === 'https://x.example/v/Foreman_2.7.0_linux-x86_64.AppImage' && m.platforms['darwin-x86_64'].url.endsWith('_darwin-x86_64.app.tar.gz') && m.platforms['darwin-x86_64'].signature === 'sig' && copies.length === 2, JSON.stringify(m));
   t('latest.json: notes are the newest changelog section', L.changes('# C\n\n## Unreleased\n- a\n\n## 1.0.0\n- b\n') === '- a');
 }
 

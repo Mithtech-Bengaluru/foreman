@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Downloads the pinned Node the app ships as its sidecar (ADR-002), checks its SHA-256 and puts it where Tauri's
-// externalBin expects it: src-tauri/binaries/mithtech-node-<target triple>.
+// externalBin expects it: src-tauri/binaries/foreman-node-<target triple>.
 //   node app/scripts/fetch-node.mjs [--target <triple>]
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -24,9 +24,9 @@ export async function fetchNode(target) {
   const spec = TARGETS[target];
   if (!spec) throw new Error(`no pinned Node for ${target}; targets: ${Object.keys(TARGETS).join(', ')}`);
   const [suffix, member, sha] = spec, name = `node-v${NODE_VERSION}-${suffix}`;
-  const out = path.join(BIN, `mithtech-node-${target}${target.includes('windows') ? '.exe' : ''}`), stamp = `${out}.version`;
+  const out = path.join(BIN, `foreman-node-${target}${target.includes('windows') ? '.exe' : ''}`), stamp = `${out}.version`;
   if (fs.existsSync(out) && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === sha) return out;
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'mithtech-node-'));
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-node-'));
   try {
     console.log(`downloading https://nodejs.org/dist/v${NODE_VERSION}/${name}`);
     const res = await fetch(`https://nodejs.org/dist/v${NODE_VERSION}/${name}`);

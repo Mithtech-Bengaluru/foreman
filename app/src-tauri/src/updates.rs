@@ -6,7 +6,7 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
 const DEFAULT_URL: &str = "https://github.com/suparikoli/mithtech-claude-kit/releases/latest/download/latest.json";
-const PLACEHOLDER_KEY: &str = "MITHTECH_UPDATER_PUBLIC_KEY_PLACEHOLDER";
+const PLACEHOLDER_KEY: &str = "FOREMAN_UPDATER_PUBLIC_KEY_PLACEHOLDER";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Info {
@@ -20,7 +20,7 @@ fn configured(app: &AppHandle) -> Result<tauri::Url, String> {
     if key.is_empty() || key == PLACEHOLDER_KEY {
         return Err("Updates are not set up in this build.".into());
     }
-    let url = option_env!("MITHTECH_UPDATE_URL").filter(|u| !u.is_empty()).unwrap_or(DEFAULT_URL);
+    let url = option_env!("FOREMAN_UPDATE_URL").filter(|u| !u.is_empty()).unwrap_or(DEFAULT_URL);
     tauri::Url::parse(url).map_err(|e| format!("Bad update address: {e}"))
 }
 

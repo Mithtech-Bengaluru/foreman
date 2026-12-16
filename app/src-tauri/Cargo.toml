@@ -1,17 +1,17 @@
 [package]
-name = "mithtech-kit-app"
-version = "2.7.0"
-description = "Mithtech Kit desktop app"
+name = "foreman-app"
+version = "3.0.0"
+description = "Foreman desktop app"
 edition.workspace = true
 license.workspace = true
 publish = false
 
 [lib]
-name = "mithtech_kit_app_lib"
+name = "foreman_app_lib"
 path = "src/lib.rs"
 
 [[bin]]
-name = "mithtech-kit-app"
+name = "foreman-app"
 path = "src/main.rs"
 
 [build-dependencies]

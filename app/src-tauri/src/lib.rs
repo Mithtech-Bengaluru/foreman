@@ -1,4 +1,4 @@
-//! Mithtech Kit desktop shell: the windows, the tray and the first run. The kit's logic stays in its scripts
+//! Foreman desktop shell: the windows, the tray and the first run. The kit's logic stays in its scripts
 //! (`install.mjs --from-app`, `foreman.mjs`, `programs.mjs`); Tauri commands here only call them.
 
 mod kit;
@@ -35,7 +35,8 @@ struct Shell {
     settings: Mutex<Settings>,
     foreman: Mutex<Option<kit::Foreman>>,
     panel: Mutex<Panel>,
-    update: Mutex<Option<updates::Info>>,
+    /// The last check's answer; the update page asks for it, since it may open after the event was sent.
+    update: Mutex<Option<UpdateAnswer>>,
     installing: AtomicBool,
     tray_on: AtomicBool,
 }
@@ -95,13 +96,8 @@ fn set_panel(app: &AppHandle, view: &'static str, title: &str, detail: &str) {
     let p = Panel { view, title: title.into(), detail: detail.into() };
     shell(app).log(&format!("{view}: {title} {detail}"));
     *shell(app).panel.lock().unwrap() = p.clone();
-    local_window(app, "panel", "Mithtech Kit", (760.0, 680.0));
+    local_window(app, "panel", "Foreman", (760.0, 680.0));
     let _ = app.emit_to("panel", "panel", p);
-}
-
-fn title(app: &AppHandle) -> String {
-    let kit = shell(app).settings.lock().unwrap().usable_kit().map(Shell::version_in).unwrap_or_default();
-    format!("Mithtech Kit · v{} · Kit v{kit}", app.package_info().version)
 }
 
 /// The Foreman window. `fragment` picks a Foreman screen, such as `work`.
@@ -123,7 +119,7 @@ fn show_foreman(app: &AppHandle, url: &str, fragment: &str) {
     };
     let opener = app.clone();
     let built = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(target))
-        .title(title(app))
+        .title("Foreman")
         .inner_size(width, height)
         .on_navigation(|u| u.host_str() == Some("127.0.0.1"))
         // Foreman opens a program's review page with window.open
@@ -133,7 +129,7 @@ fn show_foreman(app: &AppHandle, url: &str, fragment: &str) {
                 let n = app.webview_windows().len();
                 std::thread::spawn(move || {
                     let _ = WebviewWindowBuilder::new(&app, format!("review-{n}"), WebviewUrl::External(u))
-                        .title("Mithtech Kit: review")
+                        .title("Foreman: review")
                         .inner_size(1100.0, 820.0)
                         .build();
                 });
@@ -188,7 +184,7 @@ fn boot(app: &AppHandle) {
     let Some(dir) = settings.usable_kit() else {
         return set_panel(app, "setup", "Set up this computer", "");
     };
-    let own = app.path().home_dir().map(|h| h.join(".mithtech").join("kit")).ok();
+    let own = app.path().home_dir().map(|h| h.join(".foreman").join("kit")).ok();
     if own.as_deref() == Some(dir) && crate::logic::newer(&Shell::version_in(&s.bundled), &Shell::version_in(dir)) {
         set_panel(app, "starting", "Updating the kit", "");
         let logger = app.clone();
@@ -262,13 +258,13 @@ fn refresh_tray(app: &AppHandle) {
         }
         // the number beside the icon (macOS, Linux); Windows has only the tooltip
         let _ = tray.set_title(Some(if count > 0 { count.to_string() } else { String::new() }));
-        let _ = tray.set_tooltip(Some(if count > 0 { format!("Mithtech Kit: {count} waiting") } else { "Mithtech Kit".into() }));
+        let _ = tray.set_tooltip(Some(if count > 0 { format!("Foreman: {count} waiting") } else { "Foreman".into() }));
     });
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let mut tray = TrayIconBuilder::with_id(TRAY)
-        .tooltip("Mithtech Kit")
+        .tooltip("Foreman")
         .menu(&tray_menu(app, &Ok(Waiting::default()))?)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -291,18 +287,24 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 /// `asked`: the person chose "Check for updates", so "none" and errors are shown too.
 fn check_updates(app: &AppHandle, asked: bool) {
     let app = app.clone();
+    *shell(&app).update.lock().unwrap() = None;
     tauri::async_runtime::spawn(async move {
         let found = updates::check(&app).await;
-        match &found {
-            Ok(Some(info)) => *shell(&app).update.lock().unwrap() = Some(info.clone()),
-            Ok(None) => {}
-            Err(e) => shell(&app).log(&format!("update check: {e}")),
-        }
-        if !asked && !matches!(found, Ok(Some(_))) {
+        let running = app.package_info().version.to_string();
+        shell(&app).log(&match &found {
+            Ok(Some(u)) => format!("update check: {} is available (running {running})", u.version),
+            Ok(None) => format!("update check: up to date (running {running})"),
+            Err(e) => format!("update check: {e}"),
+        });
+        let has_update = matches!(found, Ok(Some(_)));
+        let answer = update_answer(found);
+        // an earlier "none" or error must not hide the next check's answer
+        *shell(&app).update.lock().unwrap() = (asked || has_update).then(|| answer.clone());
+        if !asked && !has_update {
             return;
         }
-        local_window(&app, "update", "Mithtech Kit: update", (560.0, 460.0));
-        let _ = app.emit_to("update", "update", update_answer(found));
+        local_window(&app, "update", "Foreman: update", (560.0, 460.0));
+        let _ = app.emit_to("update", "update", answer);
     });
 }
 
@@ -336,10 +338,14 @@ fn panel_state(window: WebviewWindow) -> Result<Panel, String> {
 #[tauri::command]
 async fn detect(window: WebviewWindow) -> Result<serde_json::Value, String> {
     own_page(&window)?;
-    let c = shell(window.app_handle()).installer(&["--detect".into()]);
+    ask_installer(window.app_handle().clone(), &["--detect"]).await
+}
+
+/// Runs the installer for one answer: the last `@kit` line it prints.
+async fn ask_installer(app: AppHandle, args: &[&str]) -> Result<serde_json::Value, String> {
+    let c = shell(&app).installer(&args.iter().map(|a| a.to_string()).collect::<Vec<_>>());
     let found = std::sync::Arc::new(Mutex::new(None));
     let slot = found.clone();
-    let app = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
         kit::run_lines(c, move |l| match crate::logic::kit_event(l) {
             Some(e) => *slot.lock().unwrap() = Some(e),
@@ -352,8 +358,15 @@ async fn detect(window: WebviewWindow) -> Result<serde_json::Value, String> {
     found.ok_or_else(|| "The kit did not answer. See the log.".into())
 }
 
+/// What "Remove the old kit and install Foreman" would do (`clean-install.mjs` without `--apply`).
 #[tauri::command]
-fn install(window: WebviewWindow, coding_root: String, tools: bool) -> Result<(), String> {
+async fn clean_list(window: WebviewWindow) -> Result<serde_json::Value, String> {
+    own_page(&window)?;
+    ask_installer(window.app_handle().clone(), &["--clean"]).await
+}
+
+#[tauri::command]
+fn install(window: WebviewWindow, coding_root: String, tools: bool, clean: bool) -> Result<(), String> {
     own_page(&window)?;
     let app = window.app_handle().clone();
     if shell(&app).installing.swap(true, Ordering::SeqCst) {
@@ -370,6 +383,9 @@ fn install(window: WebviewWindow, coding_root: String, tools: bool) -> Result<()
     }
     if !tools {
         args.push("--no-tools".into());
+    }
+    if clean {
+        args.extend(["--clean".to_string(), "--apply".into()]);
     }
     // the installer may replace the kit copy that Foreman runs from
     shell(&app).stop_foreman();
@@ -420,7 +436,7 @@ fn quit(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn update_state(window: WebviewWindow) -> Result<Option<updates::Info>, String> {
+fn update_state(window: WebviewWindow) -> Result<Option<UpdateAnswer>, String> {
     own_page(&window)?;
     Ok(shell(window.app_handle()).update.lock().unwrap().clone())
 }
@@ -439,6 +455,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             panel_state,
             detect,
+            clean_list,
             install,
             open,
             show_log,

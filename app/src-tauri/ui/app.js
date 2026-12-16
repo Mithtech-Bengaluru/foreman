@@ -27,7 +27,7 @@ dark.addEventListener('change', theme); theme();
 const show = (...kids) => main.replaceChildren(...kids);
 
 // ---------- first run ----------
-const STEPS = [['copy', 'Copy the kit'], ['plugin', 'Plugin'], ['permissions', 'Permission rules'], ['rules', 'Rules file'], ['skills', 'Skills'], ['tools', 'Developer tools'], ['install', 'Install']];
+const STEPS = [['copy', 'Copy the kit'], ['plugin', 'Plugin'], ['permissions', 'Permission rules'], ['rules', 'Rules file'], ['skills', 'Skills'], ['tools', 'Developer tools'], ['install', 'Install'], ['clean', 'Remove the old kit and install Foreman']];
 let setup = null;
 
 async function setupPage() {
@@ -40,17 +40,28 @@ async function setupPage() {
   const toolsLabel = el('label', 'td-check td-react-check'); toolsLabel.append(tools, checkBox(), el('span', '', 'Set up developer tools'));
   const steps = el('ul', 'steps'), extra = card(), actions = box('row');
   extra.hidden = true;
-  const go = button('Install', () => run(), true);
-  actions.append(go, button('Quit', () => invoke('quit')));
+  const go = button('Install', () => run(false), true);
+  const old = button('Remove the old kit and install Foreman', () => listOld());
+  actions.append(go, old, button('Quit', () => invoke('quit')));
   setup = { steps, extra, actions, go, rows: {} };
-  const run = async () => {
-    go.disabled = true; steps.replaceChildren(); setup.rows = {}; extra.hidden = true;
-    try { await invoke('install', { codingRoot: root.value, tools: tools.checked }); } catch (e) { failed(String(e)); }
+  const run = async (clean) => {
+    go.disabled = old.disabled = true; steps.replaceChildren(); setup.rows = {}; extra.hidden = true;
+    setup.run = () => run(clean);
+    try { await invoke('install', { codingRoot: root.value, tools: tools.checked, clean }); } catch (e) { failed(String(e)); }
   };
-  setup.run = run;
+  // the list first; nothing changes until "Remove and install"
+  const listOld = async () => {
+    go.disabled = old.disabled = true; extra.hidden = false; extra.replaceChildren(box('row', spinner(), el('p', '', 'Looking for an old kit…')));
+    const back = () => { extra.hidden = true; go.disabled = old.disabled = false; };
+    let list;
+    try { list = await invoke('clean_list'); } catch (e) { list = { ok: false, text: String(e) }; }
+    const buttons = box('row', ...(list.ok ? [button('Remove and install', () => run(true), true)] : []), button('Back', back));
+    extra.replaceChildren(el('pre', 'td-well list', list.text), buttons);
+  };
+  setup.old = old;
   const kit = found.clone ? `Kit found: ${found.kitDir} (git clone, v${found.version})` : `No kit clone found: the app installs its own copy in ${found.kitDir} (v${found.bundledVersion})`;
   const node = found.node ? `Node for Claude Code hooks: found (${found.node})` : 'Node for Claude Code hooks: not found. Install Node 22, because the hooks need it.';
-  show(el('h1', '', 'Mithtech Kit: set up this computer'), card(el('p', '', kit)), card(rootLabel, box('td-input-wrap', root), toolsLabel), card(el('p', found.node ? '' : 'bad', node)), steps, extra, actions);
+  show(el('h1', '', 'Foreman: set up this computer'), card(el('p', '', kit)), card(rootLabel, box('td-input-wrap', root), toolsLabel), card(el('p', found.node ? '' : 'bad', node)), steps, extra, actions);
 }
 
 function stepRow(id) {
@@ -64,7 +75,7 @@ function stepRow(id) {
 function failed(detail) {
   setup.extra.hidden = false;
   setup.extra.replaceChildren(el('p', 'bad', detail), box('row', button('Retry', setup.run, true), button('Show log', () => invoke('show_log'))));
-  setup.go.disabled = false;
+  setup.go.disabled = setup.old.disabled = false;
 }
 
 function kitEvent(e) {
@@ -77,7 +88,7 @@ function kitEvent(e) {
   } else if (e.type === 'account') {
     const text = e.lines.join('\n');
     const copy = button('Copy', () => navigator.clipboard.writeText(text).then(() => { copy.firstChild.textContent = 'Copied'; }));
-    setup.account = [el('b', '', 'One step for you'), el('p', '', 'Open the Claude app: Settings > Your Claude > Instructions. Remove older Mithtech kit lines there, then paste these lines. Then restart Claude Code.'), el('pre', 'td-well', text), box('row', copy)];
+    setup.account = [el('b', '', 'One step for you'), el('p', '', 'Open the Claude app: Settings > Your Claude > Instructions. Remove older Mithtech kit or Foreman lines there, then paste these lines. Then restart Claude Code.'), el('pre', 'td-well', text), box('row', copy)];
   } else if (e.type === 'done') {
     if (!e.ok) return failed('A step failed. Its first line is beside it.');
     setup.extra.hidden = false;
@@ -104,7 +115,7 @@ function updatePage(u, message) {
   const progress = el('p', 'sub');
   const go = button('Install and restart', async () => {
     go.disabled = later.disabled = true; progress.textContent = 'Downloading…';
-    try { await invoke('update_install'); } catch (e) { progress.textContent = `${e} Nothing was changed.`; progress.className = 'bad'; go.disabled = later.disabled = false; }
+    try { await invoke('update_install'); } catch (e) { progress.textContent = `${String(e).replace(/\.$/, '')}. Nothing was changed.`; progress.className = 'bad'; go.disabled = later.disabled = false; }
   }, true);
   show(el('h1', '', `Update available: ${u.version}`), el('pre', 'td-well', u.notes || 'No change list.'), progress, box('row', go, later));
   listen('progress', (e) => { if (e.payload !== null) progress.textContent = `Downloading… ${e.payload}%`; });
@@ -112,7 +123,7 @@ function updatePage(u, message) {
 
 if (location.hash === '#update') {
   listen('update', (e) => updatePage(e.payload.update, e.payload.message));
-  invoke('update_state').then((u) => updatePage(u));
+  invoke('update_state').then((a) => { if (a) updatePage(a.update, a.message); else updatePage(null); });
 } else {
   listen('panel', (e) => panel(e.payload));
   listen('kit', (e) => kitEvent(e.payload));
