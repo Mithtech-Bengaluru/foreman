@@ -899,6 +899,8 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
 
 t('gate.mjs asks for one PushNotification on a failed gate', /gate: if the user may be away, send one PushNotification/.test(fs.readFileSync(path.join(KIT, 'scripts', 'gate.mjs'), 'utf8')));
 
+t('install --doctor gives the test suite minutes, not the 60 s default', /FOREMAN_PARITY: 'optional' \}, timeout: 900000/.test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8')));
+
 // tidy scan: reports, changes nothing
 {
   const tr = path.join(tmp, 'tidy'); fs.mkdirSync(tr);

@@ -26,6 +26,7 @@ Start a Claude Code session in this repo and paste:
 - Foreman Inbox shows each issue with the proposed edit. A human can turn it back on with or without accepting Claude's plan. A human re-enable stops repeat switch-offs for the same reason.
 - Keep an audit log. The guard log (worked-around blocks, asks always answered yes) feeds proposals.
 - A local Foreman MCP connector exposes the same commands as unit 1's CLI.
+- **Human-only rule pause (owner, 2026-12-16):** in Foreman, a person can pause one guard rule, critical rules included (force-push, secrets, production), for a set time or for one project, with a reason. Every pause is logged and ends by itself. Claude can never create, extend or remove a pause: the guard blocks Claude from writing the pause file, and Foreman asks for the person's confirmation in its own window.
 
 ### Unit 3: Claude Code and MiniMax installers (request 5)
 - "Foreman should come with Claude and MiniMax installer."

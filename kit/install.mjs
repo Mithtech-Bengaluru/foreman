@@ -345,8 +345,8 @@ function doctor() {
   ok(!newest || semverCmp(newest, 'v' + kitVersion()) <= 0, `kit v${kitVersion()}; newest release on GitHub: ${newest || 'none yet'}`);
   // hooks fire on sample input
   // a computer without Rust has no foreman-hook to compare; the repo's gate does not allow that
-  const tests = run(process.execPath, [path.join(KIT, 'tests', 'run.mjs'), '--quiet'], { env: { ...process.env, FOREMAN_PARITY: 'optional' } });
-  ok(tests.code === 0, `hook and script tests: ${tests.out.split('\n').pop() || tests.err.split('\n').pop()}`);
+  const tests = run(process.execPath, [path.join(KIT, 'tests', 'run.mjs'), '--quiet'], { env: { ...process.env, FOREMAN_PARITY: 'optional' }, timeout: 900000 }); // the suite takes minutes on a busy computer
+  ok(tests.code === 0, `hook and script tests: ${tests.out.split('\n').pop() || tests.err.split('\n').pop() || 'no result (timed out after 15 minutes)'}`);
   // skills match the master list
   const sk = run(process.execPath, [path.join(KIT, 'scripts', 'skills.mjs'), 'sync', '--dry-run']);
   ok(sk.code === 0 && /in sync/.test(sk.out), `skills ${sk.code === 0 && /in sync/.test(sk.out) ? 'match the master list' : `differ from master: ${sk.out || sk.err}; run node kit/scripts/skills.mjs sync`}`);
