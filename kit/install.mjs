@@ -469,13 +469,22 @@ function handOver(dir) {
 }
 // The old kit goes and Foreman is cloned by clean-install.mjs (KA-14). Without --apply it only lists. The app's
 // "Remove and install" button is the yes that the script asks for.
+// why clean-install.mjs stopped: "STOP: <why>", or "STOP, nothing was changed:" and one "- <why>" per line
+const stopReasons = (text) => {
+  const lines = text.split('\n'), i = lines.findIndex((l) => /^STOP[,:]/.test(l));
+  if (i < 0) return [];
+  const list = lines.slice(i + 1).filter((l) => /^\s*- /.test(l)).map((l) => l.replace(/^\s*- /, ''));
+  return list.length ? list : [lines[i].replace(/^STOP[,:]\s*/, '')];
+};
 function cleanOld() {
   const target = path.join(HOME, 'mithtech-kit');
   const a = [path.join(KIT, 'scripts', 'clean-install.mjs'), '--dir', target, ...(val('--repo') ? ['--repo', val('--repo')] : []), ...(has('--no-tools') ? ['--no-tools'] : [])];
   const go = (more, input) => spawnSync(process.execPath, [...a, ...more], { encoding: 'utf8', input, timeout: 1800000, maxBuffer: 64 << 20 });
   if (!has('--apply')) {
     const r = go([]);
-    emit({ type: 'clean-list', ok: r.status === 0, text: `${r.stdout || ''}${r.stderr || ''}`.replace(/ To do it: node \S+ --apply/, '').trim() });
+    const text = `${r.stdout || ''}${r.stderr || ''}`.replace(/ To do it: node \S+ --apply/, '').trim(), ok = r.status === 0;
+    // the reason is the last thing the script prints: the app shows it first
+    emit({ type: 'clean-list', ok, stop: ok ? [] : stopReasons(text).length ? stopReasons(text) : [text.split('\n').at(-1)], text });
     return false;
   }
   return step('clean', () => {

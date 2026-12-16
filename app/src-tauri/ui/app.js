@@ -52,14 +52,19 @@ async function setupPage() {
   // the list first; nothing changes until "Remove and install"
   const listOld = async () => {
     go.disabled = old.disabled = true; extra.hidden = false; extra.replaceChildren(box('row', spinner(), el('p', '', 'Looking for an old kit…')));
-    const back = () => { extra.hidden = true; go.disabled = old.disabled = false; };
+    const back = button('Back', () => { extra.hidden = true; go.disabled = old.disabled = false; });
     let list;
-    try { list = await invoke('clean_list'); } catch (e) { list = { ok: false, text: String(e) }; }
-    const buttons = box('row', ...(list.ok ? [button('Remove and install', () => run(true), true)] : []), button('Back', back));
-    extra.replaceChildren(el('pre', 'td-well list', list.text), buttons);
+    try { list = await invoke('clean_list'); } catch (e) { list = { ok: false, stop: [String(e)], text: '' }; }
+    const full = el('pre', 'td-well list', list.text);
+    if (list.ok) return extra.replaceChildren(full, box('row', button('Remove and install', () => run(true), true), back));
+    // why it cannot go on comes first, with the way on; the whole list stays below
+    const why = box('td-well stop', ...(list.stop || []).map((r) => el('p', 'bad', `Cannot continue: ${r}`)), el('p', '', 'Save, commit or remove what this names, then press Check again. Nothing was changed.'));
+    why.setAttribute('role', 'alert');
+    extra.replaceChildren(why, box('row', button('Check again', () => listOld(), true), back), ...(list.text ? [full] : []));
+    why.scrollIntoView({ block: 'nearest' });
   };
   setup.old = old;
-  const kit = found.clone ? `Kit found: ${found.kitDir} (git clone, v${found.version})` : `No kit clone found: the app installs its own copy in ${found.kitDir} (v${found.bundledVersion})`;
+  const kit = found.clone ? `Kit found: ${found.kitDir} (git clone${found.version ? `, v${found.version}` : ''})` : `No kit clone found: the app installs its own copy in ${found.kitDir} (v${found.bundledVersion})`;
   const node = found.node ? `Node for Claude Code hooks: found (${found.node})` : 'Node for Claude Code hooks: not found. Install Node 22, because the hooks need it.';
   show(el('h1', '', 'Foreman: set up this computer'), card(el('p', '', kit)), folders.view, card(toolsLabel), card(el('p', found.node ? '' : 'bad', node)), steps, extra, actions);
 }

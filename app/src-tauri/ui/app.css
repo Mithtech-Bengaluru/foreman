@@ -16,3 +16,5 @@ pre { margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywh
 pre.list { max-height: 300px; }
 .stack.list { max-height: 220px; overflow: auto; }
 .list .td-check span:last-child { overflow-wrap: anywhere; }
+button:disabled { opacity: .4; cursor: default; }
+.stop { display: grid; gap: 8px; padding: 10px 12px; overflow-wrap: anywhere; }

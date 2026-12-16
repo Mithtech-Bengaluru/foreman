@@ -1128,6 +1128,17 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   const listed = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' });
   const cl = events(listed)[0];
   t('from-app clean: the list names the old kit and changes nothing', cl?.type === 'clean-list' && cl.ok && /Will remove/.test(cl.text) && /Nothing was changed/.test(cl.text) && !/--apply/.test(cl.text) && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')) && !fs.existsSync(path.join(ch, 'mithtech-kit')), listed.stdout + listed.stderr);
+  // the owner met this: an untracked folder in ~/mithtech-kit stops the clean install, and the app showed no reason
+  const dirty = path.join(ch, 'mithtech-kit'), g = (...a) => spawnSync('git', ['-C', dirty, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  fs.mkdirSync(path.join(dirty, 'kit'), { recursive: true }); fs.writeFileSync(path.join(dirty, 'kit', 'install.mjs'), '');
+  g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'x');
+  fs.mkdirSync(path.join(dirty, 'pending_work')); fs.writeFileSync(path.join(dirty, 'pending_work', 'note.md'), 'x');
+  const st = events(spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean'], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' }))[0];
+  t('from-app clean: a stop gives its reason on its own, and leaves the folder', st?.ok === false && st.stop.length === 1 && /pending_work/.test(st.stop[0]) && /mithtech-kit:/.test(st.stop[0]) && fs.existsSync(path.join(dirty, 'pending_work', 'note.md')), JSON.stringify(st));
+  const ui = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'ui', 'app.js'), 'utf8'), at = ui.indexOf('Cannot continue: ');
+  t('app: the stop reason comes before the list, with Check again', at > 0 && ui.includes("'Check again'") && at < ui.indexOf('...(list.text ? [full] : [])'));
+  fs.renameSync(dirty, `${dirty}-kept`);
+
   const bad = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--apply', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8', timeout: 120000 });
   const be = events(bad);
   t('from-app clean: without the download it fails and leaves the old setup', bad.status === 1 && be.some((x) => x.id === 'clean' && x.status === 'failed') && be.at(-1).ok === false && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')), bad.stdout + bad.stderr);
