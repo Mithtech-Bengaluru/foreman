@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-show-log"
+description = "Enables the app_show_log command without any pre-configured scope."
+commands.allow = ["app_show_log"]
+
+[[permission]]
+identifier = "deny-app-show-log"
+description = "Denies the app_show_log command without any pre-configured scope."
+commands.deny = ["app_show_log"]

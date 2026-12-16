@@ -94,7 +94,9 @@ impl Foreman {
         let text = std::fs::read_to_string(&script).map_err(|e| format!("{}: {e}", script.display()))?;
         let port = if text.contains("server.address()") { 0 } else { free_port() };
         let mut c = command(&script);
-        c.args(["--no-open", "--exit-on-stdin-close", "--port", &port.to_string()]).env("FOREMAN_TONALDEPTH", tonaldepth);
+        c.args(["--no-open", "--exit-on-stdin-close", "--port", &port.to_string()])
+            .env("FOREMAN_TONALDEPTH", tonaldepth)
+            .env("FOREMAN_APP", "1");
         let mut child = c
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

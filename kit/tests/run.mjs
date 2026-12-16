@@ -1213,6 +1213,35 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   t('foreman reads the TonalDepth folder the app sets', !!name && fs.readFileSync(path.join(KIT, 'foreman.mjs'), 'utf8').includes(`process.env.${name}`), String(name));
 }
 
+// Foreman's new navigation: pins and hidden projects, what a scan never adds, and the app's own page rights
+{
+  const home = path.join(tmp, 'navhome'), dc = path.join(home, '.claude');
+  fs.mkdirSync(dc, { recursive: true });
+  fs.writeFileSync(path.join(dc, 'foreman.local.json'), JSON.stringify({ ignoredFolders: ['/x/y'] }));
+  const { spawn } = await import('node:child_process');
+  const start = async (more) => {
+    const srv = spawn(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', '0', '--exit-on-stdin-close'], { env: { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, ...more }, stdio: ['pipe', 'pipe', 'pipe'] });
+    const url = await new Promise((ok) => { let o = ''; const stop = setTimeout(() => ok(''), 15000); srv.stdout.on('data', (x) => { o += x; const mm = o.match(/http:\/\/127\.0\.0\.1:\d+\/\?k=[\w-]+/); if (mm) { clearTimeout(stop); ok(mm[0]); } }); });
+    const u = new URL(url), h = { 'x-foreman': u.searchParams.get('k'), 'content-type': 'application/json' };
+    const call = async (name, body) => (await fetch(`${u.origin}/api/${name}`, { method: body ? 'POST' : 'GET', headers: h, body: body && JSON.stringify(body) })).json();
+    return { call, page: await fetch(url), end: () => srv.stdin.end() };
+  };
+  const a = await start({});
+  await a.call('mark', { kind: 'pin', path: '/p/one', on: true }); await a.call('mark', { kind: 'hide', path: '/p/two', on: true });
+  const f1 = await a.call('folders'), bad = await a.call('mark', { kind: 'other', path: '/p', on: true });
+  await a.call('mark', { kind: 'pin', path: '/p/one', on: false }); await a.call('allowFolder', { path: '/x/y' });
+  const f2 = await a.call('folders'), st1 = await a.call('state');
+  t('foreman: pins, hidden projects and allow again are kept', f1.pins.join() === '/p/one' && f1.hidden.join() === '/p/two' && f1.ignored.join() === '/x/y' && !!bad.error && f2.pins.length === 0 && f2.ignored.length === 0, JSON.stringify([f1, f2, bad]));
+  t('foreman in a browser: no app rights, and the upkeep actions ask first', st1.app === false && !/ipc:/.test(a.page.headers.get('content-security-policy')) && ['update', 'rollback', 'blocks', 'cleanapply'].every((id) => st1.scripts.some((x) => x.id === id && x.group === 'upkeep')) && !!st1.scripts.find((x) => x.id === 'cleanapply').ask, JSON.stringify(st1.scripts.map((x) => x.id)));
+  a.end();
+  const b = await start({ FOREMAN_APP: '1' });
+  t('foreman inside the app: says so, and lets the page reach the app bridge', (await b.call('state')).app === true && /connect-src 'self' ipc: http:\/\/ipc\.localhost/.test(b.page.headers.get('content-security-policy')));
+  b.end();
+  const ui = fs.readFileSync(path.join(KIT, 'foreman', 'app.js'), 'utf8'), rs = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'src', 'lib.rs'), 'utf8'), caps = JSON.parse(fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'capabilities', 'foreman.json'), 'utf8'));
+  t('app settings: the page calls only commands the Foreman window is given, and each exists', [...ui.matchAll(/inv\('(app_\w+)'/g)].every(([, c]) => caps.permissions.includes(`allow-${c.replaceAll('_', '-')}`) && rs.includes(`fn ${c}(`)) && caps.permissions.every((p) => p.startsWith('allow-app-')) && caps.windows.join() === 'main');
+  t('foreman: four places in the menu, every setting page and every listed key', /const MAIN = \[\['inbox'.*\['projects'.*\['list'.*\['numbers'/.test(ui) && ['Folders', 'AI and models', 'Tools', 'Extensions', 'Kit and upkeep', 'App', 'Workflow', 'Shortcuts'].every((n) => new RegExp(`\\n  '?${n}'?: \\(b\\) =>`).test(ui)));
+}
+
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);
 else for (const r of failed) console.log(`FAIL ${r.name}${r.detail ? ` (${r.detail})` : ''}`);

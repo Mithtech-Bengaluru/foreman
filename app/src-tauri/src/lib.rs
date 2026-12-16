@@ -229,6 +229,7 @@ fn tray_menu(app: &AppHandle, state: &Result<Waiting, String>) -> tauri::Result<
     }
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     menu.append(&MenuItem::with_id(app, "open", "Open Foreman", true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?)?;
     Ok(menu)
@@ -269,7 +270,8 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => open_in_background(app, ""),
-            id if id.starts_with("work-") => open_in_background(app, "work"),
+            "settings" => open_in_background(app, "settings/App"),
+            id if id.starts_with("work-") => open_in_background(app, "inbox"),
             "update" => check_updates(app, true),
             "log" => open_path(app, &shell(app).log_file),
             "quit" => app.exit(0),
@@ -279,6 +281,59 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         tray = tray.icon(icon.clone());
     }
     tray.build(app)?;
+    Ok(())
+}
+
+// ---------- the app's own settings, shown on Foreman's Settings screen ----------
+
+/// Only the Foreman window: it shows the page that this app started, on this computer.
+fn foreman_page(window: &WebviewWindow) -> Result<(), String> {
+    let local = window.url().is_ok_and(|u| u.host_str() == Some("127.0.0.1"));
+    (window.label() == "main" && local).then_some(()).ok_or_else(|| "not allowed".into())
+}
+
+#[tauri::command]
+fn app_settings(window: WebviewWindow) -> Result<serde_json::Value, String> {
+    foreman_page(&window)?;
+    let app = window.app_handle();
+    let s = shell(app).settings.lock().unwrap().clone();
+    Ok(serde_json::json!({ "tray": s.tray, "keep_running": s.keep_running, "version": app.package_info().version.to_string() }))
+}
+
+#[tauri::command]
+fn app_set(window: WebviewWindow, key: String, on: bool) -> Result<(), String> {
+    foreman_page(&window)?;
+    let app = window.app_handle();
+    let state = shell(app);
+    {
+        let mut s = state.settings.lock().unwrap();
+        match key.as_str() {
+            "tray" => s.tray = on,
+            "keep_running" => s.keep_running = on,
+            _ => return Err("unknown setting".into()),
+        }
+    }
+    state.save();
+    if key == "tray" {
+        let tray = app.tray_by_id(TRAY).ok_or("This computer has no tray.")?;
+        tray.set_visible(on).map_err(|e| e.to_string())?;
+        state.tray_on.store(on, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn app_check_update(window: WebviewWindow) -> Result<(), String> {
+    foreman_page(&window)?;
+    check_updates(window.app_handle(), true);
+    Ok(())
+}
+
+#[tauri::command]
+fn app_show_log(window: WebviewWindow) -> Result<(), String> {
+    foreman_page(&window)?;
+    let app = window.app_handle();
+    open_path(app, &shell(app).log_file);
     Ok(())
 }
 
@@ -485,7 +540,11 @@ pub fn run() {
             show_log,
             quit,
             update_state,
-            update_install
+            update_install,
+            app_settings,
+            app_set,
+            app_check_update,
+            app_show_log
         ])
         .setup(|app| {
             let config = app.path().app_config_dir()?;
@@ -505,19 +564,22 @@ pub fn run() {
                 tray_on: AtomicBool::new(false),
             });
             let handle = app.handle().clone();
-            if shell(&handle).settings.lock().unwrap().tray {
-                // Linux without the appindicator library panics here instead of returning an error
-                match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_tray(&handle))) {
-                    Ok(Ok(())) => shell(&handle).tray_on.store(true, Ordering::SeqCst),
-                    other => shell(&handle).log(&format!("no tray icon: {:?}", other.map(|r| r.err()))),
+            // built even when switched off, so Settings can show it again
+            // Linux without the appindicator library panics here instead of returning an error
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| build_tray(&handle))) {
+                Ok(Ok(())) => {
+                    let wanted = shell(&handle).settings.lock().unwrap().tray;
+                    if let Some(tray) = handle.tray_by_id(TRAY) {
+                        let _ = tray.set_visible(wanted);
+                    }
+                    shell(&handle).tray_on.store(wanted, Ordering::SeqCst);
+                    let tick = handle.clone();
+                    std::thread::spawn(move || loop {
+                        refresh_tray(&tick);
+                        std::thread::sleep(Duration::from_secs(60));
+                    });
                 }
-            }
-            if shell(&handle).tray_on.load(Ordering::SeqCst) {
-                let tick = handle.clone();
-                std::thread::spawn(move || loop {
-                    refresh_tray(&tick);
-                    std::thread::sleep(Duration::from_secs(60));
-                });
+                other => shell(&handle).log(&format!("no tray icon: {:?}", other.map(|r| r.err()))),
             }
             let first = handle.clone();
             std::thread::spawn(move || boot(&first));
@@ -542,7 +604,7 @@ pub fn run() {
                 }
                 shell(app).save();
                 // with a tray the app stays for its counts; Quit is in the tray menu
-                if shell(app).tray_on.load(Ordering::SeqCst) {
+                if shell(app).tray_on.load(Ordering::SeqCst) && shell(app).settings.lock().unwrap().keep_running {
                     api.prevent_close();
                     let _ = window.hide();
                 } else {

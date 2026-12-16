@@ -8,6 +8,7 @@ Approved design: `../docs/programs/kit-app/modules/shell/`.
 - The app bundles `kit/` and a pinned Node 22 (`foreman-node`). Claude Code hooks still need `node` on the computer.
 - The build copies TonalDepth's published styles from the installed package into the app. The app's pages and Foreman use them.
 - The first run calls `kit/install.mjs --from-app`. A kit git clone (`kitPath`, `~/mithtech-kit` or `~/foreman`) wins; else the app keeps its copy in `~/.foreman/kit`.
+- Foreman's Settings, App page sets the tray and "keep running"; only the Foreman window may call those four commands.
 - Settings: `app.json` in the app's config folder (`tray`, window size, kit path). Log: `app.log` in the app's log folder ("Show log").
 
 - "Remove the old kit and install Foreman" on the first run lists what `kit/scripts/clean-install.mjs` would do, then does it. It needs git and access to the kit's repo.
