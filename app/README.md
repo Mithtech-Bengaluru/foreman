@@ -37,6 +37,8 @@ The app installs only update files signed with the kit's update key. Without a p
 5. Publishing the files and `latest.json` is a release. It needs the owner's yes. The app reads the address in `MITHTECH_UPDATE_URL` at build time; the default is the latest release of the public GitHub copy.
 
 ## Tests
+In a fresh checkout, build once first (`--app-only` is enough): the Rust build needs the Node sidecar and TonalDepth.
+
 ```bash
 cargo test --manifest-path app/src-tauri/Cargo.toml
 node kit/tests/run.mjs
