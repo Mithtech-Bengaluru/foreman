@@ -1,5 +1,5 @@
 {
-  "description": "Foreman guardrails and session start. Coexists with other hooks (for example Offload); does not duplicate them.",
+  "description": "Foreman guardrails and session start. Coexists with other hooks (for example Offload); does not duplicate them. Each command runs foreman-hook (install.mjs puts it in place) and the Node hook when that file is missing or cannot start: a hook that does not run lets the call through.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; if [ -x \"$h\" ]; then \"$h\" guard; c=$?; [ $c -eq 126 ] || [ $c -eq 127 ] || exit $c; fi; exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/route-guard.mjs\"",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; if [ -x \"$h\" ]; then \"$h\" route-guard; c=$?; [ $c -eq 126 ] || [ $c -eq 127 ] || exit $c; fi; exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/route-guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; if [ -x \"$h\" ]; then \"$h\" session-start; c=$?; [ $c -eq 126 ] || [ $c -eq 127 ] || exit $c; fi; exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"",
             "timeout": 300
           }
         ]

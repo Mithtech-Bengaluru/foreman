@@ -21,8 +21,29 @@ fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
 const results = [];
 const t = (name, ok, detail = '') => results.push({ name, ok, detail });
 
-function hook(file, input) {
-  const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', file)], { input: JSON.stringify(input), env, encoding: 'utf8' });
+// foreman-hook (app/crates/hook) must answer every hook case here exactly as the Node hooks do. Every call of
+// hook() runs both when the binary is built: cargo build --release --manifest-path app/Cargo.toml -p hook
+const BIN = [process.env.FOREMAN_HOOK_BIN, ...['release', 'debug'].map((p) => path.join(KIT, '..', 'app', 'target', p, IS_WIN_T ? 'foreman-hook.exe' : 'foreman-hook'))]
+  .filter((p) => p && fs.existsSync(p)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+const parity = { cases: 0, diff: [] };
+const fileText = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
+const answer = (r) => { let out = r.stdout; try { out = JSON.stringify(sortKeys(JSON.parse(out))); } catch { /* plain text */ } return JSON.stringify({ code: r.status, out, err: r.stderr }); };
+const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
+function hook(file, input, e = env) {
+  const text = typeof input === 'string' ? input : JSON.stringify(input), name = file.replace(/\.mjs$/, '');
+  const cfgDir = e.CLAUDE_CONFIG_DIR, state = path.join(cfgDir, 'foreman.state.json'), log = path.join(cfgDir, 'foreman', 'guard.jsonl');
+  const logged = () => (fileText(log) || '').split('\n').filter(Boolean);
+  const before = name === 'session-start' ? fileText(state) : null, had = logged().length;
+  const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', file)], { input: text, env: e, encoding: 'utf8' });
+  if (BIN) {
+    const mid = logged();
+    if (name === 'session-start') { if (before === null) fs.rmSync(state, { force: true }); else fs.writeFileSync(state, before); }
+    const b = spawnSync(BIN, [name], { input: text, env: { ...e, CLAUDE_PLUGIN_ROOT: KIT }, encoding: 'utf8' });
+    const bare = (l) => l.map((x) => x.replace(/"t":"[^"]*",/, '')).join('\n');
+    const [nl, rl] = [bare(mid.slice(had)), bare(logged().slice(mid.length))];
+    parity.cases++;
+    if (answer(r) !== answer(b) || nl !== rl) parity.diff.push(`${name} ${text.slice(0, 200)}\n  node ${answer(r).slice(0, 300)} ${nl}\n  rust ${answer(b).slice(0, 300)} ${rl}`);
+  }
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 const bash = (command, cwd = tmp) => hook('guard.mjs', { tool_name: 'Bash', tool_input: { command }, cwd, permission_mode: 'bypassPermissions' });
@@ -584,7 +605,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('agents: a save keeps known helpers only, cleans the model and makes one line', sv.s === 200 && /off for music/.test(ag1.line) && /Codex CLI may be used for: second opinion \(model gpt-5rm\)/.test(ag1.line) && !lc.agents.others.nosuch, ag1.line);
   const rbefore = fs.readFileSync(path.join(KIT, 'routing.json'), 'utf8'), rbad = (await rq('POST', '/api/agents', { routes: [{ id: 'light', model: 'gpt', effort: 'low' }] })).j.error || '';
   t('agents: a model that routing.json does not know is refused and nothing is written', /(Not a valid choice|source folder)/.test(rbad) && fs.readFileSync(path.join(KIT, 'routing.json'), 'utf8') === rbefore, rbad);
-  const ssl = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'session-start.mjs')], { input: JSON.stringify({ cwd: shop }), env: e, encoding: 'utf8' }).stdout;
+  const ssl = hook('session-start.mjs', { cwd: shop }, e).out;
   t('session start: prints the AI helper choices', /^agents \(set in Foreman\): MiniMax is off for music/m.test(ssl), ssl);
   const mmx = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'minimax.mjs'), ...a], { env: e, encoding: 'utf8' });
   const mr = mmx('mmx', 'music', 'generate'), mm = mmx('mcp', 'media');
@@ -722,7 +743,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const ld = path.join(tmp, 'localdev'), shop = path.join(tmp, 'shop'); fs.mkdirSync(ld); fs.mkdirSync(shop); spawnSync('git', ['init', '-q', shop]);
   fs.writeFileSync(path.join(ld, 'foreman.local.json'), JSON.stringify({ devNamespaces: ['dev-me'], localDatabases: ['shop'] }));
   const e = { ...env, CLAUDE_CONFIG_DIR: ld }; delete e.DATABASE_URL; delete e.DOCKER_HOST;
-  const asks = (command, cwd = tmp) => { const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'guard.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd }), env: e, encoding: 'utf8' }); return r.status === 2 || /"ask"/.test(r.stdout); };
+  const asks = (command, cwd = tmp) => { const r = hook('guard.mjs', { tool_name: 'Bash', tool_input: { command }, cwd }, e); return r.code === 2 || /"ask"/.test(r.out); };
   const runs = ['docker stop web', 'docker rm -f web', 'docker compose -f dev.yml down', 'kubectl apply -n dev-me -f a.yaml', 'kubectl delete pod web --namespace=dev-me', 'KUBECONFIG=k kubectl -n dev-me scale deploy/web --replicas=0', 'helm upgrade web ./c -n dev-me',
     'npm install -D vitest', 'pnpm add --save-dev vitest', 'cargo add --dev insta', 'uv add --group dev ruff', 'DATABASE_URL=postgres://u:p@localhost:5432/d npx medusa db:migrate'];
   const stops = ['docker rm -v web', 'docker rm -fv web', 'docker compose down -v', 'docker compose down --volumes', 'docker volume rm d', 'docker system prune', 'docker push x', 'docker -H tcp://h:2375 rm web', 'DOCKER_HOST=tcp://h docker stop web', 'docker --context prod stop web',
@@ -1212,6 +1233,105 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   const rs = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'src', 'kit.rs'), 'utf8'), name = (rs.match(/\.env\("(\w*TONALDEPTH)"/) || [])[1];
   t('foreman reads the TonalDepth folder the app sets', !!name && fs.readFileSync(path.join(KIT, 'foreman.mjs'), 'utf8').includes(`process.env.${name}`), String(name));
 }
+
+// the hook command: install.mjs provides it from the app, from cargo or as a shim; hooks.json runs it or the Node hook
+if (!IS_WIN_T) {
+  const sh = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x, { mode: 0o755 }); };
+  const tools = path.join(tmp, 'hp-tools');
+  sh(path.join(tools, 'claude'), '#!/bin/sh\nexit 0\n');
+  const fake = path.join(tmp, 'hp-app', 'foreman-hook'), stale = path.join(tmp, 'hp-old', 'foreman-hook');
+  sh(fake, '#!/bin/sh\necho app\n'); sh(stale, '#!/bin/sh\nexit 1\n');
+  // cargo writes its "binary" where --target-dir says; the sandbox moves that away from the real app/target
+  const cargoTools = path.join(tmp, 'hp-cargo');
+  sh(path.join(cargoTools, 'cargo'), `#!/bin/sh\n[ "$1" = --version ] && exit 0\nwhile [ $# -gt 0 ]; do [ "$1" = --target-dir ] && d=$2; shift; done\nmkdir -p "$d/release"\nprintf '#!/bin/sh\\necho cargo\\n' > "$d/release/foreman-hook"\nchmod +x "$d/release/foreman-hook"\n`);
+  const kitCopy = path.join(tmp, 'hp-kit');
+  for (const f of ['kit', '.claude-plugin', 'RULES.md']) fs.cpSync(path.join(KIT, '..', f), path.join(kitCopy, f), { recursive: true });
+  sh(path.join(kitCopy, 'app', 'Cargo.toml'), '');
+  const install = (name, extra, more = tools) => {
+    const d = path.join(tmp, `hp-${name}`), home = path.join(d, 'home'), cl = path.join(home, '.claude');
+    fs.mkdirSync(cl, { recursive: true });
+    const r = spawnSync(process.execPath, [path.join(kitCopy, 'kit', 'install.mjs'), '--coding-root', tmp, '--no-tools', '--no-shortcut'].filter((a) => name !== 'cargo' || a !== '--no-tools'), { env: { ...env, HOME: home, CLAUDE_CONFIG_DIR: cl, GIT_CONFIG_GLOBAL: path.join(d, 'gitconfig'), PATH: [more, tools, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter), ...extra }, encoding: 'utf8', timeout: 300000 });
+    const file = path.join(cl, 'foreman', 'bin', 'foreman-hook');
+    return { out: r.stdout + r.stderr, text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', file };
+  };
+  const a = install('app', { FOREMAN_APP_HOOK: fake });
+  t('hook command: the desktop app\'s binary is copied', /hooks: foreman-hook, the desktop app/.test(a.out) && a.text.includes('echo app'), a.out);
+  const c = install('cargo', { FOREMAN_APP_HOOK: stale, FOREMAN_HOOK_BUILD: '1' }, cargoTools);
+  t('hook command: no fitting app binary, so cargo builds it', /hooks: foreman-hook, built here with cargo/.test(c.out) && c.text.includes('echo cargo'), c.out);
+  const s = install('shim', { FOREMAN_APP_HOOK: stale });
+  t('hook command: no app and no cargo gives the Node shim', /hooks: Node \(shim\)/.test(s.out) && /exec node "\$k\/hooks\/\$1\.mjs"/.test(s.text), s.out);
+
+  // every hooks.json command, run as Claude Code runs it: with no file, the shim, a binary that cannot start and foreman-hook
+  const cmds = JSON.parse(fs.readFileSync(path.join(KIT, 'hooks', 'hooks.json'), 'utf8')).hooks;
+  const [guard] = cmds.PreToolUse[0].hooks, input = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push --force origin x' }, cwd: tmp });
+  const via = (binary) => {
+    const cl = path.join(tmp, `hp-run-${results.length}`), to = path.join(cl, 'foreman', 'bin', 'foreman-hook');
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    if (binary) fs.copyFileSync(binary, to);
+    if (binary) fs.chmodSync(to, 0o755);
+    const r = spawnSync('bash', ['-c', guard.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', KIT)], { input, env: { ...env, CLAUDE_CONFIG_DIR: cl, CLAUDE_PLUGIN_ROOT: KIT }, encoding: 'utf8' });
+    return r.status === 2 && /force-push/.test(r.stderr);
+  };
+  const broken = path.join(tmp, 'hp-broken'); sh(broken, '#!/no/such/interpreter\n');
+  t('hooks.json guard blocks with no foreman-hook, with the shim and with one that cannot start', via(null) && via(s.file) && via(broken));
+  if (BIN) t('hooks.json guard blocks through foreman-hook', via(BIN));
+  t('hooks.json names all three hooks', ['guard', 'route-guard', 'session-start'].every((n) => JSON.stringify(cmds).includes(`\\"$h\\" ${n};`)));
+}
+
+// parity only: inputs the cases above do not reach, each answered by both guards
+if (BIN) {
+  const pd = path.join(tmp, 'parity-claude'), dr = path.join(tmp, 'parity-repo'), fb = path.join(tmp, 'parity-bench');
+  fs.mkdirSync(pd); fs.mkdirSync(path.join(dr, '.claude'), { recursive: true });
+  const put = (f, x) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x); };
+  const g = (...a) => spawnSync('git', ['-C', dr, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  g('init', '-q', '-b', 'main'); put(path.join(dr, 'a.txt'), 'a'); g('add', '-A'); g('commit', '-qm', 'a');
+  put(path.join(pd, 'foreman.local.json'), JSON.stringify({ protectedSites: ['live.example.com'], devSites: ['box'], prodPatterns: ['prod-db\\d+', 'erp\\.example\\.com'], devNamespaces: ['dev-me'], localDatabases: ['parity-repo'] }));
+  const e = { ...env, CLAUDE_CONFIG_DIR: pd }; delete e.DATABASE_URL; delete e.DOCKER_HOST;
+  const sh = (command, cwd = dr) => hook('guard.mjs', { tool_name: 'Bash', tool_input: { command }, cwd, tool_use_id: 'p1' }, e);
+  ['vercel --prod', 'fly deploy', 'ssh box.example.com "cd app && docker compose up -d"', 'ansible-playbook site.yml'].forEach((c) => sh(c));
+  put(path.join(dr, 'deploy.key'), ''); sh('fly deploy');
+  stampGate(dr, 'true'); sh('fly deploy'); sh('fly deploy && npm publish');
+  put(path.join(dr, 'a.txt'), 'b'); sh('fly deploy'); g('commit', '-qam', 'b'); sh('fly deploy');
+  stampGate(dr, 'true', true); sh('fly deploy');
+  put(path.join(dr, '.git', 'kit-gate-pass'), JSON.stringify({ head: g('rev-parse', 'HEAD').stdout.trim(), at: '2020-01-01T00:00:00.000Z' })); sh('fly deploy');
+  [
+    'ssh prod-db12 uptime', 'curl https://erp.example.com/api', 'bench --site live.example.com backup', 'bench --site live.example.com console', 'bench --site=box migrate', 'bench --site box run-tests', 'bench --site other.com console', 'bench --site all migrate', 'bench migrate',
+    'bench --site all backup', 'rm -rf sites/live.example.com', 'bash -c "bench --site x.localhost migrate"', 'NODE_ENV=production npx medusa db:migrate', 'medusa db:sync --production', 'npx medusa db:migrate', 'DATABASE_URL=postgres://u@127.0.0.1/x medusa db:migrate',
+    'sh -c "cat ~/.ssh/id_rsa"', 'eval "cat .env"', 'eval "cat .env.example"', 'ssh h "printenv"', 'xargs cat .env', 'source .env', '. ./.env', 'cat<.env', 'grep -f .env x', 'rg -g "*.ts" TOKEN .env', 'sed -n 1p .env', 'sed -e s/a/b/ .env', 'awk "{print}" .env.prod', 'jq . sites/x/site_config.json',
+    'echo "$(cat .env)"', 'echo `cat .env`', "cat '.env'", 'cat ".e"nv', "cat $'.env'", 'FOO=1 sudo cat /etc/app/.env', 'cd /tmp && cat ../.env', 'cat ~/proj/credentials/db', 'head -n 5 server.pem', 'cat my_pw.txt', 'cat .ENV', 'cat .env.ſample', 'cat .env.K', 'cat .env', 'cat .env',
+    'git push -uf origin x', 'git push origin +main', 'git -c a=b -C . push --mirror', 'git --git-dir .git push --force', '/usr/bin/git push --force-if-includes', 'timeout 5 git push -f', 'nice env X=1 git push --force', '(git push --force)', 'true || git push --force', 'echo hi | git push --force', 'git push "--force"', 'git push --force',
+    'git stash clear', 'git worktree remove -f x', 'git checkout .', 'git restore --staged --worktree a', 'git branch --delete --force x', 'git clean --dry-run', 'rm -r src', 'rm -r /etc/x', 'rm -rf ~', 'rm -rf ..', 'rm -rf a/../..', 'rm -rf .git', 'rm -rf $DIR', 'rm --recursive /opt/x', 'rm -rf /tmp/x node_modules', 'rm -rf -- -x /x',
+    'pip install -r req.txt', 'pip install .', 'pip install -e .', 'pip3 install requests', 'npm i', 'npm install', 'npm install 2>/dev/null', 'npm install > log', 'npm i lodash', 'yarn add x', 'go get x/y', 'bench get-app erpnext', 'cargo new x', 'npx create-next-app', 'pnpm dlx create-vite', 'gh release create v1', 'terraform apply', 'ssh h "mysqldump db"', 'mysql db < dump.sql', 'dropdb x', 'psql -c "drop database x"',
+    'bun add -d x', 'uv add --group=dev ruff', 'npm i -g -D x', 'kubectl -n dev-me delete pod x', 'kubectl -n dev-me delete storageclass x', 'kubectl --namespace dev-me get pods', 'offload down', 'offload down --workspace', 'docker compose -f a.yml rm -sf web', 'docker buildx rm b', 'docker image rm x',
+    "cat <<'EOF' > n.md\ncat .env\nEOF", 'cat <<EOF\nprintenv\nEOF\nprintenv', 'cat <<-X\n\tcat .env\n\tX\n', 'cat <<EOFX\ncat .env\nEOF', 'ssh h <<EOF\nbench --site live.example.com console\nEOF', 'export -p', 'declare -x', 'set', 'set -euo pipefail', 'env -i ls', '', '   ', '{ env; }', 'a=$(env)', 'echo "a|env"', 'x'.repeat(20000),
+    `cat <<EOF > f\n${'line of text\n'.repeat(4000)}EOF\ngit push --force`, `bash -c "${'echo a; '.repeat(2000)}cat .env"`,
+  ].forEach((c) => sh(c));
+  const file = (tool_name, tool_input, cwd = dr) => hook('guard.mjs', { tool_name, tool_input, cwd }, e);
+  put(path.join(dr, '.claude', 'vendored.txt'), '# third party\n\nvendor/**\nlib/{a,b}/*.js\nthird?/\n');
+  for (const p of ['vendor/x.js', 'lib/a/x.js', 'lib/c/x.js', 'third1/y', '.venv/a.py', 'x/site-packages/y.py', 'sites/live.example.com/x.py', 'src/a.ts', '../outside.ts', '.env', 'keys/a.key', '~/.ssh/config', '.npmrc', '.aws/credentials']) for (const tn of ['Read', 'Edit']) file(tn, { file_path: p });
+  put(path.join(dr, '.claude', 'owns.txt'), 'src/**/*.ts\ncontract:src/api/*\n');
+  for (const p of ['src/a.ts', 'src/x/y/a.ts', 'src/a.js', 'src/api/x.ts', '.claude/tasks/p/status.md', 'docs/a.md']) file('Write', { file_path: p });
+  file('Glob', { pattern: '**/.env' }); file('Glob', { pattern: 'src/**' }); file('Grep', { path: '.env', pattern: 'x' }); file('Grep', { pattern: '.env' }); file('NotebookEdit', { notebook_path: 'vendor/a.ipynb' }); file('MultiEdit', { file_path: 'vendor/a' }); file('WebFetch', { file_path: '.env' }); file('Read', {});
+  for (const raw of ['not json', '', '{}', '[]', 'null', '{"tool_name":"Bash"}', '{"tool_name":"Bash","tool_input":{"command":["cat",".env"]}}', '{"tool_name":"Bash","tool_input":{"command":"cat .env \\ud800"}}', '{"tool_name":"Bash","tool_input":{"command":"cat .env","n":1e400}}']) hook('guard.mjs', raw, e);
+
+  const rg = (tool_input, tool_name = 'mcp__ccd_session__start_session') => hook('route-guard.mjs', { tool_name, tool_input, cwd: rrepo }, e);
+  for (const x of [{}, { prompt: 'do it', target: 'cloud' }, { prompt: 'x', model: 'opus[1m]', effort: 'high' }, { prompt: 'x', model: 'claude-opus-5-5', effort: 'ultra' }, { prompt: 'Route: nope', model: 'sonnet', effort: 'high' }, { prompt: 'Route: opus/high', model: 'sonnet', effort: 'high' }, { prompt: 'Route: gpt/high' }, { prompt: 'Route: opus/none' }, { prompt: '- Route: inherit' }, { prompt: '> Floor: money, permissions\nfix ledger posting', title: 'Ledger' }, { prompt: 'Program: p\nsearch files and clean up' }, { prompt: 'x', background: 'Route: critical\r\nFloor: money\r\n' }, { prompt: 'x', model: 'gpt' }, { prompt: 'x', effort: 'huge' }, { prompt: 'Floor: money', model: 'haiku' }, { prompt: 'Floor: nothing\nRoute:', description: 'd'.repeat(80) }]) rg(x);
+  for (const x of [{ subagent_type: 'fork' }, { subagent_type: 'foreman:worker', prompt: 'x' }, { subagent_type: 'worker', prompt: 'Floor: money' }, { subagent_type: 'foreman:light', prompt: 'Route: critical' }, { subagent_type: 'foreman:architect', model: 'gpt' }, { subagent_type: 'other:worker', prompt: 'x' }, { prompt: 'Floor: money' }, { prompt: 'Floor: money', model: 'sonnet' }, { prompt: 'Floor: money', model: 'haiku', effort: 'high' }, { prompt: 'x', model: 'haiku' }, { prompt: 'Route: critical', model: 'haiku' }, { model: 'gpt' }, { prompt: 'Floor: money', model: 'gpt' }]) rg(x, 'Agent');
+  rg({ prompt: 'x' }, 'Task'); rg({ prompt: 'x' }, 'Read');
+
+  const ss = (cwd) => hook('session-start.mjs', { cwd }, e);
+  put(path.join(fb, 'apps', 'x', 'hooks.py'), ''); put(path.join(fb, 'sites', 'a'), ''); spawnSync('git', ['init', '-q', fb]);
+  ss(fb); ss(dr); ss(tmp);
+  for (const [d, f, x] of [['medusa', 'package.json', '{"dependencies":{"@medusajs/medusa":"2"}}'], ['next', 'package.json', '{"dependencies":{"next":"1"}}'], ['rust', 'Cargo.toml', ''], ['go', 'go.mod', ''], ['flutter', 'pubspec.yaml', ''], ['python', 'pyproject.toml', ''], ['js', 'package.json', '{}'], ['app', 'app/hooks.py', ''], ['old', 'HANDOFF.md', 'h']]) { put(path.join(tmp, 'parity-stack', d, f), x); spawnSync('git', ['init', '-q', path.join(tmp, 'parity-stack', d)]); ss(path.join(tmp, 'parity-stack', d)); }
+  put(path.join(dr, 'STATUS.md'), `# s\r\n${'- line\r\n'.repeat(60)}`); put(path.join(dr, '.claude', 'tasks', 'p9', 'status.md'), 'gate: passed\r\nx'); ss(dr);
+  put(path.join(pd, 'foreman.state.json'), JSON.stringify({ message: 'updated', skillsMessage: 'skills changed' }));
+  put(path.join(pd, 'foreman.local.json'), JSON.stringify({ kitPath: path.join(tmp, 'parity-clone'), agents: { minimax: { on: false }, others: { gemini: { on: true, use: 'review' }, aider: { on: true, model: 'm' }, codex: { on: false } } } }));
+  put(path.join(tmp, 'parity-clone', 'kit', 'VERSION'), '0.0.1\n'); ss(dr); ss(fb);
+  t(`foreman-hook answers ${parity.cases} hook inputs exactly as the Node hooks`, !parity.diff.length, `${parity.diff.length} differ:\n${parity.diff.slice(0, 15).join('\n')}`);
+  const stale = spawnSync(BIN, ['--check', KIT], { encoding: 'utf8' });
+  t('foreman-hook was built from these hook sources', stale.status === 0, `differs: ${stale.stdout.trim()}; port the change to app/crates/kit-core and build again`);
+  console.log(`parity: ${parity.cases} cases, ${parity.diff.length} differences`);
+} else console.log('parity: foreman-hook is not built, so it was not checked against the Node hooks');
 
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);
