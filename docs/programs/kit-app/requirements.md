@@ -10,9 +10,9 @@ Confirmed by the owner 2026-12-15 ("Correct"). Route A first, then route B.
 | KA-05 | A pinned Node 22 runs the kit scripts; no separate Node install | new (sidecar) | `app/src-tauri` |
 | KA-06 | Tauri updater with signed update files | extend: pattern from `mithtech-voigen` | `app/src-tauri` |
 | KA-07 | Build scripts: macOS on this Mac, Linux in local Docker, Windows on a Windows computer; no GitHub Actions | new | `app/scripts` |
-| KA-08 | `mithtech-hook` Rust binary replaces `guard.mjs`, `route-guard.mjs` and `session-start.mjs` | new | `app/crates/hook` |
+| KA-08 | `foreman-hook` Rust binary replaces `guard.mjs`, `route-guard.mjs` and `session-start.mjs` | new | `app/crates/hook` |
 | KA-09 | The binary reads the same `guard-rules.json`; every guard test runs against both until the Node hooks are removed | extend: `kit/tests/run.mjs` | `app/crates/kit-core` |
-| KA-10 | Machines without the app keep working: a `mithtech-hook` shim runs the Node hooks | extend: `kit/install.mjs` | `kit/install.mjs` |
+| KA-10 | Machines without the app keep working: a `foreman-hook` shim runs the Node hooks | extend: `kit/install.mjs` | `kit/install.mjs` |
 | KA-11 | Start time of the hook measured, Rust against Node | new | `app/crates/hook` |
 | KA-12 | One install test each on macOS, Windows and Linux | new | person: owner |
 

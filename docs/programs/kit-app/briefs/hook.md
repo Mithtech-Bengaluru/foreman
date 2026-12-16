@@ -5,10 +5,10 @@
 - Token estimate: 450k
 
 ## Goal
-Replace the three Node hooks with one fast Rust binary, `mithtech-hook`, that decides exactly as the Node hooks do.
+Replace the three Node hooks with one fast Rust binary, `foreman-hook`, that decides exactly as the Node hooks do.
 
 ## Requirement IDs
-- KA-08: `mithtech-hook guard | route-guard | session-start`.
+- KA-08: `foreman-hook guard | route-guard | session-start`.
 - KA-09: same `guard-rules.json`; parity tests on every guard case.
 - KA-10: install.mjs provides the command: app binary, cargo build, or Node shim (ADR-003).
 - KA-11: start time measured, Rust against Node.
@@ -17,6 +17,8 @@ Replace the three Node hooks with one fast Rust binary, `mithtech-hook`, that de
 ```owns
 app/crates/kit-core/**
 app/crates/hook/**
+app/src-tauri/tauri.conf.json
+app/scripts/build.mjs
 kit/hooks/hooks.json
 kit/install.mjs
 kit/tests/run.mjs
@@ -35,6 +37,8 @@ kit/hooks/guard-rules.json
 ```
 
 ## Constraints
+- The kit is now Foreman 3.0.0 (rename merged): plugin `foreman`, `~/.claude/foreman*`, `FOREMAN_*` env vars. The binary is `foreman-hook`.
+- The desktop app is merged: ship the binary with it (Tauri `externalBin` or resources in `app/src-tauri`, coordinate through your final report; do not edit `app/src-tauri/**` beyond the bundle entry).
 - Same stdin and stdout contract and exit codes as the Node hooks.
 - No rule may become weaker. When Rust and Node differ, Node is right until the owner says otherwise.
 - Put the rule logic in `kit-core` (R01: no network). The `hook` crate only reads input and writes output.
@@ -50,7 +54,7 @@ kit/hooks/guard-rules.json
 
 ## Done criteria
 - Every requirement ID above has code and a test.
-- Every guard case in `kit/tests/run.mjs` gives the same decision from Node and from `mithtech-hook`.
+- Every guard case in `kit/tests/run.mjs` gives the same decision from Node and from `foreman-hook`.
 - install.mjs picks the provider correctly in three sandbox tests.
 - A start-time table is in the final report.
 

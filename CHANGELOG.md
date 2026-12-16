@@ -1,6 +1,10 @@
 # Changelog
 
 ## 3.0.0
+- Desktop app Foreman (Tauri 2) for macOS, Windows and Linux: first run, tray, signed updates. Builds: `.dmg` (arm64, x64), `.AppImage`, `.deb`; Windows untested.
+- The app's first run can remove an old kit (list first, a copy kept) and install Foreman; a stop shows its reason and Check again.
+- Coding folders: several folders and a drive scan for projects (`kit/lib/folders.mjs`).
+- `install.mjs --from-app`, `programs.mjs pending --json`, `foreman.mjs --port 0`.
 - The Mithtech kit is now **Foreman**, one product with its app. Plugin and marketplace `foreman`, so skills and agents are `/foreman:<name>` and `foreman:<agent>`. Files are `~/.claude/foreman.local.json` and `~/.claude/foreman/`, variables `FOREMAN_*`, block markers `<!-- foreman:... -->`. Rule ids are the same. The repository and the folder `~/mithtech-kit` keep their names for now.
 - An install or update moves an old setup by itself (originals in `~/.claude/foreman-old`). Old `MITHTECH_*` variables work for one more release. `--update-projects` replaces old project blocks.
 - `clean-install.py` is now `kit/scripts/clean-install.mjs` (Node, no Python needed). It also removes hooks, plugin entries and the skills the kit installed.
