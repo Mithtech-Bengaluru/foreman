@@ -19,6 +19,7 @@ app/crates/kit-core/**
 app/crates/hook/**
 app/src-tauri/tauri.conf.json
 app/scripts/build.mjs
+app/Cargo.toml
 kit/hooks/hooks.json
 kit/install.mjs
 kit/tests/run.mjs
@@ -44,7 +45,7 @@ kit/hooks/guard-rules.json
 - Put the rule logic in `kit-core` (R01: no network). The `hook` crate only reads input and writes output.
 - Do not remove the Node hooks; they are the shim target and the parity reference.
 - Add no dependency beyond serde, serde_json and regex. Ask for anything else.
-- Do not edit `app/Cargo.toml` (workspace seam). Write needed workspace changes in your final report.
+- You may add your two crates to the `members` list in `app/Cargo.toml` (granted; you are the only unit running). Change nothing else there.
 
 ## Hard rules
 - Never bypass a hook or the guard.
