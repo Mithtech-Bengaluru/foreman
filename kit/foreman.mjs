@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Foreman: see and manage every instruction, tool and script of the kit in your browser. macOS, Windows and Linux.
-//   node kit/foreman.mjs [--port 4388] [--no-open]      start it; Ctrl-C stops it
+//   node kit/foreman.mjs [--port 4388] [--no-open]      start it; Ctrl-C stops it. --port 0 takes a free port
+//                                                       --exit-on-stdin-close: stop when the parent process goes (desktop app)
 //   node kit/foreman.mjs report                         numbers of this computer, for Claude (no commands, no file text)
 //   node kit/foreman.mjs suggest '<json>'               add a suggestion (fields: kit/lib/suggestions.mjs); - reads it from stdin
 //   node kit/foreman.mjs accepted                       suggestions the user accepted and nobody did yet
@@ -40,7 +41,8 @@ if (cmd === 'accepted') { const l = Sug.list().filter((s) => s.state === 'accept
 if (cmd === 'done') { try { Sug.setState(arg, 'done'); console.log(`done ${arg}`); process.exit(0); } catch (e) { console.error(`foreman: ${e.message}`); process.exit(1); } }
 
 const val = (k) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : null; };
-const port = Number(val('--port') || 4388), key = crypto.randomBytes(24).toString('base64url'), UI = path.join(KIT, 'foreman');
+let port = Number(val('--port') ?? 4388);
+const key = crypto.randomBytes(24).toString('base64url'), UI = path.join(KIT, 'foreman');
 const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
 
 // ---------- data, read again when something changed ----------
@@ -262,7 +264,8 @@ function reviewPage(slug) {
 }
 
 // ---------- server ----------
-const TD = [path.join(HOME, '.cache', 'mithtech-kit', 'tonaldepth', 'node_modules')].map((d) => path.join(d, '@mithtech-bengaluru', 'tonaldepth-core', 'dist')).find(exists);
+// the installed package, else the copy the desktop app ships (a computer set up without developer tools)
+const TD = [path.join(HOME, '.cache', 'mithtech-kit', 'tonaldepth', 'node_modules', '@mithtech-bengaluru', 'tonaldepth-core'), process.env.MITHTECH_TONALDEPTH].filter(Boolean).map((d) => path.join(d, 'dist')).find(exists);
 const STATIC = { '/app.js': [path.join(UI, 'app.js'), 'text/javascript'], '/app.css': [path.join(UI, 'app.css'), 'text/css'] };
 if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css', 'compat.css'], ['selection.css', 'components/selection.css'], ['button.css', 'components/button.css'], ['select.css', 'components/select.css']]) STATIC[`/td/${u}`] = [path.join(TD, f), 'text/css'];
 // TonalDepth's Select: its state and keyboard logic, drawn by the page (rule E25: no native select)
@@ -308,6 +311,7 @@ server.on('error', (e) => {
   console.error(e.code === 'EADDRINUSE' ? `Foreman: port ${port} is in use by another program. Use --port <number>` : e.message); process.exit(1);
 });
 server.listen(port, '127.0.0.1', () => {
+  port = server.address().port;
   const url = `http://127.0.0.1:${port}/?k=${key}`;
   try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); fs.writeFileSync(RUNNING, `${url}\n`, { mode: 0o600 }); } catch { /* the start works without it */ }
   console.log(`Foreman ${kitVersion()} is open at ${url}\nKeep this window open. Closing it, or Ctrl-C, stops Foreman.`);
@@ -315,3 +319,4 @@ server.listen(port, '127.0.0.1', () => {
 });
 process.on('exit', () => { for (const j of jobs.values()) j.stop(); try { if (readText(RUNNING).includes(key)) fs.rmSync(RUNNING); } catch { /* gone */ } });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));
+if (process.argv.includes('--exit-on-stdin-close')) process.stdin.on('end', () => process.exit(0)).on('error', () => process.exit(0)).resume();

@@ -1058,6 +1058,66 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   t('rules: a retired id cannot come back', /is retired/.test(rules('--check').stderr));
 }
 
+// desktop app (app/): install --from-app, programs pending --json, foreman --port 0
+{
+  const home = path.join(tmp, 'apphome'), dc = path.join(home, '.claude'), binDir = path.join(tmp, 'appbin'), appKit = path.join(home, '.mithtech', 'kit');
+  fs.mkdirSync(path.join(dc, 'plugins'), { recursive: true }); fs.mkdirSync(binDir);
+  fs.writeFileSync(path.join(binDir, 'claude'), '#!/bin/sh\nexit 0\n'); fs.chmodSync(path.join(binDir, 'claude'), 0o755);
+  const e = { ...env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: dc, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), MITHTECH_SKILLS_BASE: path.join(tmp, 'no-skills') + path.sep, PATH: `${binDir}${path.delimiter}${process.env.PATH}` };
+  const app = (...a) => spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', ...a], { env: e, encoding: 'utf8', timeout: 300000 });
+  const events = (r) => r.stdout.split('\n').filter((l) => l.startsWith('@kit ')).map((l) => JSON.parse(l.slice(5)));
+
+  const d0 = events(app('--detect'))[0];
+  t('from-app detect: no clone, so the app owns ~/.mithtech/kit; nothing is written', d0?.kitDir === appKit && d0.clone === false && d0.installed === false && d0.codingRoot === path.join(home, 'Coding') && !fs.existsSync(appKit) && !fs.existsSync(path.join(dc, 'mithtech-kit.local.json')), JSON.stringify(d0));
+
+  const r1 = app('--coding-root', tmp, '--no-tools'), ev = events(r1), last = ev.at(-1);
+  const done = ev.filter((x) => x.type === 'step' && x.status === 'done').map((x) => x.id);
+  t('from-app install: copies the kit, installs from the copy and prints step lines', r1.status === 0 && last?.type === 'done' && last.ok && ['copy', 'plugin', 'permissions', 'rules', 'tools'].every((x) => done.includes(x)) && fs.existsSync(path.join(appKit, 'kit', 'install.mjs')) && fs.existsSync(path.join(appKit, '.claude-plugin', 'marketplace.json')), r1.stdout + r1.stderr);
+  t('from-app install: the account lines name the copy and no shortcut is made', ev.find((x) => x.type === 'account')?.lines[1].includes('~/.mithtech/kit/kit/install.mjs') && !/ONE STEP FOR YOU/.test(r1.stdout) && !fs.existsSync(path.join(home, 'Desktop')), r1.stdout);
+  t('from-app detect: installed after the run', events(app('--detect'))[0].installed === true);
+
+  fs.writeFileSync(path.join(appKit, 'kit', 'VERSION'), '0.0.1\n');
+  app('--update', '--no-tools');
+  t('from-app update: an older app copy is replaced, the old one is kept aside', fs.readFileSync(path.join(appKit, 'kit', 'VERSION'), 'utf8').trim() !== '0.0.1' && fs.readFileSync(path.join(`${appKit}.prev`, 'kit', 'VERSION'), 'utf8').trim() === '0.0.1');
+
+  const clone = path.join(home, 'mithtech-kit'), stub = path.join(clone, 'kit', 'install.mjs');
+  fs.mkdirSync(path.join(clone, '.git'), { recursive: true }); fs.mkdirSync(path.join(clone, 'kit'));
+  fs.writeFileSync(path.join(dc, 'mithtech-kit.local.json'), '{}');
+  fs.writeFileSync(path.join(clone, 'kit', 'VERSION'), '9.9.9\n');
+  fs.writeFileSync(stub, "console.log('old installer ran ' + process.argv.slice(2).join(' '));\n");
+  const r2 = app('--no-tools'), ev2 = events(r2);
+  t('from-app: an existing clone wins; an older installer is shown as one step', r2.status === 0 && ev2.some((x) => x.id === 'install' && x.status === 'done') && ev2.at(-1).kit === clone && !ev2.some((x) => x.id === 'copy'), r2.stdout + r2.stderr);
+  fs.writeFileSync(stub, "console.log('@kit {\"type\":\"done\",\"ok\":true,\"by\":\"clone\"} --from-app');\n");
+  t('from-app: a clone that knows --from-app runs its own installer', events({ stdout: app().stdout.replace(/ --from-app$/m, '') }).at(-1)?.by === 'clone');
+
+  const repo = path.join(tmp, 'apprepo'), prog = path.join(repo, 'docs', 'programs', 'p', 'modules', 'm');
+  fs.mkdirSync(prog, { recursive: true }); fs.writeFileSync(path.join(prog, 'G1.md'), '# x');
+  const reg = path.join(tmp, 'app-programs.json'); fs.writeFileSync(reg, JSON.stringify({ programs: { p: { repo, status: 'live' } }, resources: {} }));
+  fs.mkdirSync(path.join(dc, 'mithtech-kit'), { recursive: true });
+  fs.writeFileSync(path.join(dc, 'mithtech-kit', 'runs.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), kind: 'Full gate', project: 'apprepo', ok: false })}\n`);
+  const pj = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), 'pending', '--json'], { env: { ...e, MITHTECH_PROGRAMS: reg }, encoding: 'utf8' });
+  const p0 = JSON.parse(pj.stdout || '{}').programs?.[0];
+  t('programs pending --json: waiting gates, questions and the last gate', p0?.slug === 'p' && p0.waiting.join() === 'G1/m' && p0.questions === 0 && p0.gate === 'failed', pj.stdout + pj.stderr);
+
+  const { spawn } = await import('node:child_process');
+  const srv = spawn(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', '0', '--exit-on-stdin-close'], { env: e, stdio: ['pipe', 'pipe', 'pipe'] });
+  const url = await new Promise((ok) => { let s = ''; const stop = setTimeout(() => ok(''), 15000); srv.stdout.on('data', (x) => { s += x; const m = s.match(/http:\/\/127\.0\.0\.1:(\d+)\/\?k=[\w-]+/); if (m) { clearTimeout(stop); ok(m[0]); } }); });
+  const page = url ? await fetch(url).then((r) => r.status, () => 0) : 0;
+  const gone = new Promise((ok) => { const stop = setTimeout(() => ok(false), 10000); srv.on('close', () => { clearTimeout(stop); ok(true); }); });
+  srv.stdin.end();
+  const exited = await gone; if (!exited) srv.kill('SIGKILL');
+  t('foreman --port 0 prints the real port and stops when the app goes', /:[1-9]\d+\//.test(url) && page === 200 && exited, `${url} ${page} ${exited}`);
+}
+
+// desktop app: the update manifest lists only signed bundles
+{
+  const L = await import(pathToFileURL(path.join(KIT, '..', 'app', 'scripts', 'latest-json.mjs')).href);
+  const files = ['/t/aarch64-apple-darwin/release/bundle/macos/Mithtech Kit.app.tar.gz', '/t/linux-out/Mithtech Kit_2.7.0_amd64.AppImage', '/t/linux-out/Mithtech Kit_2.7.0_amd64.AppImage.sig', '/t/x86_64-apple-darwin/release/bundle/macos/Mithtech Kit.app.tar.gz', '/t/x86_64-apple-darwin/release/bundle/macos/Mithtech Kit.app.tar.gz.sig'];
+  const { latest: m, copies } = L.manifest({ version: '2.7.0', notes: 'n', base: 'https://x.example/v/', files, read: () => ' sig \n' });
+  t('latest.json: only signed bundles, one per platform, each under its own file name', Object.keys(m.platforms).join() === 'darwin-x86_64,linux-x86_64' && m.platforms['linux-x86_64'].url === 'https://x.example/v/Mithtech-Kit_2.7.0_linux-x86_64.AppImage' && m.platforms['darwin-x86_64'].url.endsWith('_darwin-x86_64.app.tar.gz') && m.platforms['darwin-x86_64'].signature === 'sig' && copies.length === 2, JSON.stringify(m));
+  t('latest.json: notes are the newest changelog section', L.changes('# C\n\n## Unreleased\n- a\n\n## 1.0.0\n- b\n') === '- a');
+}
+
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);
 else for (const r of failed) console.log(`FAIL ${r.name}${r.detail ? ` (${r.detail})` : ''}`);

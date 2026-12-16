@@ -8,6 +8,8 @@
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
 //   node kit/install.mjs --cloud        cloud session setup script (claude.ai/code): plugin, settings, rules, skills; no machine setup
+//   node kit/install.mjs --from-app [--detect] [--update]   run by the desktop app: never asks, prints `@kit {json}` lines.
+//                                       Uses an existing kit git clone, else its own copy in ~/.mithtech/kit (ADR-001)
 // Options: --no-tools (skip the developer tools), --no-shortcut (no Foreman shortcut), --coding-root <dir>, --machine <name>, --shared-root <dir|auto>, --quiet, --dry-run
 //   --shared-root <dir|auto>: the folder shared between this person's computers (repo secrets live there)
 import fs from 'node:fs';
@@ -384,9 +386,104 @@ function shortcut(cfg) {
   try { return `Foreman shortcut: ${makeShortcut({ home: HOME, kit: KIT })} (double-click it to open Foreman)`; } catch (e) { return `Foreman shortcut: not made (${e.message})`; }
 }
 
+// ---------- desktop app (app/, ADR-001) ----------
+// The app runs this from its bundled kit. A git clone on this computer wins; else the bundle is copied to
+// ~/.mithtech/kit, which only the app writes. Progress goes out as `@kit {json}` lines.
+const APP_KIT = path.join(HOME, '.mithtech', 'kit');
+const APP_FILES = ['kit', '.claude-plugin', 'RULES.md', 'CHANGELOG.md', 'clean-install.py'];
+const emit = (o) => console.log(`@kit ${JSON.stringify(o)}`);
+// one folder can have two names (a linked home folder), and the running script's is the resolved one
+const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const sameDir = (a, b) => real(a) === real(b);
+const versionIn = (dir) => readText(path.join(dir, 'kit', 'VERSION')).trim();
+function findClone() {
+  for (const d of [localConfig().kitPath, path.join(HOME, 'mithtech-kit')]) {
+    if (d && !sameDir(d, APP_KIT) && exists(path.join(d, '.git')) && exists(path.join(d, 'kit', 'install.mjs'))) return path.resolve(d);
+  }
+  return null;
+}
+function detect() {
+  const clone = findClone(), cfg = localConfig(), dir = clone || APP_KIT;
+  const node = run('node', ['--version']);
+  return {
+    kitDir: dir, clone: !!clone, version: versionIn(dir) || null, bundledVersion: kitVersion(),
+    codingRoot: cfg.codingRoot || path.join(HOME, 'Coding'), node: node.code === 0 ? node.out : null,
+    installed: !!versionIn(dir) && !!cfg.kitPath && sameDir(cfg.kitPath, dir),
+  };
+}
+// Replace the app's own copy of the kit. The old one stays as kit.prev until the next update.
+function copyKit() {
+  if (sameDir(REPO, APP_KIT)) return;
+  if (exists(path.join(APP_KIT, '.git'))) throw new Error(`${APP_KIT} is a git clone; the app does not replace it`);
+  if (versionIn(APP_KIT) === kitVersion()) return;
+  const next = `${APP_KIT}.new`, prev = `${APP_KIT}.prev`;
+  fs.rmSync(next, { recursive: true, force: true });
+  fs.mkdirSync(next, { recursive: true });
+  for (const f of APP_FILES) if (exists(path.join(REPO, f))) fs.cpSync(path.join(REPO, f), path.join(next, f), { recursive: true });
+  if (exists(APP_KIT)) { fs.rmSync(prev, { recursive: true, force: true }); fs.renameSync(APP_KIT, prev); }
+  fs.renameSync(next, APP_KIT);
+}
+const firstLine = (s) => (String(s || '').split('\n').find((l) => l.trim()) || '').slice(0, 240);
+function step(id, work, bad = () => false) {
+  emit({ type: 'step', id, status: 'running' });
+  try {
+    const text = work();
+    const failed = bad(text);
+    emit({ type: 'step', id, status: failed ? 'failed' : 'done', detail: firstLine(text) });
+    return !failed;
+  } catch (e) { emit({ type: 'step', id, status: 'failed', detail: firstLine(e.message) }); return false; }
+}
+const accountLines = (dir) => {
+  const shown = dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir).split(path.sep).join('/')}` : dir.replace(/\\/g, '/');
+  return ['Follow the Mithtech kit rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
+};
+// Runs the kit folder's own installer, so the plugin points at that folder.
+function handOver(dir) {
+  const script = path.join(dir, 'kit', 'install.mjs'), pass = args.includes('--from-app') && readText(script).includes('--from-app');
+  if (pass) return spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' }).status ?? 1;
+  // an older clone: one step, its plain output
+  const keep = args.filter((a, i) => ['--update', '--no-tools'].includes(a) || a === '--coding-root' || args[i - 1] === '--coding-root');
+  const ok = step('install', () => {
+    const r = run(process.execPath, [script, ...keep, '--no-shortcut'], { timeout: 1800000 });
+    if (r.code !== 0) throw new Error(r.out.split('\n').find((l) => l.startsWith('FAIL')) || r.err || r.out);
+    return `installed from ${dir}`;
+  });
+  if (ok) emit({ type: 'account', lines: accountLines(dir) });
+  emit({ type: 'done', ok, kit: dir });
+  return ok ? 0 : 1;
+}
+function fromApp() {
+  if (has('--detect')) { emit({ type: 'detect', ...detect() }); return 0; }
+  const clone = findClone(), dir = clone || APP_KIT;
+  if (!clone && !sameDir(REPO, APP_KIT)) {
+    if (!step('copy', () => { copyKit(); return `kit v${kitVersion()} in ${APP_KIT}`; })) { emit({ type: 'done', ok: false, kit: dir }); return 1; }
+  }
+  if (!sameDir(dir, REPO)) {
+    // never twice: a second hand-over would mean the two folders only look different
+    if (process.env.MITHTECH_FROM_APP_HANDOVER) { emit({ type: 'done', ok: false, kit: dir }); console.log(`FAIL the kit in ${dir} is not the one that runs`); return 1; }
+    process.env.MITHTECH_FROM_APP_HANDOVER = '1';
+    return handOver(dir);
+  }
+  if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
+  let cfg;
+  const results = [
+    step('plugin', () => { cfg = ensureLocalConfig(); return installPlugin(has('--update')); }),
+    step('permissions', mergeSettings),
+    step('rules', () => `${writeGlobalMd()}; ${machineSetup(cfg || localConfig())}`),
+  ];
+  // as on the command line, a failed skill sync or tool never fails the kit install
+  step('skills', skillSync, (t) => /sync problem/.test(t));
+  step('tools', devTools, (t) => /^FAILED/m.test(t));
+  const ok = results.every(Boolean);
+  if (ok) emit({ type: 'account', lines: accountLines(dir) });
+  emit({ type: 'done', ok, kit: dir });
+  return ok ? 0 : 1;
+}
+
 // ---------- main ----------
 const nodeMajor = Number(process.versions.node.split('.')[0]);
 if (nodeMajor < 20) { console.error(`Node ${process.versions.node} is too old; install Node 20 or newer.`); process.exit(1); }
+if (has('--from-app')) process.exit(fromApp());
 if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
 
 let out = [];
