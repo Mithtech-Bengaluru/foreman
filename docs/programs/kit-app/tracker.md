@@ -12,6 +12,6 @@
 | KA-09 | hook | session | every guard case gives the same result in Node and Rust | planned |
 | KA-10 | hook | session | install.mjs picks binary, cargo or shim (sandbox test) | planned |
 | KA-11 | hook | session | start time table, Rust against Node | planned |
-| KA-12 | install-tests | person: owner | install on macOS, Windows, Linux | planned |
+| KA-12 | install-tests | person: next developer | install on Windows and Linux, from HANDOVER.md | handed over |
 | KA-13 | rename | session | migration test with an old install in a sandbox home | in progress |
 | KA-14 | rename | session | clean-install dry run and apply in a sandbox home | in progress |

@@ -14,7 +14,7 @@ Confirmed by the owner 2026-12-15 ("Correct"). Route A first, then route B.
 | KA-09 | The binary reads the same `guard-rules.json`; every guard test runs against both until the Node hooks are removed | extend: `kit/tests/run.mjs` | `app/crates/kit-core` |
 | KA-10 | Machines without the app keep working: a `mithtech-hook` shim runs the Node hooks | extend: `kit/install.mjs` | `kit/install.mjs` |
 | KA-11 | Start time of the hook measured, Rust against Node | new | `app/crates/hook` |
-| KA-12 | One install test each on macOS, Windows and Linux | new | person: owner |
+| KA-12 | One install test each on macOS, Windows and Linux | new | person: next developer (owner, 2026-12-16) |
 | KA-13 | Full rename: kit and app are one product, "Foreman" (plugin, skills, config, env vars, markers), with migration of old installs | extend: `kit/install.mjs` | unit rename |
 | KA-14 | Clean install: remove the old kit's rules and instructions from a computer and install Foreman | extend: port of `clean-install.py` | unit rename |
 

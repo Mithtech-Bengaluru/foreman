@@ -8,3 +8,4 @@ One Tauri 2 desktop app for the Mithtech kit on macOS, Windows and Linux. Route 
 - Approval covers both waves and merges into `feat/kit-app`. It covers no push, no release and no published update file.
 - Decisions: ADR-001 kit location, ADR-002 Node sidecar, ADR-003 hook providers.
 - Open for later, not in this program: signing certificates (tag and signing decision), removal of the Node hooks.
+- 2026-12-16 (owner, relayed from a side chat): Windows and Linux tests go to the next developer. Finish the shell merge, the hook wave and the full gate; include the Linux installers (.AppImage, .deb); write `HANDOVER.md` for the next developer.
