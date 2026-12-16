@@ -20,7 +20,7 @@ For the next developer. Written 2026-12-16. Foreman is the Mithtech kit and its 
 | Desktop app: first run, Foreman window, tray, signed updates | `app/src-tauri` | done on macOS |
 | Coding folders: several folders, drive scan | `kit/lib/folders.mjs` | done |
 | New navigation: Inbox, Projects, Instructions, Numbers, Settings, ⌘K, shortcuts | `kit/foreman/` | done (owner-approved wireframe `docs/programs/foreman/wireframe-navigation.html`) |
-| `foreman-hook`: the guard, route guard and session start in Rust | `app/crates/kit-core`, `app/crates/hook` | done; same decisions as Node on 459 hook cases and 6000 random commands; about 9x faster |
+| `foreman-hook`: the guard, route guard and session start in Rust | `app/crates/kit-core`, `app/crates/hook` | done; same decisions as Node on 459 hook cases and about 9,000 random inputs; fails closed; guard 281 ms → 14 ms, route guard 129 → 5 ms, session start 186 → 31 ms (busy Mac) |
 | Hook command providers: app binary, cargo build or Node shim | `kit/install.mjs`, `kit/hooks/hooks.json` | done (ADR-003) |
 
 Design and decisions: `docs/programs/kit-app/` (requirements KA-01 to KA-14, G1 to G3 packs, ADR-001 to ADR-003, tracker).
@@ -60,7 +60,8 @@ On each of Windows 11 x64 and one Linux x64 (Debian or Ubuntu):
 - `--rollback` across the rename is untested (it restores the old names).
 - The design check left 6 findings in `app/src-tauri/ui/index.html` (pulsing dots, a marquee and others): triage them with `/foreman:ui` or `/impeccable audit`.
 - The "Where does it go?" guide for instruction types is a proposal in the wireframe note, not built.
-- The Node hooks stay as the shim target and the parity reference. Remove them only after the parity tests pass on all three systems and the owner agrees.
+- Hook notes from its builder: `docs/programs/kit-app/hook-handover.md`.
+- The Node hooks stay as the fallback and the parity reference. Remove them only after the parity tests pass on all three systems and the owner agrees.
 - Next program: `docs/programs/foreman-next/prompt.md` (six owner requests plus organisation rule sync). Run it after section 1.
 
 ## 7. Owner decisions still open
