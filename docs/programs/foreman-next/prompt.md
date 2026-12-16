@@ -1,6 +1,6 @@
 # foreman-next: instruction set for the next developer
 
-Run this after Foreman 3.0 is installed on your computer and the kit-app handover (`docs/programs/kit-app/HANDOVER.md`) is done. The owner asked for these on 2026-12-16; the next developer builds them, not the kit-app team.
+Run this after you have installed the Linux version of Foreman (`.AppImage` or `.deb`, see HANDOVER.md) on your computer and the kit-app handover (`docs/programs/kit-app/HANDOVER.md`) is done. The owner asked for these on 2026-12-16; the next developer builds them, not the kit-app team.
 
 Start a Claude Code session in this repo and paste:
 
