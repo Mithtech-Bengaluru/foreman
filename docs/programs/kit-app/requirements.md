@@ -15,5 +15,9 @@ Confirmed by the owner 2026-12-15 ("Correct"). Route A first, then route B.
 | KA-10 | Machines without the app keep working: a `mithtech-hook` shim runs the Node hooks | extend: `kit/install.mjs` | `kit/install.mjs` |
 | KA-11 | Start time of the hook measured, Rust against Node | new | `app/crates/hook` |
 | KA-12 | One install test each on macOS, Windows and Linux | new | person: owner |
+| KA-13 | Full rename: kit and app are one product, "Foreman" (plugin, skills, config, env vars, markers), with migration of old installs | extend: `kit/install.mjs` | unit rename |
+| KA-14 | Clean install: remove the old kit's rules and instructions from a computer and install Foreman | extend: port of `clean-install.py` | unit rename |
+
+Change request 2026-12-16 (owner): KA-13 and KA-14 added; the shell pauses until the rename lands (P17). The remote repo and the `~/mithtech-kit` folder keep their names for now.
 
 Out: porting other scripts to Rust, phones, cloud sessions, app stores, MCP servers, signing certificates (follows the tag and signing decision).

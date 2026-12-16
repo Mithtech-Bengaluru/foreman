@@ -1,7 +1,7 @@
 # Tracker: kit-app
 | Req ID | Brief | Owner | Test | Status |
 |---|---|---|---|---|
-| KA-01 | shell | session | macOS and Linux builds produce installers | planned |
+| KA-01 | shell | session | macOS and Linux builds produce installers | paused for rename |
 | KA-02 | shell | session | app opens Foreman in its window; foreman port 0 test | planned |
 | KA-03 | shell | session | programs.mjs --json test; tray counts by hand | planned |
 | KA-04 | shell | session | install.mjs --from-app test in a sandbox home | planned |
@@ -13,3 +13,5 @@
 | KA-10 | hook | session | install.mjs picks binary, cargo or shim (sandbox test) | planned |
 | KA-11 | hook | session | start time table, Rust against Node | planned |
 | KA-12 | install-tests | person: owner | install on macOS, Windows, Linux | planned |
+| KA-13 | rename | session | migration test with an old install in a sandbox home | in progress |
+| KA-14 | rename | session | clean-install dry run and apply in a sandbox home | in progress |
