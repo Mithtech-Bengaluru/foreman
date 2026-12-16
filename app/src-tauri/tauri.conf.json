@@ -4,7 +4,7 @@
   "mainBinaryName": "foreman-app",
   "version": "3.0.0",
   "identifier": "in.mithtech.foreman",
-  "build": { "frontendDist": "./ui" },
+  "build": { "frontendDist": "./ui", "beforeBuildCommand": "node scripts/build.mjs --hook-only" },
   "app": {
     "withGlobalTauri": true,
     "windows": [],
@@ -17,7 +17,7 @@
     "longDescription": "Installs the Foreman kit for Claude Code, shows it in its own window and tells you what waits for you.",
     "publisher": "Mithtech",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
-    "externalBin": ["binaries/foreman-node"],
+    "externalBin": ["binaries/foreman-node", "binaries/foreman-hook"],
     "resources": {
       "../../kit/": "kit/kit/",
       "../../.claude-plugin/": "kit/.claude-plugin/",

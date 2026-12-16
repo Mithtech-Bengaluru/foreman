@@ -1,0 +1,15 @@
+[package]
+name = "hook"
+version = "3.0.0"
+description = "foreman-hook: the Claude Code hooks as one binary"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "foreman-hook"
+path = "src/main.rs"
+
+[dependencies]
+kit-core = { path = "../kit-core" }
+serde_json = "1"

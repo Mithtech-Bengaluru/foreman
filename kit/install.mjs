@@ -106,6 +106,58 @@ function installPlugin(update) {
   return 'plugin installed';
 }
 
+// ---------- the hook command (ADR-003) ----------
+// hooks.json runs <claude dir>/foreman/bin/foreman-hook, and the Node hook when that file is missing or cannot
+// start. Providers, best first: the desktop app's binary, a cargo build of app/crates/hook, a shim that runs Node.
+const HOOK_DIR = path.join(CLAUDE_DIR, 'foreman', 'bin');
+const EXE = IS_WIN ? 'foreman-hook.exe' : 'foreman-hook';
+// a binary counts only when it starts and was built from this kit's hook sources
+const hookFits = (bin) => exists(bin) && spawnSync(bin, ['--check', KIT], { timeout: 20000 }).status === 0;
+function appHooks() {
+  if (process.env.FOREMAN_APP_HOOK) return [process.env.FOREMAN_APP_HOOK];
+  if (process.env.FOREMAN_NO_BACKGROUND) return []; // the tests: never this computer's own app
+  const places = process.platform === 'darwin' ? ['/Applications', path.join(HOME, 'Applications')].map((d) => path.join(d, 'Foreman.app', 'Contents', 'MacOS'))
+    : IS_WIN ? [path.join(process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local'), 'Foreman')] : ['/usr/bin'];
+  return [path.dirname(process.execPath), ...places].map((d) => path.join(d, EXE)); // the app runs this with its own Node
+}
+function cargoHook() {
+  if (cloud || has('--no-tools') || (process.env.FOREMAN_NO_BACKGROUND && !process.env.FOREMAN_HOOK_BUILD)) return null;
+  const manifest = path.join(REPO, 'app', 'Cargo.toml'), target = path.join(REPO, 'app', 'target');
+  if (!exists(manifest) || run('cargo', ['--version']).code !== 0) return null;
+  if (!quiet && !has('--from-app')) console.log('Building foreman-hook. The first time can take a few minutes.');
+  const r = run('cargo', ['build', '--release', '-p', 'hook', '--manifest-path', manifest, '--target-dir', target], { timeout: 900000 });
+  return r.code === 0 ? path.join(target, 'release', EXE) : null;
+}
+// written beside, then renamed: a running hook keeps its own file, and a half-written one is never run
+function put(name, write) {
+  const to = path.join(HOOK_DIR, name), next = `${to}.new`;
+  fs.mkdirSync(HOOK_DIR, { recursive: true });
+  write(next);
+  fs.chmodSync(next, 0o755);
+  fs.renameSync(next, to);
+}
+function hookCommand() {
+  if (dry) return 'hooks: dry run';
+  try {
+    let from = appHooks().find(hookFits), how = 'the desktop app\'s binary';
+    if (!from) { const built = cargoHook(); if (built && hookFits(built)) { from = built; how = 'built here with cargo'; } }
+    if (from) {
+      put(EXE, (f) => fs.copyFileSync(from, f));
+      if (IS_WIN) fs.rmSync(path.join(HOOK_DIR, 'foreman-hook'), { force: true }); // a shim would win over the .exe in Git Bash
+      return `hooks: foreman-hook, ${how}`;
+    }
+    // no binary: the command runs the Node hook of the plugin that calls it
+    const sq = (s) => `'${s.replaceAll("'", "'\\''")}'`;
+    if (IS_WIN) fs.rmSync(path.join(HOOK_DIR, EXE), { force: true });
+    // one sh script on every system: hooks.json is a bash command (Git Bash on Windows)
+    put('foreman-hook', (f) => fs.writeFileSync(f, `#!/bin/sh\nk=$CLAUDE_PLUGIN_ROOT\n[ -n "$k" ] || k=${sq(KIT.replace(/\\/g, '/'))}\nexec node "$k/hooks/$1.mjs"\n`));
+    return 'hooks: Node (shim); foreman-hook needs the desktop app or Rust';
+  } catch (e) {
+    // hooks.json still runs the Node hooks, or the binary from before
+    return `hooks: foreman-hook not installed (${e.message.split('\n')[0]}); the Node hooks run`;
+  }
+}
+
 // ---------- settings ----------
 function mergeSettings() {
   const kitS = JSON.parse(readText(path.join(KIT, 'settings.kit.json')).replaceAll('{{KIT}}', `${kitPathFwd}/kit`));
@@ -292,7 +344,8 @@ function doctor() {
   const newest = tags.at(-1);
   ok(!newest || semverCmp(newest, 'v' + kitVersion()) <= 0, `kit v${kitVersion()}; newest release on GitHub: ${newest || 'none yet'}`);
   // hooks fire on sample input
-  const tests = run(process.execPath, [path.join(KIT, 'tests', 'run.mjs'), '--quiet']);
+  // a computer without Rust has no foreman-hook to compare; the repo's gate does not allow that
+  const tests = run(process.execPath, [path.join(KIT, 'tests', 'run.mjs'), '--quiet'], { env: { ...process.env, FOREMAN_PARITY: 'optional' } });
   ok(tests.code === 0, `hook and script tests: ${tests.out.split('\n').pop() || tests.err.split('\n').pop()}`);
   // skills match the master list
   const sk = run(process.execPath, [path.join(KIT, 'scripts', 'skills.mjs'), 'sync', '--dry-run']);
@@ -341,6 +394,10 @@ function doctor() {
   const rc = run(process.execPath, [path.join(KIT, 'scripts', 'rules.mjs'), '--check']);
   ok(rc.code === 0, `RULES.md and skill rule blocks ${rc.code === 0 ? 'in sync' : 'stale: ' + rc.err}`);
   ok(exists(GLOBAL_MD) && readText(GLOBAL_MD).includes(KS), 'global CLAUDE.md has the kit block');
+  const hookBin = path.join(HOOK_DIR, EXE);
+  ok(true, `hook command: ${hookFits(hookBin) ? 'foreman-hook' : 'the Node hooks (no foreman-hook built from these sources)'}`);
+  // hooks.json is a bash command: without Git Bash, Claude Code on Windows could not run the guard
+  if (IS_WIN) { const bash = [process.env.CLAUDE_CODE_GIT_BASH_PATH, path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Git', 'bin', 'bash.exe'), path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Git', 'bin', 'bash.exe')].some((p) => p && exists(p)); ok(bash, bash ? 'Git Bash found: the hooks can run' : 'Git Bash not found: the hooks cannot run. Install Git for Windows, or set CLAUDE_CODE_GIT_BASH_PATH'); }
   out.push(...machineDoctor());
   out.push(...conflicts());
   return out;
@@ -364,6 +421,7 @@ function uninstall() {
     if (!rest && m.created.includes(GLOBAL_MD)) fs.rmSync(GLOBAL_MD); else fs.writeFileSync(GLOBAL_MD, rest + '\n');
   }
   if (exists(LOCAL_CFG)) fs.rmSync(LOCAL_CFG);
+  for (const n of [EXE, 'foreman-hook']) fs.rmSync(path.join(HOOK_DIR, n), { force: true });
   if (!process.env.FOREMAN_NO_BACKGROUND) removeShortcut({ home: HOME });
   return [`kit removed: plugin, ${Object.values(m.added || {}).flat().length} permission rule(s), CLAUDE.md block. No older settings file is restored.`, 'Backups (*.bak-<date>) are kept. Restart Claude Code.'];
 }
@@ -515,7 +573,7 @@ function fromApp() {
   if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
   let cfg;
   const results = [
-    step('plugin', () => { cfg = ensureLocalConfig(); return installPlugin(has('--update')); }),
+    step('plugin', () => { cfg = ensureLocalConfig(); const text = installPlugin(has('--update')); return `${text}; ${hookCommand()}`; }),
     step('permissions', mergeSettings),
     step('rules', () => `${writeGlobalMd()}; ${machineSetup(cfg || localConfig())}`),
   ];
@@ -544,6 +602,7 @@ else {
   const cfg = ensureLocalConfig();
   out.push(`kit v${kitVersion()} on ${cfg.machine} (${process.platform}); coding root ${cfg.codingRoot}`);
   out.push(`${installPlugin(has('--update'))}; ${mergeSettings()}; ${writeGlobalMd()}`);
+  out.push(hookCommand());
   out.push(...conflicts());
   if (cloud) out.push('cloud session: machine setup, developer tools and Foreman shortcut skipped');
   else out.push(machineSetup(cfg));

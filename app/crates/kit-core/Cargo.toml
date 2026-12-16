@@ -1,0 +1,13 @@
+[package]
+name = "kit-core"
+version = "3.0.0"
+description = "Foreman guard, routing and session-start rules (port of kit/lib). No network."
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+serde = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+fancy-regex = "0.14"

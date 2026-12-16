@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Builds the desktop app on this computer (no GitHub Actions). Unsigned; see app/README.md for update signing.
 //   node app/scripts/build.mjs [--target <triple>] [--app-only]     macOS or Windows, this computer's toolchain
+//   node app/scripts/build.mjs --hook-only [--target <triple>]     only foreman-hook, into src-tauri/binaries (tauri build
+//                                                              runs this first; needed once before cargo builds the app)
 //   node app/scripts/build.mjs --linux                              Linux x64 .AppImage and .deb in local Docker
 // Output: app/target/<triple>/release/bundle, or app/target/linux-out. Nothing is published or uploaded.
 import { execFileSync } from 'node:child_process';
@@ -33,6 +35,14 @@ function tonaldepth() {
   } else if (!TD_FILES.every((f) => fs.existsSync(path.join(out, f)))) throw new Error('TonalDepth is not installed; run node kit/scripts/devtools.mjs setup');
 }
 
+// The hooks as one binary (ADR-003), shipped beside the app like its Node.
+function hookBinary(target) {
+  const exe = target.includes('windows') ? '.exe' : '';
+  run('cargo', ['build', '--release', '-p', 'hook', '--target', target, '--manifest-path', path.join(APP, 'Cargo.toml'), '--target-dir', path.join(APP, 'target')]);
+  fs.mkdirSync(path.join(TAURI, 'binaries'), { recursive: true });
+  fs.copyFileSync(path.join(APP, 'target', target, 'release', `foreman-hook${exe}`), path.join(TAURI, 'binaries', `foreman-hook-${target}${exe}`));
+}
+
 function linux() {
   const out = path.join(APP, 'target', 'linux-out'), image = 'foreman-linux-build';
   fs.mkdirSync(out, { recursive: true });
@@ -57,4 +67,6 @@ async function native() {
   console.log(`built ${target}: app/target/${target}/release/bundle`);
 }
 
-if (args.includes('--linux')) linux(); else await native();
+if (args.includes('--hook-only')) hookBinary(val('--target') || process.env.TAURI_ENV_TARGET_TRIPLE || hostTarget());
+else if (args.includes('--linux')) linux();
+else await native();
