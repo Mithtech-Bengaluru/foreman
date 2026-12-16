@@ -1,5 +1,5 @@
 {
-  "description": "Foreman guardrails and session start. Coexists with other hooks (for example Offload); does not duplicate them. Each command runs foreman-hook (install.mjs puts it in place) and the Node hook when that file is missing or cannot start: a hook that does not run lets the call through.",
+  "description": "Foreman guardrails and session start. Coexists with other hooks (for example Offload); does not duplicate them. Each command runs foreman-hook (install.mjs puts it in place) and the Node hook when that file is missing or ends with anything but 0 or 2: a hook that does not run lets the call through.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; if [ -x \"$h\" ]; then \"$h\" guard; c=$?; [ $c -eq 126 ] || [ $c -eq 127 ] || exit $c; fi; exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; [ -x \"$h\" ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"; i=$(cat); o=$(printf %s \"$i\" | \"$h\" guard); c=$?; if [ $c -eq 0 ] || [ $c -eq 2 ]; then [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c; fi; command -v node >/dev/null 2>&1 || { echo \"Foreman: the guard could not run; run install.mjs again\" >&2; exit 2; }; printf %s \"$i\" | node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; if [ -x \"$h\" ]; then \"$h\" route-guard; c=$?; [ $c -eq 126 ] || [ $c -eq 127 ] || exit $c; fi; exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/route-guard.mjs\"",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; [ -x \"$h\" ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/route-guard.mjs\"; i=$(cat); o=$(printf %s \"$i\" | \"$h\" route-guard); c=$?; if [ $c -eq 0 ] || [ $c -eq 2 ]; then [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c; fi; command -v node >/dev/null 2>&1 || { echo \"Foreman: the guard could not run; run install.mjs again\" >&2; exit 2; }; printf %s \"$i\" | node \"${CLAUDE_PLUGIN_ROOT}/hooks/route-guard.mjs\"",
             "timeout": 10
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; if [ -x \"$h\" ]; then \"$h\" session-start; c=$?; [ $c -eq 126 ] || [ $c -eq 127 ] || exit $c; fi; exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; [ -x \"$h\" ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"; i=$(cat); o=$(printf %s \"$i\" | \"$h\" session-start); c=$?; if [ $c -eq 0 ] || [ $c -eq 2 ]; then [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c; fi; printf %s \"$i\" | node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs\"",
             "timeout": 300
           }
         ]

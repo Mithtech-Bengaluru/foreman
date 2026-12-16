@@ -22,9 +22,18 @@ const results = [];
 const t = (name, ok, detail = '') => results.push({ name, ok, detail });
 
 // foreman-hook (app/crates/hook) must answer every hook case here exactly as the Node hooks do. Every call of
-// hook() runs both when the binary is built: cargo build --release --manifest-path app/Cargo.toml -p hook
-const BIN = [process.env.FOREMAN_HOOK_BIN, ...['release', 'debug'].map((p) => path.join(KIT, '..', 'app', 'target', p, IS_WIN_T ? 'foreman-hook.exe' : 'foreman-hook'))]
-  .filter((p) => p && fs.existsSync(p)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+// hook() runs both. The binary is built here first (cargo does nothing when it is up to date); a missing or old one
+// fails the tests. FOREMAN_PARITY=optional (install.mjs --doctor) is for a computer without Rust.
+const APP_DIR = path.join(KIT, '..', 'app'), OPTIONAL = process.env.FOREMAN_PARITY === 'optional';
+if (!OPTIONAL && !process.env.FOREMAN_HOOK_BIN) spawnSync('cargo', ['build', '--release', '-p', 'hook', '--manifest-path', path.join(APP_DIR, 'Cargo.toml'), '--target-dir', path.join(APP_DIR, 'target')], { stdio: 'ignore', timeout: 900000 });
+// newest change to anything the binary is compiled from
+function newestSource(dir) {
+  return ['kit-core', 'hook'].flatMap((c) => [path.join(dir, 'crates', c, 'Cargo.toml'), ...fs.readdirSync(path.join(dir, 'crates', c, 'src')).map((f) => path.join(dir, 'crates', c, 'src', f))])
+    .reduce((n, f) => Math.max(n, fs.statSync(f).mtimeMs), 0);
+}
+const binaryProblem = (bin, newest) => (!bin || !fs.existsSync(bin) ? 'foreman-hook is not built' : fs.statSync(bin).mtimeMs < newest ? 'foreman-hook is older than app/crates' : '');
+const FOUND = process.env.FOREMAN_HOOK_BIN || path.join(APP_DIR, 'target', 'release', IS_WIN_T ? 'foreman-hook.exe' : 'foreman-hook');
+const PROBLEM = binaryProblem(FOUND, newestSource(APP_DIR)), BIN = PROBLEM ? null : FOUND;
 const parity = { cases: 0, diff: [] };
 const fileText = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return null; } };
 const answer = (r) => { let out = r.stdout; try { out = JSON.stringify(sortKeys(JSON.parse(out))); } catch { /* plain text */ } return JSON.stringify({ code: r.status, out, err: r.stderr }); };
@@ -1250,7 +1259,7 @@ if (!IS_WIN_T) {
   const install = (name, extra, more = tools) => {
     const d = path.join(tmp, `hp-${name}`), home = path.join(d, 'home'), cl = path.join(home, '.claude');
     fs.mkdirSync(cl, { recursive: true });
-    const r = spawnSync(process.execPath, [path.join(kitCopy, 'kit', 'install.mjs'), '--coding-root', tmp, '--no-tools', '--no-shortcut'].filter((a) => name !== 'cargo' || a !== '--no-tools'), { env: { ...env, HOME: home, CLAUDE_CONFIG_DIR: cl, GIT_CONFIG_GLOBAL: path.join(d, 'gitconfig'), PATH: [more, tools, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter), ...extra }, encoding: 'utf8', timeout: 300000 });
+    const r = spawnSync(process.execPath, [path.join(kitCopy, 'kit', 'install.mjs'), '--coding-root', tmp, '--no-tools', '--no-shortcut'].filter((a) => name !== 'cargo' || a !== '--no-tools'), { env: { ...env, HOME: home, CLAUDE_CONFIG_DIR: cl, GIT_CONFIG_GLOBAL: path.join(d, 'gitconfig'), FOREMAN_SKILLS_BASE: path.join(tmp, 'hp-no-skills') + path.sep, PATH: [more, tools, path.dirname(process.execPath), '/usr/bin', '/bin'].join(path.delimiter), ...extra }, encoding: 'utf8', timeout: 300000 });
     const file = path.join(cl, 'foreman', 'bin', 'foreman-hook');
     return { out: r.stdout + r.stderr, text: fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', file };
   };
@@ -1275,7 +1284,35 @@ if (!IS_WIN_T) {
   const broken = path.join(tmp, 'hp-broken'); sh(broken, '#!/no/such/interpreter\n');
   t('hooks.json guard blocks with no foreman-hook, with the shim and with one that cannot start', via(null) && via(s.file) && via(broken));
   if (BIN) t('hooks.json guard blocks through foreman-hook', via(BIN));
-  t('hooks.json names all three hooks', ['guard', 'route-guard', 'session-start'].every((n) => JSON.stringify(cmds).includes(`\\"$h\\" ${n};`)));
+  t('hooks.json names all three hooks', ['guard', 'route-guard', 'session-start'].every((n) => JSON.stringify(cmds).includes(`\\"$h\\" ${n})`)));
+
+  // fail closed: what a broken foreman-hook, or one with no Node to ask, must still refuse or ask about
+  const cl = path.join(tmp, 'fc-claude'), bare = path.join(tmp, 'fc-path'), alone = path.join(tmp, 'fc-bin', 'foreman-hook'), oldKit = path.join(tmp, 'fc-kit');
+  fs.mkdirSync(cl); fs.mkdirSync(bare); fs.mkdirSync(path.dirname(alone));
+  for (const tool of ['bash', 'sh', 'cat', 'git']) fs.symlinkSync(spawnSync('which', [tool], { encoding: 'utf8' }).stdout.trim(), path.join(bare, tool));
+  const force = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git push --force origin x' }, cwd: tmp });
+  const closed = (r) => r.status === 2 || /"permissionDecision":"ask"/.test(r.stdout);
+  const silent = (r) => r.status === 0 && !r.stdout;
+  if (BIN) {
+    fs.copyFileSync(BIN, alone);
+    const bin = (hook, input, extra = {}) => spawnSync(alone, [hook], { input, env: { ...env, HOME: cl, CLAUDE_CONFIG_DIR: cl, CLAUDE_PLUGIN_ROOT: KIT, PATH: bare, ...extra }, encoding: 'utf8' });
+    const huge = `{"tool_name":"Bash","tool_input":{"command":"git push --force x"},"n":1e400}`, deep = `{"tool_name":"Bash","tool_input":{"command":"git push --force x"},"n":${'['.repeat(200)}${']'.repeat(200)}}`;
+    t('no Node: JSON that only Node reads is asked about, not allowed', closed(bin('guard', huge)) && closed(bin('guard', deep)) && closed(bin('route-guard', huge)));
+    t('no Node: empty or invalid JSON passes, as in Node', silent(bin('guard', '')) && silent(bin('guard', 'not json')) && silent(bin('guard', '{"a":')) && silent(bin('guard', 'null')));
+    fs.cpSync(KIT, oldKit, { recursive: true }); fs.appendFileSync(path.join(oldKit, 'lib', 'guard.mjs'), '\n// newer\n');
+    const ls = JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'ls' }, cwd: tmp }), stale = { CLAUDE_PLUGIN_ROOT: oldKit };
+    const agent = JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'fork' }, cwd: tmp });
+    t('no Node and a newer kit: the guard and the route guard ask, a block stays a block', closed(bin('guard', ls, stale)) && closed(bin('route-guard', agent, stale)) && bin('guard', force, stale).status === 2 && /older than the kit/.test(bin('session-start', '{}', stale).stdout));
+    t('no Node: a route guard that panics asks', closed(bin('route-guard', agent, { FOREMAN_HOOK_FAULT: 'route' })));
+    t('no Node: a guard that panics asks', closed(bin('guard', ls, { FOREMAN_HOOK_FAULT: 'decide' })));
+    t('a failed guard log keeps the deny', bin('guard', force, { FOREMAN_HOOK_FAULT: 'log' }).status === 2);
+    const run = (extra) => { fs.mkdirSync(path.join(cl, 'foreman', 'bin'), { recursive: true }); fs.copyFileSync(BIN, path.join(cl, 'foreman', 'bin', 'foreman-hook')); fs.chmodSync(path.join(cl, 'foreman', 'bin', 'foreman-hook'), 0o755); return spawnSync(path.join(bare, 'bash'), ['-c', guard.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', KIT)], { input: force, env: { ...env, HOME: cl, CLAUDE_CONFIG_DIR: cl, CLAUDE_PLUGIN_ROOT: KIT, FOREMAN_HOOK_FAULT: 'crash', ...extra }, encoding: 'utf8' }); };
+    const withNode = run({}), without = run({ PATH: bare });
+    t('hooks.json: a binary that crashes hands the same input to Node', withNode.status === 2 && /force-push/.test(withNode.stderr), withNode.stderr);
+    t('hooks.json: a binary that crashes with no Node blocks', without.status === 2 && /could not run/.test(without.stderr), without.stderr);
+  }
+  const old = path.join(tmp, 'fc-old'); fs.writeFileSync(old, ''); fs.utimesSync(old, 1, 1);
+  t('parity refuses a missing or old foreman-hook', !!binaryProblem(null, 0) && !!binaryProblem(path.join(tmp, 'none'), 0) && /older/.test(binaryProblem(old, 5000)) && !binaryProblem(old, 500));
 }
 
 // parity only: inputs the cases above do not reach, each answered by both guards
@@ -1331,7 +1368,8 @@ if (BIN) {
   const stale = spawnSync(BIN, ['--check', KIT], { encoding: 'utf8' });
   t('foreman-hook was built from these hook sources', stale.status === 0, `differs: ${stale.stdout.trim()}; port the change to app/crates/kit-core and build again`);
   console.log(`parity: ${parity.cases} cases, ${parity.diff.length} differences`);
-} else console.log('parity: foreman-hook is not built, so it was not checked against the Node hooks');
+} else if (OPTIONAL) console.log(`parity: ${PROBLEM}, so it was not checked against the Node hooks`);
+else t('foreman-hook is built from the current app/crates sources', false, `${PROBLEM}; run cargo build --release --manifest-path app/Cargo.toml -p hook`);
 
 const failed = results.filter((r) => !r.ok);
 if (!quiet) for (const r of results) console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${r.name}${r.detail && !r.ok ? ` (${r.detail})` : ''}`);

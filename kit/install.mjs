@@ -111,7 +111,6 @@ function installPlugin(update) {
 // start. Providers, best first: the desktop app's binary, a cargo build of app/crates/hook, a shim that runs Node.
 const HOOK_DIR = path.join(CLAUDE_DIR, 'foreman', 'bin');
 const EXE = IS_WIN ? 'foreman-hook.exe' : 'foreman-hook';
-const SHIMS = IS_WIN ? ['foreman-hook', 'foreman-hook.cmd'] : ['foreman-hook'];
 // a binary counts only when it starts and was built from this kit's hook sources
 const hookFits = (bin) => exists(bin) && spawnSync(bin, ['--check', KIT], { timeout: 20000 }).status === 0;
 function appHooks() {
@@ -144,15 +143,13 @@ function hookCommand() {
     if (!from) { const built = cargoHook(); if (built && hookFits(built)) { from = built; how = 'built here with cargo'; } }
     if (from) {
       put(EXE, (f) => fs.copyFileSync(from, f));
-      for (const n of SHIMS) if (n !== EXE) fs.rmSync(path.join(HOOK_DIR, n), { force: true });
+      if (IS_WIN) fs.rmSync(path.join(HOOK_DIR, 'foreman-hook'), { force: true }); // a shim would win over the .exe in Git Bash
       return `hooks: foreman-hook, ${how}`;
     }
     // no binary: the command runs the Node hook of the plugin that calls it
     const sq = (s) => `'${s.replaceAll("'", "'\\''")}'`;
-    if (IS_WIN) {
-      fs.rmSync(path.join(HOOK_DIR, EXE), { force: true });
-      put('foreman-hook.cmd', (f) => fs.writeFileSync(f, `@echo off\r\nif not defined CLAUDE_PLUGIN_ROOT set "CLAUDE_PLUGIN_ROOT=${KIT}"\r\nnode "%CLAUDE_PLUGIN_ROOT%\\hooks\\%1.mjs"\r\n`));
-    }
+    if (IS_WIN) fs.rmSync(path.join(HOOK_DIR, EXE), { force: true });
+    // one sh script on every system: hooks.json is a bash command (Git Bash on Windows)
     put('foreman-hook', (f) => fs.writeFileSync(f, `#!/bin/sh\nk=$CLAUDE_PLUGIN_ROOT\n[ -n "$k" ] || k=${sq(KIT.replace(/\\/g, '/'))}\nexec node "$k/hooks/$1.mjs"\n`));
     return 'hooks: Node (shim); foreman-hook needs the desktop app or Rust';
   } catch (e) {
@@ -347,7 +344,8 @@ function doctor() {
   const newest = tags.at(-1);
   ok(!newest || semverCmp(newest, 'v' + kitVersion()) <= 0, `kit v${kitVersion()}; newest release on GitHub: ${newest || 'none yet'}`);
   // hooks fire on sample input
-  const tests = run(process.execPath, [path.join(KIT, 'tests', 'run.mjs'), '--quiet']);
+  // a computer without Rust has no foreman-hook to compare; the repo's gate does not allow that
+  const tests = run(process.execPath, [path.join(KIT, 'tests', 'run.mjs'), '--quiet'], { env: { ...process.env, FOREMAN_PARITY: 'optional' } });
   ok(tests.code === 0, `hook and script tests: ${tests.out.split('\n').pop() || tests.err.split('\n').pop()}`);
   // skills match the master list
   const sk = run(process.execPath, [path.join(KIT, 'scripts', 'skills.mjs'), 'sync', '--dry-run']);
@@ -423,7 +421,7 @@ function uninstall() {
     if (!rest && m.created.includes(GLOBAL_MD)) fs.rmSync(GLOBAL_MD); else fs.writeFileSync(GLOBAL_MD, rest + '\n');
   }
   if (exists(LOCAL_CFG)) fs.rmSync(LOCAL_CFG);
-  for (const n of [EXE, ...SHIMS]) fs.rmSync(path.join(HOOK_DIR, n), { force: true });
+  for (const n of [EXE, 'foreman-hook']) fs.rmSync(path.join(HOOK_DIR, n), { force: true });
   if (!process.env.FOREMAN_NO_BACKGROUND) removeShortcut({ home: HOME });
   return [`kit removed: plugin, ${Object.values(m.added || {}).flat().length} permission rule(s), CLAUDE.md block. No older settings file is restored.`, 'Backups (*.bak-<date>) are kept. Restart Claude Code.'];
 }

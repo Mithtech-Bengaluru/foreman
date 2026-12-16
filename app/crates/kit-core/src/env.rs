@@ -62,6 +62,10 @@ pub fn parse(text: &str) -> Option<Value> {
         serde_json::from_str(&fixed).ok()
     })
 }
+/// Well-formed JSON by the grammar alone. serde_json refuses some that JavaScript reads (1e400, nesting past 128).
+pub fn is_json(text: &str) -> bool {
+    serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok()
+}
 pub fn read_text(p: &Path) -> String {
     std::fs::read(p).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default()
 }

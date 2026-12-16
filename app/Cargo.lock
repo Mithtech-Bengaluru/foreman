@@ -1669,6 +1669,7 @@ version = "3.0.0"
 dependencies = [
  "fancy-regex",
  "regex",
+ "serde",
  "serde_json",
 ]
 

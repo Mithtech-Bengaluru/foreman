@@ -127,7 +127,9 @@ impl Re {
     /// `flags` holds `i` and `m` as in JavaScript. One hook run asks for the same rule more than once: compile it once.
     pub fn new(src: &str, flags: &str) -> Rc<Re> {
         thread_local!(static SEEN: RefCell<HashMap<String, Rc<Re>>> = RefCell::default());
-        SEEN.with(|seen| seen.borrow_mut().entry(format!("{flags}/{src}")).or_insert_with(|| Rc::new(Re::compile(src, flags))).clone())
+        SEEN.with(|seen| {
+            seen.borrow_mut().entry(format!("{flags}/{src}")).or_insert_with(|| Rc::new(Re::compile(src, flags))).clone()
+        })
     }
     fn compile(src: &str, flags: &str) -> Re {
         let i = flags.contains('i');
