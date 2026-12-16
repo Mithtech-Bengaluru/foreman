@@ -1239,6 +1239,7 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   b.end();
   const ui = fs.readFileSync(path.join(KIT, 'foreman', 'app.js'), 'utf8'), rs = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'src', 'lib.rs'), 'utf8'), caps = JSON.parse(fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'capabilities', 'foreman.json'), 'utf8'));
   t('app settings: the page calls only commands the Foreman window is given, and each exists', [...ui.matchAll(/inv\('(app_\w+)'/g)].every(([, c]) => caps.permissions.includes(`allow-${c.replaceAll('_', '-')}`) && rs.includes(`fn ${c}(`)) && caps.permissions.every((p) => p.startsWith('allow-app-')) && caps.windows.join() === 'main');
+  t('foreman: the drawn actions are there', ['of this kind (preview first)', 'Find a setting', "btn('Run gate'", "btn('Ask Claude'"].every((x) => ui.includes(x)));
   t('foreman: four places in the menu, every setting page and every listed key', /const MAIN = \[\['inbox'.*\['projects'.*\['list'.*\['numbers'/.test(ui) && ['Folders', 'AI and models', 'Tools', 'Extensions', 'Kit and upkeep', 'App', 'Workflow', 'Shortcuts'].every((n) => new RegExp(`\\n  '?${n}'?: \\(b\\) =>`).test(ui)));
 }
 

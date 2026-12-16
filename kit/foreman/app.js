@@ -139,7 +139,12 @@ const V = {
       const recent = (WK?.projects || []).filter((p) => p.sessions.length).slice(0, 4);
       for (const p of recent) carry.append(line(p.name, `Last session: ${p.sessions[0].title || 'without a title'} · ${ago(p.sessions[0].at)}`, btn('Open project', () => openProject(p.name))));
       if (!recent.length) carry.append(el('p', 'sub', 'No recent Claude session.'));
-      box.append(seg, two, carry, hint(['↑↓', 'move'], ['A', 'accept'], ['X', 'not now'], ['Enter', 'choose']));
+      // only what can be done without reading each one: accepting ideas, and dropping folders that are not there
+      const many = shown.filter((y) => y.bulk);
+      const ask = el('div');
+      if (S.ib !== 'All' && many.length > 1) box.append(seg, btn(`Do all ${many.length} of this kind (preview first)`, () => ask.replaceChildren(el('h3', '', 'Do these?'), ...many.map((y) => el('p', 'path', `${y.verb}: ${y.title}`)), btn(`Yes, do ${many.length}`, async () => { for (const y of many) await y.bulk(); say(`${many.length} done.`); draw(); }, true), btn('Cancel', () => ask.replaceChildren()))), ask);
+      else box.append(seg);
+      box.append(two, carry, hint(['↑↓', 'move'], ['A', 'accept'], ['X', 'not now'], ['Enter', 'choose']));
     });
   },
 
@@ -433,6 +438,7 @@ function projectPage(m) {
     const pinned = S.pins.includes(p.path);
     h.append(el('p', 'sub', `${p.stack} · ${drive(p)} · ${p.place}`));
     b.append(btn(pinned ? 'Unpin (P)' : 'Pin (P)', async () => { await mark('pin', p.path, !pinned); draw(); }), btn('Open folder', () => send('openProject', { path: p.path })));
+    if (known) b.append(btn('Run gate', () => { S.ptab = 'Scripts'; draw().then(() => setTimeout(() => [...document.querySelectorAll('#main .line')].find((l) => l.querySelector('b')?.textContent === 'Run the gate')?.querySelector('button')?.click(), 300)); }, true));
     const needs = { Instructions: 1, 'Claude reads': 1, Scripts: 1, 'Clean up': 1 };
     if (needs[S.ptab] && !known) return box.append(el('p', 'sub', 'This project is outside your coding folders. Add its folder in Settings to see this.'));
     if (S.ptab === 'Overview') overview(box, p);
@@ -449,16 +455,16 @@ function projectPage(m) {
 // the Inbox: what waits, then what is broken, then ideas and fixes
 async function inboxItems() {
   const [d, sug, runs, les, fol] = await Promise.all([work(), get('suggestions'), get('runs'), get('lessons').catch(() => ({ items: [] })), get('folders')]);
-  const out = [], add = (kind, title2, where, detail, verb, act, later, project) => out.push({ kind, title: title2, where, detail, verb, act, later, project });
+  const out = [], add = (kind, title2, where, detail, verb, act, later, project, bulk) => out.push({ kind, title: title2, where, detail, verb, act, later, project, bulk });
   for (const p of d.projects) {
     for (const g of p.programs) { if (g.waiting.length) add('Approvals', `Approve ${g.waiting.join(', ')}`, `${g.slug} · ${p.name}`, 'Read the packs on the review page, then approve.', 'Review', () => review(g.slug), null, p.name); if (g.questions) add('Questions', `${plural(g.questions, 'open question')} in ${g.slug}`, p.name, 'A session waits for your answer.', 'Answer', () => review(g.slug), null, p.name); }
     for (const t of p.ask.slice(0, 3)) add('Questions', t, `${p.name} · STATUS.md`, '', 'Open', () => openProject(p.name), null, p.name);
   }
   const seen = new Set();
   for (const r of runs.runs) { if (r.kind !== 'Full gate' || seen.has(r.project)) continue; seen.add(r.project); if (!r.ok) { const p = d.projects.find((x) => x.name.split('/').pop() === r.project); add('Broken', 'Full gate failed', `${r.project} · ${new Date(r.at).toLocaleString()}`, r.what, p ? 'Open the project' : 'See test runs', () => (p ? openProject(p.name, 'Scripts') : Object.assign(S, { tab: 'numbers', ntab: 'Test runs' }) && draw()), null, null); } }
-  for (const f of fol.folders.filter((x) => !x.there)) add('Broken', 'Folder not there', `${f.path} · is the drive plugged in?`, 'It stays in the list until you remove it.', 'Remove', async () => { await send('removeFolder', { path: f.path }); WK = null; draw(); }, null, null);
+  for (const f of fol.folders.filter((x) => !x.there)) add('Broken', 'Folder not there', `${f.path} · is the drive plugged in?`, 'It stays in the list until you remove it.', 'Remove', async () => { await send('removeFolder', { path: f.path }); WK = null; draw(); }, null, null, () => send('removeFolder', { path: f.path }));
   const setSug = (x, state) => async () => { await send('suggestion', { id: x.id, state }); say(state === 'accepted' ? 'Accepted. Suggestions, Accepted: copy it for Claude.' : 'Not now.'); draw(); };
-  for (const x of sug.items.filter((y) => y.state === 'new')) add('Ideas', x.title, x.from, `${x.change}\n\nHelps: ${x.helps}\nCould slow you: ${x.slows}`, 'Accept', setSug(x, 'accepted'), setSug(x, 'dismissed'), null);
+  for (const x of sug.items.filter((y) => y.state === 'new')) add('Ideas', x.title, x.from, `${x.change}\n\nHelps: ${x.helps}\nCould slow you: ${x.slows}`, 'Accept', setSug(x, 'accepted'), setSug(x, 'dismissed'), null, () => send('suggestion', { id: x.id, state: 'accepted' }));
   for (const x of les.items.filter((y) => y.kind !== 'Keep' && y.kind !== 'Path rule').slice(0, 5)) add('Lessons', `Lesson ${x.id}: ${x.kind === 'Retire' ? 'retire it' : 'make it a check'}`, `looked up ${x.uses} times`, `${x.text}\n\n${x.why}`, 'See all lessons', () => open('type', 'Lesson'), null, null);
   const kinds = {}; for (const x of P.items) (kinds[x.kind] ||= []).push(x);
   for (const [k, l] of Object.entries(kinds)) add('Fixes', `${k}: ${plural(l.length, 'place')}`, 'Instructions', l.slice(0, 6).map((x) => x.text).join('\n'), 'See them', () => open('problem', k), null, null);
@@ -492,14 +498,22 @@ function sheetBody() {
   const side = box.querySelector('.side'), body = box.querySelector('.body');
   side.replaceChildren(...SETTINGS.filter((n) => n !== 'App' || st.app).map((n) => { const x = el('button', '', n); x.type = 'button'; if (S.sheet === n) x.setAttribute('aria-current', 'page'); x.onclick = () => openSheet(n); return x; }));
   box.querySelector('h2').textContent = `Settings: ${S.sheet}`;
-  body.replaceChildren(); SET[S.sheet](body);
+  body.replaceChildren(); box.querySelector('input[type=search]').value = ''; SET[S.sheet](body);
+}
+function findSetting(q) {
+  const want = q.trim().toLowerCase();
+  // the page that has it, when the open one does not
+  const page = want && SETTINGS.find((n) => n.toLowerCase().includes(want));
+  if (page && page !== S.sheet) { openSheet(page); return; }
+  for (const x of $('sheet').querySelectorAll('.body .line, .body .route, .body label.ck')) x.hidden = !!want && !x.textContent.toLowerCase().includes(want);
 }
 function openSheet(name) {
   if (!st) return;
   S.sheet = SETTINGS.includes(name) ? name : S.sheet || 'Folders';
   if (!$('sheet')) {
     const m = el('div', 'modal'); m.id = 'sheet'; const box = el('div', 'sheet'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Settings');
-    const top = el('div', 'sheettop'); top.append(el('h2'), btn('Close (Esc)', () => closeSheet()));
+    const top = el('div', 'sheettop'), f = el('input', 'field'), tools = el('div', 'btns'); f.type = 'search'; f.placeholder = 'Find a setting  ( / )'; f.setAttribute('aria-label', 'Find a setting'); f.oninput = () => findSetting(f.value);
+    tools.append(f, btn('Close (Esc)', () => closeSheet())); top.append(el('h2'), tools);
     box.append(top, el('div', 'side'), el('div', 'body')); m.append(box); m.onclick = (e) => { if (e.target === m) closeSheet(); }; document.body.append(m);
   }
   sheetBody(); $('sheet').querySelector('.side [aria-current]')?.focus();
@@ -601,7 +615,7 @@ function detail(d, grp) {
     add('Exact place', e.place + (e.line ? `, line ${e.line}` : ''), 'path'); add('When Claude reads it', WHEN[e.when]); if (e.copy) add('Claude reads the installed copy in', e.copy, 'path'); add('Type', e.type); if (e.topics.length) add('About', e.topics.join(', ')); if (e.project) add('Project', e.project); if (e.why) add('Why it exists', e.why); if (e.by) add('Checked by', e.by);
     const b = el('div', 'btns'), mode = (x) => () => { S.mode = x; draw(); };
     if (e.edit) { b.append(btn('Edit', mode('edit'), true)); if (e.type === 'Rule') b.append(btn('Move', mode('move')), btn('Retire', mode('retire'))); else if (e.project !== 'mithtech-kit') b.append(btn('Remove', mode('remove'))); }
-    if (e.file !== undefined || !/^Claude app/.test(e.place)) b.append(btn('Open file', () => send('open', { id: e.id })), btn('Open folder', () => send('open', { id: e.id, folder: true }))); b.append(btn('Copy path', () => copy(e.place, 'Path copied.')));
+    if (e.file !== undefined || !/^Claude app/.test(e.place)) b.append(btn('Open file', () => send('open', { id: e.id })), btn('Open folder', () => send('open', { id: e.id, folder: true }))); b.append(btn('Copy path', () => copy(e.place, 'Path copied.')), btn('Ask Claude', () => copy(`Look at ${e.type.toLowerCase()} "${e.name}" (${e.place}${e.line ? `, line ${e.line}` : ''}). Tell me what it does, whether it repeats or contradicts a kit rule, and how to make it shorter. Show me the diff before you change anything.`, 'Copied. Paste it in a Claude session.')));
     body.append(dl, b); undo(); return undefined;
   });
 }
@@ -681,6 +695,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase(), scope = $('sheet') || $('main'), rows = [...scope.querySelectorAll('.rows .row')], at = rows.indexOf(document.activeElement);
   if (k === '?') openSheet('Shortcuts');
   else if (k === ',') openSheet();
+  else if (k === '/' && $('sheet')) { e.preventDefault(); $('sheet').querySelector('input[type=search]').focus(); }
   else if (k === 'arrowdown' || k === 'j' || k === 'arrowup' || k === 'k') {
     if (!rows.length) return;
     e.preventDefault();
