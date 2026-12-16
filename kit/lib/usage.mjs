@@ -3,7 +3,8 @@
 // keeps 90 days, and stays on this computer. No hooks, no tokens. Commands are reduced to a kind; no text is kept.
 import fs from 'node:fs';
 import path from 'node:path';
-import { CLAUDE_DIR, HOME, readJSON, writeJSON, localConfig } from './common.mjs';
+import { codingRoots } from './folders.mjs';
+import { CLAUDE_DIR, HOME, readJSON, writeJSON } from './common.mjs';
 import { kindOf } from './insights.mjs';
 
 export const INDEX = () => path.join(CLAUDE_DIR, 'foreman', 'usage-index.json');
@@ -14,10 +15,10 @@ const empty = () => ({ v: 2, files: {}, seen: [], open: {}, days: {}, last: {} }
 const bucket = (ix, day, project) => ((ix.days[day] ||= {})[project] ||= { skill: {}, cmd: {}, agent: {}, mcp: {}, lesson: {}, q: { n: 0, mins: 0, long: 0 }, qh: {}, block: {}, run: {} });
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
-export function projectName(cwd, root = localConfig().codingRoot) {
+export function projectName(cwd, root = codingRoots()) {
   if (!cwd) return '(unknown)';
-  const r = root && path.resolve(root);
-  if (r && (cwd === r || cwd.startsWith(r + path.sep))) return cwd === r ? '(coding folder)' : cwd.slice(r.length + 1).split(path.sep).slice(0, 3).join('/');
+  const r = [].concat(root || []).map((x) => path.resolve(x)).find((x) => cwd === x || cwd.startsWith(x + path.sep));
+  if (r) return cwd === r ? '(coding folder)' : cwd.slice(r.length + 1).split(path.sep).slice(0, 3).join('/');
   return cwd.startsWith(HOME + path.sep) ? `~${cwd.slice(HOME.length)}` : cwd;
 }
 
@@ -53,7 +54,7 @@ function line(ix, l, st, seen, root) {
 }
 
 /** Bring the index up to date: only new bytes of each session record are read. Returns the index. */
-export function update({ dir = path.join(CLAUDE_DIR, 'projects'), file = INDEX(), root = localConfig().codingRoot } = {}) {
+export function update({ dir = path.join(CLAUDE_DIR, 'projects'), file = INDEX(), root = codingRoots() } = {}) {
   const ix = readJSON(file, null)?.v === 2 ? readJSON(file) : empty(), seen = new Set(ix.seen), since = Date.now() - KEEP_DAYS * 864e5;
   let ds = []; try { ds = fs.readdirSync(dir); } catch { /* no records */ }
   for (const d of ds) {

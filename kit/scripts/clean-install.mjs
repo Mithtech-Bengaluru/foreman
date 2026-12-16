@@ -13,6 +13,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 import { CLAUDE_DIR as CLAUDE, HOME, IS_WIN, run, exists, readText, readJSON } from '../lib/common.mjs';
+import { codingRoots } from '../lib/folders.mjs';
 
 const REPOS = ['https://git.po5.in/mithtech/mithtech-claude-kit.git', 'https://github.com/Mithtech-Bengaluru/mithtech-claude-kit.git'];
 const NAMES = ['mithtech-kit', 'foreman']; // marker and file prefixes, old and current
@@ -79,7 +80,7 @@ function plan(target) {
   const p = { settings, skills: [...skills], files: [...files, ...LEFTOVERS.filter((f) => exists(at(f)))], keep: [], stop: [] };
 
   // old kit folders: the known places in the home folder, and the one the settings name; never a copy among the projects
-  const coding = cfg.codingRoot ? real(cfg.codingRoot) : null, seen = new Set();
+  const coding = codingRoots(cfg).map(real), seen = new Set();
   const known = [cfg.kitPath, path.join(HOME, 'mithtech-claude-kit'), path.join(HOME, 'mithtech-kit'), path.join(HOME, 'foreman')].filter(Boolean);
   p.clones = [];
   for (const k of known) {
@@ -87,7 +88,7 @@ function plan(target) {
     const c = real(k);
     if (seen.has(c) || c === target || !isKit(c)) continue;
     seen.add(c);
-    if (coding && (c + path.sep).startsWith(coding + path.sep)) continue;
+    if (coding.some((r) => (c + path.sep).startsWith(r + path.sep))) continue;
     p.clones.push([c, unsafe(c)]);
   }
 

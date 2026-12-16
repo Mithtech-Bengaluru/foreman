@@ -20,6 +20,7 @@ const checkBox = () => {
   svg.append(tick); span.append(svg);
   return span;
 };
+const tick = (input, text) => { const l = el('label', 'td-check td-react-check'); l.append(input, checkBox(), el('span', '', text)); return l; };
 const spinner = () => { const s = el('span', 'td-spinner'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'running'); return s; };
 const dark = window.matchMedia('(prefers-color-scheme: dark)');
 const theme = () => { document.documentElement.dataset.theme = dark.matches ? 'dark' : 'light'; };
@@ -34,10 +35,9 @@ async function setupPage() {
   show(el('h1', '', 'Set up this computer'), el('p', 'sub', 'Looking at this computer…'));
   let found;
   try { found = await invoke('detect'); } catch (e) { return errorPage('Could not look at this computer', String(e)); }
-  const root = el('input', 'td-input'); root.value = found.codingRoot; root.id = 'root';
-  const rootLabel = el('label', '', 'Coding folder'); rootLabel.htmlFor = 'root';
+  const folders = folderChoice(found.codingRoots);
   const tools = el('input'); tools.type = 'checkbox'; tools.checked = true;
-  const toolsLabel = el('label', 'td-check td-react-check'); toolsLabel.append(tools, checkBox(), el('span', '', 'Set up developer tools'));
+  const toolsLabel = tick(tools, 'Set up developer tools');
   const steps = el('ul', 'steps'), extra = card(), actions = box('row');
   extra.hidden = true;
   const go = button('Install', () => run(false), true);
@@ -47,7 +47,7 @@ async function setupPage() {
   const run = async (clean) => {
     go.disabled = old.disabled = true; steps.replaceChildren(); setup.rows = {}; extra.hidden = true;
     setup.run = () => run(clean);
-    try { await invoke('install', { codingRoot: root.value, tools: tools.checked, clean }); } catch (e) { failed(String(e)); }
+    try { await invoke('install', { codingRoots: folders.chosen(), ignored: folders.left(), scanned: folders.scanned(), tools: tools.checked, clean }); } catch (e) { failed(String(e)); }
   };
   // the list first; nothing changes until "Remove and install"
   const listOld = async () => {
@@ -61,7 +61,42 @@ async function setupPage() {
   setup.old = old;
   const kit = found.clone ? `Kit found: ${found.kitDir} (git clone, v${found.version})` : `No kit clone found: the app installs its own copy in ${found.kitDir} (v${found.bundledVersion})`;
   const node = found.node ? `Node for Claude Code hooks: found (${found.node})` : 'Node for Claude Code hooks: not found. Install Node 22, because the hooks need it.';
-  show(el('h1', '', 'Foreman: set up this computer'), card(el('p', '', kit)), card(rootLabel, box('td-input-wrap', root), toolsLabel), card(el('p', found.node ? '' : 'bad', node)), steps, extra, actions);
+  show(el('h1', '', 'Foreman: set up this computer'), card(el('p', '', kit)), folders.view, card(toolsLabel), card(el('p', found.node ? '' : 'bad', node)), steps, extra, actions);
+}
+
+// several coding folders: added with the system's picker, or found by a scan; each can be unticked
+function folderChoice(start) {
+  const list = el('div', 'stack list'), note = el('p', 'sub');
+  const rows = new Map();
+  let scanned = false;
+  const add = (path, label) => {
+    if (rows.has(path)) { rows.get(path).checked = true; return; }
+    const input = el('input'); input.type = 'checkbox'; input.checked = true;
+    rows.set(path, input); list.append(tick(input, label ? `${path} (${label})` : path));
+    note.textContent = '';
+  };
+  start.forEach((p) => add(p));
+  if (!rows.size) note.textContent = 'No folder yet. Add one, or scan this computer. You can also do this later in Foreman.';
+  const busy = async (b, text, run) => {
+    b.disabled = true; note.textContent = text;
+    try { await run(); } catch (e) { note.textContent = String(e); }
+    b.disabled = false;
+  };
+  const pick = button('Add coding folders', () => busy(pick, 'Choose the folders in the dialog.', async () => {
+    const r = await invoke('pick_folders'); note.textContent = ''; r.folders.forEach((p) => add(p));
+  }));
+  const scan = button('Scan this computer', () => busy(scan, 'Scanning every local drive. This can take a minute or two…', async () => {
+    const r = await invoke('scan_folders');
+    r.folders.forEach((f) => add(f.path, `${f.count} project${f.count === 1 ? '' : 's'}`));
+    scanned = true;
+    note.textContent = `${r.projects} project${r.projects === 1 ? '' : 's'} found on ${r.drives.length} drive${r.drives.length === 1 ? '' : 's'}${r.complete ? '' : ' (stopped after three minutes)'}. Untick what you do not want.`;
+  }));
+  return {
+    view: card(el('b', '', 'Coding folders'), list, box('row', pick, scan), note),
+    chosen: () => [...rows].filter(([, i]) => i.checked).map(([p]) => p),
+    scanned: () => scanned,
+    left: () => (scanned ? [...rows].filter(([, i]) => !i.checked).map(([p]) => p) : []),
+  };
 }
 
 function stepRow(id) {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { CLAUDE_DIR, HOME, exists, readText, localConfig } from './common.mjs';
-import { findRepos } from './git.mjs';
+import { liveRoots, projectDirs, projectName } from './folders.mjs';
 import { pending } from './programs.mjs';
 
 const gitA = (cwd, ...a) => new Promise((ok) => execFile('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 20000, windowsHide: true, maxBuffer: 16 << 20, env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' } }, (e, out) => ok(e ? '' : out.trim())));
@@ -41,7 +41,7 @@ export function section(text, name) {
 const OWNER = /^(owner|you|needs me)\b|\bwaits? for (the owner|you|me)\b/i;
 
 /** One project's state. */
-export async function project(dir, { sess = [], progs = [], root = '' } = {}) {
+export async function project(dir, { sess = [], progs = [], roots = [] } = {}) {
   const g = (...a) => gitA(dir, ...a);
   const [branch, status, up, remotes, stash, wt, log] = await Promise.all([g('symbolic-ref', '--quiet', '--short', 'HEAD'), g('status', '--porcelain'), g('rev-list', '--count', '@{u}..HEAD'), g('remote'), g('stash', 'list'), g('worktree', 'list', '--porcelain'), g('log', '-1', '--format=%cI%x09%s')]);
   const main = (await g('symbolic-ref', '--short', 'refs/remotes/origin/HEAD')).replace(/^origin\//, '') || (await g('rev-parse', '--verify', '--quiet', 'main') ? 'main' : 'master');
@@ -50,14 +50,16 @@ export async function project(dir, { sess = [], progs = [], root = '' } = {}) {
   const trees = wt.split('\n\n').slice(1).map((b) => ({ path: (b.match(/^worktree (.+)$/m) || [])[1], branch: (b.match(/^branch refs\/heads\/(.+)$/m) || [])[1] || '' })).filter((w) => w.path);
   const mergedL = lines(merged).filter((b) => !skip(b)), done = new Set(mergedL);
   const st = readText(path.join(dir, 'STATUS.md')), next = section(st, 'Next');
-  const name = root && dir.startsWith(root + path.sep) ? dir.slice(root.length + 1).split(path.sep).join('/') : path.basename(dir);
-  const place = root && dir.startsWith(root + path.sep) ? name : dir.startsWith(HOME + path.sep) ? `~${dir.slice(HOME.length)}`.split(path.sep).join('/') : dir;
+  // a project under a coding folder has the name the Instructions screen uses for it
+  const inRoot = roots.some((r) => dir === r || dir.startsWith(r + path.sep));
+  const name = inRoot ? projectName(dir) : path.basename(dir);
+  const place = inRoot ? name : dir.startsWith(HOME + path.sep) ? `~${dir.slice(HOME.length)}`.split(path.sep).join('/') : dir;
   const finished = trees.filter((w) => done.has(w.branch)).length, cl = [];
   if (finished) cl.push(`${finished} finished worktree${finished > 1 ? 's' : ''}`);
   if (mergedL.length) cl.push(`${mergedL.length} merged branch${mergedL.length > 1 ? 'es' : ''}`);
   const [at, ...sub] = (log || '').split('\t');
   return {
-    name, place, path: dir, inRoot: !!root && dir.startsWith(root + path.sep),
+    name, place, path: dir, inRoot,
     kit: exists(path.join(dir, 'STATUS.md')) || exists(path.join(dir, '.claude', 'gate')),
     branch: branch || '(no branch)', changed: lines(status).length, unpushed: Number(up || 0), noRemote: !remotes, stashes: lines(stash).length,
     worktrees: trees, unmerged: lines(unmerged).filter((b) => !skip(b)), merged: mergedL,
@@ -71,14 +73,14 @@ export async function project(dir, { sess = [], progs = [], root = '' } = {}) {
 
 /** Every project, newest activity first. */
 export async function work({ cfg = localConfig(), days = 14 } = {}) {
-  const root = cfg.codingRoot && exists(cfg.codingRoot) ? path.resolve(cfg.codingRoot) : '';
+  const roots = liveRoots(cfg);
   const sess = sessions({ days }), progs = pending();
-  const dirs = new Set(root ? findRepos(root).map((r) => path.join(root, r)) : []);
+  const dirs = new Set(projectDirs(cfg));
   let outside = 0;
   const tops = await pool([...new Set(sess.map((s) => s.cwd))].filter((c) => exists(c)), 8, (c) => gitA(c, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
   for (const t of tops) { if (!t || path.basename(t) !== '.git') continue; const d = path.dirname(t); if (!dirs.has(d) && !/Application Support[\\/]Claude|[\\/]\.claude[\\/]/.test(d)) { dirs.add(d); outside++; } }
   for (const p of progs) dirs.add(path.resolve(p.repo));
-  const list = (await pool([...dirs].filter((d) => exists(d)), 8, (d) => project(d, { sess, progs, root }))).filter(Boolean);
+  const list = (await pool([...dirs].filter((d) => exists(d)), 8, (d) => project(d, { sess, progs, roots }))).filter(Boolean);
   const when = (p) => Math.max(Date.parse(p.last?.at || 0) || 0, ...p.sessions.map((s) => Date.parse(s.at)));
   return { projects: list.sort((a, b) => when(b) - when(a)), outside, at: new Date().toISOString() };
 }

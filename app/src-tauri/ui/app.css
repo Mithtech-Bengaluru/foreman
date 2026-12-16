@@ -14,3 +14,5 @@ ul.steps small { grid-column: 1 / -1; color: var(--td-ink-2, GrayText); overflow
 .failed b, .bad { color: var(--td-error-text, CanvasText); }
 pre { margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 var(--td-font-mono, ui-monospace, Consolas, monospace); max-height: 180px; overflow: auto; }
 pre.list { max-height: 300px; }
+.stack.list { max-height: 220px; overflow: auto; }
+.list .td-check span:last-child { overflow-wrap: anywhere; }

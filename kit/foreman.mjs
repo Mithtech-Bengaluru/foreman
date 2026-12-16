@@ -27,12 +27,13 @@ import { reads, TASKS, pathRules, matchFiles } from './lib/reads.mjs';
 import { proposals } from './lib/lessons.mjs';
 import { similar } from './lib/inbox.mjs';
 import { pending as programsPending } from './lib/programs.mjs';
+import { codingRoots, liveRoots, projectDirs, projectPath, addFolders, removeFolder, ignoreFolders } from './lib/folders.mjs';
 
 const [cmd, arg] = process.argv.slice(2);
 // a pipe takes 64 KB at a time: exit only after the whole answer is written
 const answer = (o, gap) => new Promise(() => process.stdout.write(`${JSON.stringify(o, null, gap)}\n`, () => process.exit(0)));
 if (cmd === 'insights') await answer(await insights(14));
-if (cmd === 'blockers') { const i = inventory(); await answer(await (await import('./lib/blockers.mjs')).blockerProblems({ projectDirs: i.projects.map((x) => path.join(i.root, x)) })); }
+if (cmd === 'blockers') { const i = inventory(); await answer(await (await import('./lib/blockers.mjs')).blockerProblems({ projectDirs: i.projects.map((x) => projectPath(x)) })); }
 if (cmd === 'usage') { (await import('./lib/usage.mjs')).update(); await answer({ ok: true }); }
 if (cmd === 'work') await answer(await (await import('./lib/work.mjs')).work());
 if (cmd === 'report') { const inv = inventory(), n = {}; for (const e of inv.entries) { const t = (n[e.type] ||= { files: 0, words: 0 }); t.files++; t.words += e.words; } await answer({ insights: await insights(14), instructions: n, problems: problems(inv).map(({ quote, ...p }) => ({ ...p, place: inv.entries.find((e) => e.id === p.id).place })).slice(0, 40), suggestions: Sug.list().map((s) => ({ kind: s.kind, title: s.title, state: s.state })) }, 1); }
@@ -49,7 +50,7 @@ const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
 let inv = null;
 const data = (fresh) => { if (!inv || fresh) inv = inventory(); return inv; };
 const entry = (id) => { const e = data().entries.find((x) => x.id === id); if (!e) throw new Error('This instruction is gone. Press Refresh.'); return e; };
-const projectDir = (p) => { const i = data(); if (!p) return i.root || HOME; if (!i.projects.includes(p)) throw new Error('unknown project'); return path.join(i.root, p); };
+const projectDir = (p) => { const i = data(); if (!p) return i.root || HOME; if (!i.projects.includes(p)) throw new Error('unknown project'); return projectPath(p); };
 const head = ({ text, file, ...e }) => e;
 
 // ---------- edits: one at a time, with a copy and one undo ----------
@@ -173,6 +174,8 @@ const numbers = (fresh) => { if (ins && !fresh && Date.now() - ins.t < 36e5) ret
 const cache = {}; // answers from a child process, kept for a while: { at, d, run }
 const cached = (name, ms, fresh) => { const c = (cache[name] ||= {}); if (c.d && !fresh && Date.now() - c.at < ms) return Promise.resolve(c.d); c.run ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), name]).then((o) => { c.d = JSON.parse(o); c.at = Date.now(); return c.d; }).finally(() => { c.run = null; }); return c.run; };
 let wk = null, wkRun = null;
+// the project list changed: read it again when asked
+const reread = () => { inv = null; wk = null; };
 const workData = (fresh) => { if (wk && !fresh && Date.now() - wk.t < 3e5) return Promise.resolve(wk.d); wkRun ||= child([process.execPath, path.join(KIT, 'foreman.mjs'), 'work']).then((o) => { const d = JSON.parse(o); wk = { t: Date.now(), d }; return d; }).finally(() => { wkRun = null; }); return wkRun; };
 const routingFile = () => path.join(data().source || path.dirname(KIT), 'kit', 'routing.json');
 function agentsView() {
@@ -203,7 +206,7 @@ function saveAgents(b) {
 }
 
 const api = {
-  state: () => { const i = data(), src = i.source; return { version: kitVersion(), computer: localConfig().machine || '', projects: i.projects, root: i.show(i.root || HOME), source: src ? i.show(src) : '', undo: last?.what || '', scripts: Object.entries(SCRIPTS).map(([id, s]) => ({ id, name: s.name, what: s.what, group: s.group, need: s.need || '', opt: s.opt || '' })), workflow: readJSON(path.join(UI, 'workflow.json'), { stages: [] }) }; },
+  state: () => { const i = data(), src = i.source; return { version: kitVersion(), computer: localConfig().machine || '', projects: i.projects, root: liveRoots().map(i.show).join(', ') || i.show(HOME), source: src ? i.show(src) : '', undo: last?.what || '', scripts: Object.entries(SCRIPTS).map(([id, s]) => ({ id, name: s.name, what: s.what, group: s.group, need: s.need || '', opt: s.opt || '' })), workflow: readJSON(path.join(UI, 'workflow.json'), { stages: [] }) }; },
   list: (q) => { const i = data(q.fresh === '1'); return { entries: i.entries.map(head), limit: 750, global: words(readText(path.join(i.source || path.dirname(KIT), 'kit', 'templates', 'global-CLAUDE.md'))), groups: i.source ? i.entries.filter((e) => e.type === 'Rule').reduce((m, e) => { const f = path.basename(e.file); if (!m.some((x) => x.file === f)) m.push({ file: f, title: e.cat, id: (readText(e.file).match(/^- group: (\S+)/m) || [])[1], skill: e.skill }); return m; }, []) : [] }; },
   text: (q) => { const e = entry(q.id), file = e.file && e.type !== 'Rule' && e.type !== 'Lesson' && !['Permission', 'MCP server', 'Setting'].includes(e.type) && !(e.type === 'Hook' && e.key); const t = file ? (e.text.length && !e.edit ? e.text : readText(e.file)) : e.text; return { text: t, base: hash(t) }; },
   search: (q) => { const s = String(q.q || '').toLowerCase().slice(0, 100); return { ids: s ? data().entries.filter((e) => `${e.name} ${e.place} ${e.type} ${e.cat} ${e.topics.join(' ')} ${e.text}`.toLowerCase().includes(s)).map((e) => e.id) : [] }; },
@@ -212,6 +215,7 @@ const api = {
   runs: () => ({ runs: history(60).map(({ cmd: _c, state: _s, ...r }) => r) }),
   job: (q) => { const j = jobs.get(q.id); if (!j) throw new Error('This run is gone.'); const { stop, ...x } = j; return x; },
   insights: (q) => numbers(q.fresh === '1'),
+  folders: () => { const all = projectDirs(); return { folders: codingRoots().map((f) => ({ path: f, there: exists(f), projects: all.filter((p) => p === f || p.startsWith(f + path.sep)).length })), auto: !!localConfig().autoScan }; },
   suggestions: () => ({ items: Sug.list(), levels: Sug.LEVELS }),
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
   work: (q) => workData(q.fresh === '1'),
@@ -234,6 +238,12 @@ const api = {
 };
 const post = {
   rule: edits.rule, file: edits.file, undo: edits.undo, fix: edits.fix,
+  addFolders: (b) => { addFolders((b.paths || []).map(String).filter(Boolean)); if (b.ignore?.length) ignoreFolders(b.ignore.map(String)); if (b.scanned) saveLocalConfig({ ...localConfig(), autoScan: true, lastScan: new Date().toISOString() }); reread(); return { ok: true }; },
+  removeFolder: (b) => { removeFolder(String(b.path || '')); reread(); return { ok: true }; },
+  autoScan: (b) => { saveLocalConfig({ ...localConfig(), autoScan: !!b.on }); return { ok: true }; },
+  // both run as their own process: the picker waits for the user, a scan reads whole drives
+  pickFolders: async () => ({ paths: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'folders.mjs'), 'pick'])) }),
+  scanFolders: async () => JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'folders.mjs'), 'scan'])),
   run: (b) => start(b.script, b), stop: (b) => { jobs.get(String(b.id))?.stop(); return { ok: true }; },
   suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
@@ -264,7 +274,7 @@ function reviewPage(slug) {
 
 // ---------- server ----------
 // the installed package, else the copy the desktop app ships (a computer set up without developer tools)
-const TD = [path.join(HOME, '.cache', 'foreman', 'tonaldepth', 'node_modules', '@mithtech-bengaluru', 'tonaldepth-core'), process.env.MITHTECH_TONALDEPTH].filter(Boolean).map((d) => path.join(d, 'dist')).find(exists);
+const TD = [path.join(HOME, '.cache', 'foreman', 'tonaldepth', 'node_modules', '@mithtech-bengaluru', 'tonaldepth-core'), process.env.FOREMAN_TONALDEPTH].filter(Boolean).map((d) => path.join(d, 'dist')).find(exists);
 const STATIC = { '/app.js': [path.join(UI, 'app.js'), 'text/javascript'], '/app.css': [path.join(UI, 'app.css'), 'text/css'] };
 if (TD) for (const [u, f] of [['tokens.css', 'tokens.resolved.css'], ['base.css', 'compat.css'], ['selection.css', 'components/selection.css'], ['button.css', 'components/button.css'], ['select.css', 'components/select.css']]) STATIC[`/td/${u}`] = [path.join(TD, f), 'text/css'];
 // TonalDepth's Select: its state and keyboard logic, drawn by the page (rule E25: no native select)
@@ -311,6 +321,8 @@ server.on('error', (e) => {
 });
 server.listen(port, '127.0.0.1', () => {
   port = server.address().port;
+  // projects added since the last day, when a scan was used
+  if (localConfig().autoScan) spawn(process.execPath, [path.join(KIT, 'scripts', 'folders.mjs'), 'auto'], { stdio: 'ignore', windowsHide: true }).on('close', reread).on('error', () => {});
   const url = `http://127.0.0.1:${port}/?k=${key}`;
   try { fs.mkdirSync(path.dirname(RUNNING), { recursive: true }); fs.writeFileSync(RUNNING, `${url}\n`, { mode: 0o600 }); } catch { /* the start works without it */ }
   console.log(`Foreman ${kitVersion()} is open at ${url}\nKeep this window open. Closing it, or Ctrl-C, stops Foreman.`);

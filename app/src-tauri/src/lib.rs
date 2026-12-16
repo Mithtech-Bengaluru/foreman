@@ -365,21 +365,43 @@ async fn clean_list(window: WebviewWindow) -> Result<serde_json::Value, String> 
     ask_installer(window.app_handle().clone(), &["--clean"]).await
 }
 
+/// The system's folder picker, run by the kit (`lib/folders.mjs`), so Foreman in a browser has it too.
 #[tauri::command]
-fn install(window: WebviewWindow, coding_root: String, tools: bool, clean: bool) -> Result<(), String> {
+async fn pick_folders(window: WebviewWindow) -> Result<serde_json::Value, String> {
+    own_page(&window)?;
+    ask_installer(window.app_handle().clone(), &["--pick"]).await
+}
+
+/// Projects on every local drive; changes nothing.
+#[tauri::command]
+async fn scan_folders(window: WebviewWindow) -> Result<serde_json::Value, String> {
+    own_page(&window)?;
+    ask_installer(window.app_handle().clone(), &["--scan"]).await
+}
+
+#[tauri::command]
+fn install(
+    window: WebviewWindow,
+    coding_roots: Vec<String>,
+    ignored: Vec<String>,
+    scanned: bool,
+    tools: bool,
+    clean: bool,
+) -> Result<(), String> {
     own_page(&window)?;
     let app = window.app_handle().clone();
     if shell(&app).installing.swap(true, Ordering::SeqCst) {
         return Err("The installation is running.".into());
     }
     let mut args = Vec::new();
-    if !coding_root.trim().is_empty() {
-        let root = coding_root.trim();
-        let root = match (root.strip_prefix("~/"), app.path().home_dir()) {
-            (Some(rest), Ok(home)) => home.join(rest).to_string_lossy().into_owned(),
-            _ => root.to_string(),
-        };
-        args.extend(["--coding-root".to_string(), root]);
+    for root in coding_roots.iter().map(|r| r.trim()).filter(|r| !r.is_empty()) {
+        args.extend(["--coding-root".to_string(), root.to_string()]);
+    }
+    for folder in ignored {
+        args.extend(["--ignore-folder".to_string(), folder]);
+    }
+    if scanned {
+        args.push("--auto-scan".into());
     }
     if !tools {
         args.push("--no-tools".into());
@@ -456,6 +478,8 @@ pub fn run() {
             panel_state,
             detect,
             clean_list,
+            pick_folders,
+            scan_folders,
             install,
             open,
             show_log,

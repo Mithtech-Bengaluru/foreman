@@ -12,6 +12,8 @@ Approved design: `../docs/programs/kit-app/modules/shell/`.
 
 - "Remove the old kit and install Foreman" on the first run lists what `kit/scripts/clean-install.mjs` would do, then does it. It needs git and access to the kit's repo.
 
+- Coding folders: several of them, added with the system's picker or found by a scan of every local drive (`kit/lib/folders.mjs`). After a scan, new projects are added once a day; a removed folder stays removed.
+
 ## Build
 Needs Rust and Node; the script downloads the pinned Node and runs the Tauri CLI through `npx`. TonalDepth must be installed (`node kit/scripts/devtools.mjs setup`).
 

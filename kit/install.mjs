@@ -28,10 +28,13 @@ import * as LS from './lib/git.mjs';
 import { helperList } from './scripts/gh-credential.mjs';
 import { makeShortcut, removeShortcut } from './lib/shortcut.mjs';
 import { migrate, unmigrate } from './lib/migrate.mjs';
+import { codingRoots, scan, pickFolders, ignoreFolders, expand } from './lib/folders.mjs';
 
 const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
 const val = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+// --coding-root may be given once per folder
+const allRoots = () => args.filter((a, i) => args[i - 1] === '--coding-root').map(expand);
 const quiet = has('--quiet'), dry = has('--dry-run');
 // a cloud session (claude.ai/code) is a fresh sandbox: no git aliases, credential helpers, developer tools or shortcut
 const cloud = has('--cloud') || process.env.CLAUDE_CODE_REMOTE === 'true';
@@ -50,10 +53,11 @@ function ensureLocalConfig() {
   // 2.6.0 changed two defaults that older installs wrote into the file; a value the user chose stays
   if (!cfg.defaults && cfg.minFreeGB === 60) delete cfg.minFreeGB;
   if (!cfg.defaults && cfg.maxParallel === 0) delete cfg.maxParallel;
-  const codingRoot = val('--coding-root') || cfg.codingRoot || path.dirname(REPO);
+  const given = allRoots(), had = codingRoots(cfg);
+  const roots = given.length ? given : had.length ? had : [path.dirname(REPO)], codingRoot = roots[0];
   const next = {
     _doc: 'Per-machine kit config. Never committed. Holds machine-specific names (dev sites, customer apps, production patterns).',
-    codingRoot, machine: val('--machine') || cfg.machine || os.hostname().split('.')[0].replace(/[^\w.-]/g, '-'),
+    codingRoot, codingRoots: roots, machine: val('--machine') || cfg.machine || os.hostname().split('.')[0].replace(/[^\w.-]/g, '-'),
     maxParallel: cfg.maxParallel ?? 3, heavySlots: cfg.heavySlots ?? 2, minFreeGB: cfg.minFreeGB ?? 30, leanWorkers: cfg.leanWorkers ?? true, modelRemap: cfg.modelRemap || {}, models: cfg.models || {},
     defaults: '2.6.0', kitPath: REPO, os: process.platform, claudeDir: CLAUDE_DIR,
     devSites: cfg.devSites || [], devNamespaces: cfg.devNamespaces || [], localDatabases: cfg.localDatabases || [], customerApps: cfg.customerApps || {}, prodPatterns: cfg.prodPatterns || [],
@@ -61,8 +65,13 @@ function ensureLocalConfig() {
     benchPath: cfg.benchPath || null, allowFable: cfg.allowFable ?? false,
     // --shared-root auto (or no value ever set): use <Syncthing "default" folder>/0000.codesync
     sharedRoot: val('--shared-root') === 'auto' ? undefined : val('--shared-root') || cfg.sharedRoot || undefined,
-    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'tools', 'toolsExclude', 'health', 'minimax']),
+    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'tools', 'toolsExclude', 'autoScan', 'lastScan', 'ignoredFolders', 'health', 'minimax']),
   };
+  // the app passes --auto-scan when the user chose folders from a scan: later scans add new projects by themselves
+  if (has('--auto-scan')) { next.autoScan = true; next.lastScan = new Date().toISOString(); }
+  // --ignore-folder: found by a scan and not ticked
+  const not = args.filter((a, i) => args[i - 1] === '--ignore-folder').map(expand);
+  if (not.length) next.ignoredFolders = [...new Set([...(next.ignoredFolders || []), ...not])];
   if (!dry) { if (!exists(LOCAL_CFG)) recordCreated(LOCAL_CFG); saveLocalConfig(next); }
   return next;
 }
@@ -180,11 +189,12 @@ function busyWhy(f) {
 }
 const rel = (from, to) => path.relative(from, to).split(path.sep).join('/');
 function updateProjects() {
-  const root = val('--coding-root') || localConfig().codingRoot;
-  if (!root || !exists(root)) return ['FAIL coding root not set or not mounted (--coding-root <dir>)'];
+  const roots = (allRoots().length ? allRoots() : codingRoots()).filter(exists);
+  if (!roots.length) return ['FAIL coding folder not set or not mounted (--coding-root <dir>)'];
+  const root = roots[0];
   const adopt = new Set(args.filter((a, k) => args[k - 1] === '--adopt').map((a) => path.resolve(a)));
   const n = { updated: [], current: 0, old: [], other: 0, busy: [] };
-  for (const f of projectMds(root)) {
+  for (const f of [...new Set(roots.flatMap(projectMds))]) {
     const why = busyWhy(f);
     if (why) { n.busy.push(`${rel(root, f)} (${why})`); continue; }
     const cur = readText(f);
@@ -411,7 +421,7 @@ function detect() {
   const node = run('node', ['--version']);
   return {
     kitDir: dir, clone: !!clone, version: versionIn(dir) || null, bundledVersion: kitVersion(),
-    codingRoot: cfg.codingRoot || path.join(HOME, 'Coding'), node: node.code === 0 ? node.out : null,
+    codingRoots: codingRoots(cfg).length ? codingRoots(cfg) : [path.join(HOME, 'Coding')].filter(exists), node: node.code === 0 ? node.out : null,
     installed: !!versionIn(dir) && !!cfg.kitPath && sameDir(cfg.kitPath, dir),
   };
 }
@@ -446,7 +456,8 @@ function handOver(dir) {
   const script = path.join(dir, 'kit', 'install.mjs'), pass = readText(script).includes('--from-app');
   if (pass) return spawnSync(process.execPath, [script, ...args.filter((a) => !['--clean', '--apply'].includes(a))], { stdio: 'inherit' }).status ?? 1;
   // an older clone: one step, its plain output
-  const keep = args.filter((a, i) => ['--update', '--no-tools'].includes(a) || a === '--coding-root' || args[i - 1] === '--coding-root');
+  // it knows one coding folder only: the first
+  const keep = [...args.filter((a) => ['--update', '--no-tools'].includes(a)), ...(val('--coding-root') ? ['--coding-root', val('--coding-root')] : [])];
   const ok = step('install', () => {
     const r = run(process.execPath, [script, ...keep, '--no-shortcut'], { timeout: 1800000 });
     if (r.code !== 0) throw new Error(r.out.split('\n').find((l) => l.startsWith('FAIL')) || r.err || r.out);
@@ -475,6 +486,8 @@ function cleanOld() {
 }
 function fromApp() {
   if (has('--detect')) { emit({ type: 'detect', ...detect() }); return 0; }
+  if (has('--scan')) { emit({ type: 'scan', ...scan() }); return 0; }
+  if (has('--pick')) { emit({ type: 'pick', folders: pickFolders() }); return 0; }
   if (has('--clean')) {
     const ok = cleanOld();
     if (!has('--apply')) return 0;
