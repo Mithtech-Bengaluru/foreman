@@ -45,7 +45,7 @@ function run() {
   const block = (why, model, effort, extra = '') => {
     const s = suggestion();
     log('BLOCK', model, effort, why);
-    process.stderr.write(`mithtech routing: BLOCKED ${tool}: ${why}\n`
+    process.stderr.write(`foreman routing: BLOCKED ${tool}: ${why}\n`
       + `Use route ${s.routeId ? `"${s.routeId}"` : '(explicit)'}: model ${s.model}, effort ${s.effort}.\n`
       + `(${s.reason})\n${extra}`
       + `Add the line "Route: ${s.routeId || s.model + '/' + s.effort}" to the prompt. Check: node ${path.join(KIT, 'scripts', 'route.mjs')} ${s.routeId || s.model + '/' + s.effort}\n`);
@@ -54,7 +54,7 @@ function run() {
   // Fill, do not block: return the whole input with the missing fields set.
   const fill = (fields, why) => {
     log('FILL', fields.model || ti.model, fields.effort || ti.effort, why);
-    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: `Mithtech routing: ${why}.`, updatedInput: { ...ti, ...fields } } }));
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: `Foreman routing: ${why}.`, updatedInput: { ...ti, ...fields } } }));
     return 0;
   };
   if (routeErr) return block(routeErr, ti.model, ti.effort);
@@ -93,8 +93,8 @@ function run() {
     log('ALLOW', 'inherit', 'inherit', 'fork inherits the parent model and effort');
     return 0;
   }
-  const kit = agentRoute(routing, st.replace(/^mithtech:/, ''));
-  if (kit && (st.startsWith('mithtech:') || !st.includes(':'))) {
+  const kit = agentRoute(routing, st.replace(/^foreman:/, ''));
+  if (kit && (st.startsWith('foreman:') || !st.includes(':'))) {
     const model = ti.model || kit.model;
     const alias = toAlias(routing, model);
     if (!alias) return block(`unknown model "${model}"`, model, kit.effort);
@@ -121,5 +121,5 @@ function run() {
 }
 
 let code = 0;
-try { code = run(); } catch (e) { process.stderr.write(`mithtech route-guard error (fail open): ${e.message}\n`); code = 0; }
+try { code = run(); } catch (e) { process.stderr.write(`foreman route-guard error (fail open): ${e.message}\n`); code = 0; }
 process.exit(code);

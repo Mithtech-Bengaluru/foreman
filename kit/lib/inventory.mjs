@@ -79,16 +79,16 @@ export function inventory({ cfg = localConfig() } = {}) {
   for (const [d, type] of [['agents', 'Agent'], ['templates', 'Template'], ['patterns', 'Recipe']]) for (const e of ls(path.join(kit, d))) if (e.isFile() && e.name !== 'global-CLAUDE.md') add(type, 'needed', e.name, path.join(kit, d, e.name), { edit: !!src, project: 'mithtech-kit' });
   for (const e of ls(path.join(kit, 'skills'))) for (const f of ls(path.join(kit, 'skills', e.name))) if (f.name.endsWith('.md') && f.name !== 'reference.md') {
     const file = path.join(kit, 'skills', e.name, f.name), own = /disable-model-invocation: true/.test(readText(file));
-    add(own ? 'Command' : 'Skill', 'needed', f.name === 'SKILL.md' ? `${own ? '/mithtech:' : ''}${e.name}` : `${e.name}: ${f.name}`, file, { edit: !!src, project: 'mithtech-kit', note: 'Rules and lessons inside marked blocks are generated: change those under Rule.' });
+    add(own ? 'Command' : 'Skill', 'needed', f.name === 'SKILL.md' ? `${own ? '/foreman:' : ''}${e.name}` : `${e.name}: ${f.name}`, file, { edit: !!src, project: 'mithtech-kit', note: 'Rules and lessons inside marked blocks are generated: change those under Rule.' });
   }
   add('Hook', 'machine', 'Guard: what is blocked or asked', path.join(kit, 'hooks', 'guard-rules.json'), { edit: false, note: 'A change here needs a test. Ask Claude, or accept a suggestion.', project: 'mithtech-kit', by: 'guard' });
 
   // this computer
   if (root) add('Project file', 'start', 'Coding folder: rules for every project in it', path.join(root, 'CLAUDE.md'), { edit: true });
-  const md = path.join(CLAUDE_DIR, 'CLAUDE.md'), own = readText(md).replace(/<!-- mithtech-kit:start -->[\s\S]*?<!-- mithtech-kit:end -->/, '').trim();
+  const md = path.join(CLAUDE_DIR, 'CLAUDE.md'), own = readText(md).replace(/<!-- foreman:start -->[\s\S]*?<!-- foreman:end -->/, '').trim();
   if (own) add('Project file', 'start', 'Your own global instructions', md, { text: own, note: 'The kit block in this file is generated and not shown here.' });
   // generated copies: the kit block in the global CLAUDE.md (from the installed kit), and in the source checkout RULES.md and skill rule blocks
-  const KS = '<!-- mithtech-kit:start -->', KE = '<!-- mithtech-kit:end -->', full = readText(md), ks = full.indexOf(KS), ke = full.indexOf(KE);
+  const KS = '<!-- foreman:start -->', KE = '<!-- foreman:end -->', full = readText(md), ks = full.indexOf(KS), ke = full.indexOf(KE);
   const inst = cfg.kitPath && exists(path.join(cfg.kitPath, 'kit', 'VERSION')) ? path.resolve(cfg.kitPath) : path.dirname(KIT);
   if (ks >= 0 && ke > ks) {
     const ver = readText(path.join(inst, 'kit', 'VERSION')).trim(), sv = src && src !== inst ? readText(path.join(src, 'kit', 'VERSION')).trim() : '';
@@ -107,14 +107,14 @@ export function inventory({ cfg = localConfig() } = {}) {
   for (const [k, n] of [['deny', 'Always blocked'], ['ask', 'Asks first'], ['allow', 'Runs without asking']]) { const l = set.permissions?.[k] || []; add('Permission', 'machine', `${n}: ${l.length} entries`, path.join(CLAUDE_DIR, 'settings.json'), { text: l.join('\n'), key: k, line: setText.findIndex((x) => x.includes(`"${k}"`)) + 1 || null, by: 'Claude Code' }); }
   for (const [ev, l] of Object.entries(set.hooks || {})) for (const [i, h] of l.entries()) add('Hook', 'machine', `${ev}: ${h.matcher || 'everything'}`, path.join(CLAUDE_DIR, 'settings.json'), { text: `Runs a program before or after a step. ${h.hooks?.length || 0} command(s).`, key: `${ev}${i}`, by: 'Claude Code' });
   if (set.outputStyle) add('Setting', 'start', `Output style: ${set.outputStyle}`, path.join(CLAUDE_DIR, 'settings.json'), { text: 'The style text is built into Claude Code or a plugin.', key: 'style' });
-  add('Setting', 'machine', 'Kit settings of this computer', path.join(CLAUDE_DIR, 'mithtech-kit.local.json'), { text: Object.keys(localConfig()).filter((k) => k !== '_doc').join(', '), note: 'Names only.' });
+  add('Setting', 'machine', 'Kit settings of this computer', path.join(CLAUDE_DIR, 'foreman.local.json'), { text: Object.keys(localConfig()).filter((k) => k !== '_doc').join(', '), note: 'Names only.' });
   add('Claude app', 'start', 'Your personal instructions', '', { place: 'Claude app, Settings, Your Claude, Instructions', text: '', note: 'This page cannot read them. Open the Claude app.' });
   const uf = userFiles(cfg);
   for (const u of uf.filter((x) => x.scope === 'skill')) add('Skill', 'needed', u.name, u.file, { note: 'Installed from outside. An update would undo a change.' });
   for (const u of uf.filter((x) => x.scope === 'output_style')) add('Setting', 'needed', `Output style file: ${path.basename(u.file, '.md')}`, u.file, { edit: true, note: 'Read only when this style is chosen.' });
   for (const u of uf.filter((x) => x.scope === 'agent')) add('Agent', 'needed', path.basename(u.file), u.file, { edit: true });
   const plug = readJSON(path.join(CLAUDE_DIR, 'plugins', 'installed_plugins.json'), {}).plugins || {};
-  for (const [n, v] of Object.entries(plug)) if (!n.startsWith('mithtech@')) for (const e of ls(path.join(v[0]?.installPath || '', 'skills'))) { const f = path.join(v[0].installPath, 'skills', e.name, 'SKILL.md'); if (exists(f)) add('Skill', 'needed', `${e.name} (plugin ${n.split('@')[0]})`, f, { note: 'From a plugin. An update would undo a change.' }); }
+  for (const [n, v] of Object.entries(plug)) if (!n.startsWith('foreman@')) for (const e of ls(path.join(v[0]?.installPath || '', 'skills'))) { const f = path.join(v[0].installPath, 'skills', e.name, 'SKILL.md'); if (exists(f)) add('Skill', 'needed', `${e.name} (plugin ${n.split('@')[0]})`, f, { note: 'From a plugin. An update would undo a change.' }); }
   for (const e of ls(path.join(CLAUDE_DIR, 'scheduled-tasks'))) { const f = path.join(CLAUDE_DIR, 'scheduled-tasks', e.name, 'SKILL.md'); if (exists(f)) add('Scheduled task', 'needed', e.name, f, { edit: true }); }
   for (const u of uf.filter((x) => x.scope === 'memory')) {
     const enc = (p) => p.replace(/[^A-Za-z0-9]/g, '-'), rest = root && u.dir.startsWith(enc(root)) ? u.dir.slice(enc(root).length + 1) : '';
@@ -174,7 +174,7 @@ export function problems(inv) {
     const at = e.text.split('\n'); let inKit = false;
     at.forEach((l, i) => {
       // the kit's own block in a CLAUDE.md is generated: never a problem to fix there
-      if (/<!-- mithtech-kit(:start| |:project)/.test(l)) inKit = true; if (inKit) { if (l.includes('<!-- mithtech-kit:end -->')) inKit = false; return; }
+      if (/<!-- (mithtech-kit|foreman)(:start| |:project)/.test(l)) inKit = true; if (inKit) { if (/<!-- (mithtech-kit|foreman):end -->/.test(l)) inKit = false; return; }
       for (const m of l.matchAll(/\brules? ([A-Z]\d\d)\b/g)) if (gone.has(m[1]) && !rules.some((r) => r.key === m[1])) out.push({ kind: 'Outdated', id: e.id, line: i + 1, text: `Names rule ${m[1]}, which is retired: ${gone.get(m[1])}`, quote: l.trim().slice(0, 200), save: 0 });
       for (const c of C) if (c.scopes.includes(e.type === 'Memory' ? 'memory' : 'claude_md') && new RegExp(c.re, 'i').test(l.replace(/\[\[[^\]]*\]\]|`[^`]*`/g, ''))) out.push({ kind: 'Conflict', id: e.id, line: i + 1, rule: c.rule, text: `May contradict rule ${c.rule}`, quote: l.trim().slice(0, 200), save: 0 });
       if (words(l) > 5) for (const s of cut(l)) {

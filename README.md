@@ -1,4 +1,4 @@
-# mithtech-claude-kit
+# Foreman (mithtech-claude-kit)
 
 Mithtech's Claude Code development kit: one orchestrator session that plans with approval gates and runs worker sessions, reuse-first and single-source-of-truth rules for Frappe, Medusa, Next.js, Rust and other stacks, model and effort routing for low token use, and guardrail hooks.
 
@@ -17,12 +17,12 @@ Without Forgejo access, clone the private GitHub copy `https://github.com/supari
 Then restart Claude Code. Requirements: Node 20+, git, the `claude` CLI (log it in once with `claude auth login`), and git access to the repo. Without the `claude` CLI (for example only the desktop app), the installer registers the plugin in `~/.claude/settings.json` and Claude Code installs it at the next start. On Windows, `secrets.mjs` needs symlinks: turn on Developer Mode (Settings > System > For developers). There is no npm package.
 Check the install with `node ~/mithtech-kit/kit/install.mjs --doctor`. Remove it with `--uninstall`: it removes the plugin, the kit's permission rules and the kit block, and restores no older settings file.
 
-The installer adds the `mithtech` plugin (skills, agents, hooks) from your local clone, merges permission rules into `~/.claude/settings.json` and writes the kit block in `~/.claude/CLAUDE.md`. It reports rules and memories that contradict the kit (log `~/.claude/mithtech-kit-conflicts.log`) and changes none of them. It also removes what older kits left behind: the live sync job and its files, and a marketplace entry that points at another clone. Machine settings live in `~/.claude/mithtech-kit.local.json` (never committed).
+The installer adds the `foreman` plugin (skills, agents, hooks) from your local clone, merges permission rules into `~/.claude/settings.json` and writes the kit block in `~/.claude/CLAUDE.md`. It reports rules and memories that contradict the kit (log `~/.claude/foreman-conflicts.log`) and changes none of them. It also removes what older kits left behind: the live sync job and its files, and a marketplace entry that points at another clone. Machine settings live in `~/.claude/foreman.local.json` (never committed).
 
 ### Account instructions (Settings > Your Claude > Instructions)
 The kit cannot read or edit this page. The installer prints the exact two lines for this computer at the end of every run:
 ```
-Follow the Mithtech kit rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).
+Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).
 If they are missing, ask me to run: node ~/mithtech-kit/kit/install.mjs
 ```
 Remove any older Mithtech kit lines there first. The page is shared by all your computers: when a computer keeps the kit in another folder, add one "ask me to run" line per computer.
@@ -30,7 +30,9 @@ Remove any older Mithtech kit lines there first. The page is shared by all your 
 ### When a Claude session is asked to install the kit
 Run `node <this folder>/kit/install.mjs` yourself. Then show the user the lines the installer printed, say where to paste them (Settings > Your Claude > Instructions), and tell them to restart Claude Code.
 
-Replacing an older kit: `python3 clean-install.py` shows what it would remove and install; `--apply` does it (macOS, Linux, Windows).
+Replacing an older kit: `node ~/mithtech-kit/kit/scripts/clean-install.mjs` shows what it would remove and install; `--apply` does it (macOS, Linux, Windows).
+
+Version 3.0.0 renamed the Mithtech kit to Foreman. An install or update moves an old setup by itself and keeps the originals in `~/.claude/foreman-old`. For project `CLAUDE.md` blocks, run `node ~/mithtech-kit/kit/install.mjs --update-projects`.
 
 ## Use
 Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).
@@ -56,7 +58,7 @@ node kit/scripts/skills.mjs add <owner/repo> --use "how to use it"   # install h
 node kit/scripts/skills.mjs remove <skill-or-source> # delete from master: all computers uninstall it
 node kit/scripts/skills.mjs sync [--dry-run] [--force]
 ```
-This computer's own record is `~/.claude/mithtech-skills.local.json`. Skills the kit did not install are never touched; existing ones are adopted. Removed skills go to `~/.claude/skills/.trash`. Opt a computer out of a skill with `skillsExclude` in `~/.claude/mithtech-kit.local.json`. Sync only copies files from the pinned commit and runs no third-party script. Anyone who can push to main can add a source, so review `git log -- kit/registry` and read a new skill before you trust it.
+This computer's own record is `~/.claude/foreman-skills.local.json`. Skills the kit did not install are never touched; existing ones are adopted. Removed skills go to `~/.claude/skills/.trash`. Opt a computer out of a skill with `skillsExclude` in `~/.claude/foreman.local.json`. Sync only copies files from the pinned commit and runs no third-party script. Anyone who can push to main can add a source, so review `git log -- kit/registry` and read a new skill before you trust it.
 
 ## Where an instruction goes
 Give each instruction one home. Take the first that fits. Keep rules out of auto memory.

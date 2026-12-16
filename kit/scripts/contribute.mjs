@@ -48,7 +48,7 @@ if (kind !== 'flush') { console.log(`saved in inbox/pending (${files.length} wai
 // push every pending entry to the inbox branch through a temporary worktree; retry if another computer pushed first
 let ok = false;
 for (let attempt = 0; attempt < 4 && !ok; attempt++) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mithtech-inbox-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-inbox-'));
   git(kitRepo, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main');
   const hasInbox = git(kitRepo, 'fetch', '--quiet', 'origin', '+refs/heads/inbox:refs/remotes/origin/inbox').code === 0;
   if (git(kitRepo, 'worktree', 'add', '--quiet', '--detach', tmp, hasInbox ? 'origin/inbox' : 'origin/main').code === 0) {

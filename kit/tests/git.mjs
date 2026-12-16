@@ -28,7 +28,7 @@ export async function gitTests(t, tmp, baseEnv) {
   const mainSha = git(bare, 'rev-parse', 'main').out;
 
   const cfgDir = path.join(T, 'claude'); fs.mkdirSync(cfgDir);
-  const env = { ...baseEnv, CLAUDE_CONFIG_DIR: cfgDir, MITHTECH_NO_NOTIFY: '1', CODING_ROOT: '', SHARED_ROOT: '' };
+  const env = { ...baseEnv, CLAUDE_CONFIG_DIR: cfgDir, FOREMAN_NO_NOTIFY: '1', CODING_ROOT: '', SHARED_ROOT: '' };
 
   t('secret name rules', L.secretName('.env') && L.secretName('certs/server.pem') && L.secretName('token.json') && !L.secretName('reset-password.tsx') && !L.secretName('secrets.mjs') && !L.secretName('.env.sample'));
 

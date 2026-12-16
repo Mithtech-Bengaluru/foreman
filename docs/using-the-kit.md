@@ -1,6 +1,6 @@
-# Using the Mithtech kit
+# Using Foreman
 
-This guide covers kit 2.6.1. It is for anyone who builds with Claude Code at Mithtech.
+This guide covers Foreman 3.0.0. It is for anyone who builds with Claude Code at Mithtech.
 In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/mithtech-kit/kit`.
 
 ## 1. What the kit does
@@ -41,19 +41,19 @@ Then:
 node ~/mithtech-kit/kit/install.mjs --doctor
 ```
 
-**Replace an old kit.** This script removes what older kits left and installs the current one. It needs Python 3.8 or later, git and Node 20 or later. It keeps your own rules, memories and settings. On Windows, type `python` instead of `python3`.
+**Replace an old kit.** This script removes what an older kit (Mithtech kit or Foreman) left and installs the current one. It needs git and Node 20 or later. It keeps your own rules, memories and settings.
 
 ```bash
-python3 ~/mithtech-kit/clean-install.py
+node ~/mithtech-kit/kit/scripts/clean-install.mjs
 ```
 
 That only shows what would change. To do it, close Claude Code, then run:
 
 ```bash
-python3 ~/mithtech-kit/clean-install.py --apply
+node ~/mithtech-kit/kit/scripts/clean-install.mjs --apply
 ```
 
-A new session in a repo should start with a line like `project: <name> | stack: <stack> | branch: main | skill: mithtech:<skill>`. The project's `STATUS.md` follows it.
+A new session in a repo should start with a line like `project: <name> | stack: <stack> | branch: main | skill: foreman:<skill>`. The project's `STATUS.md` follows it.
 
 ## 3. Everyday work
 Describe the task. Claude sizes it and says what it needs from you.
@@ -110,7 +110,7 @@ Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch in
 
 Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy. The last step is a script that removes merged branches and their worktrees. It keeps anything unsaved, unmerged or in use.
 
-**Tidy a project:** type `/mithtech:tidy`. Add an area to limit it: `work` (branches, worktrees), `rules` (AI instructions, old handoff files), `deps`, `disk` or `lessons`. A script looks for leftovers, then Claude asks before each change. Claude never starts this by itself.
+**Tidy a project:** type `/foreman:tidy`. Add an area to limit it: `work` (branches, worktrees), `rules` (AI instructions, old handoff files), `deps`, `disk` or `lessons`. A script looks for leftovers, then Claude asks before each change. Claude never starts this by itself.
 
 **Tidy without Claude.** This uses no tokens. Run it in a terminal, in the project folder. It asks before each step and removes only merged branches, clean worktrees, build folders, old Rust builds and old kit copies:
 
@@ -121,7 +121,7 @@ node ~/mithtech-kit/kit/scripts/tidy.mjs --apply
 Without `--apply` it only lists what it finds, including unused packages and repeated instructions.
 
 ## 6. Set up a project
-Ask Claude: "Set up this repo for the Mithtech kit." It needs these files:
+Ask Claude: "Set up this repo for Foreman." It needs these files:
 
 | File | Purpose |
 |---|---|
@@ -195,7 +195,7 @@ Add `--dry-run` to preview it.
 If a hook is wrong, Claude should tell you and wait. Fix the rule in the kit; do not work around it.
 
 ## 9. Skills
-Claude loads these by itself. To load one by hand, type `/mithtech:<name>`.
+Claude loads these by itself. To load one by hand, type `/foreman:<name>`.
 
 | Skill | Use |
 |---|---|
@@ -233,7 +233,7 @@ Run these in the project folder.
 | Look up a rule | `node <kit>/scripts/rules.mjs show <id>` |
 
 ## 11. Settings for one computer
-Edit `~/.claude/mithtech-kit.local.json`. Keep machine, site and customer names here, never in the kit repo.
+Edit `~/.claude/foreman.local.json`. Keep machine, site and customer names here, never in the kit repo.
 
 | Setting | Meaning | Default |
 |---|---|---|

@@ -15,9 +15,9 @@ const STATE = () => path.join(SLOT_DIR(), '..', 'health.json');
 const run = (cmd, args) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 5000 }); return r.status === 0 ? r.stdout : ''; };
 const mb = (v, unit) => Number(v) * ({ K: 1 / 1024, M: 1, G: 1024 }[unit] ?? 1);
 
-// one reading of this machine; MITHTECH_HEALTH_SAMPLE (JSON) replaces it in tests
+// one reading of this machine; FOREMAN_HEALTH_SAMPLE (JSON) replaces it in tests
 export function sample(dir = process.cwd()) {
-  if (process.env.MITHTECH_HEALTH_SAMPLE) return JSON.parse(process.env.MITHTECH_HEALTH_SAMPLE);
+  if (process.env.FOREMAN_HEALTH_SAMPLE) return JSON.parse(process.env.FOREMAN_HEALTH_SAMPLE);
   let freePct = Math.round((os.freemem() / os.totalmem()) * 100), swapMB = 0;
   if (process.platform === 'darwin') {
     const m = run('memory_pressure', []).match(/free percentage:\s*(\d+)%/);

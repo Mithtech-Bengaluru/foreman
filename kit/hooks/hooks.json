@@ -1,5 +1,5 @@
 {
-  "description": "Mithtech kit guardrails and session start. Coexists with other hooks (for example Offload); does not duplicate them.",
+  "description": "Foreman guardrails and session start. Coexists with other hooks (for example Offload); does not duplicate them.",
   "hooks": {
     "PreToolUse": [
       {

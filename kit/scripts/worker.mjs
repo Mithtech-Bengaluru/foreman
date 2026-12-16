@@ -123,7 +123,7 @@ logRoute({ cwd: root, program: slug, label: u.unit, model, effort: u.effort, rea
 const startHead = git(wt, 'rev-parse', 'HEAD').out;
 const unitBase = () => git(wt, 'merge-base', 'HEAD', `feat/${slug}`).out || startHead;
 // own build folder and capped build jobs per worktree (P02); the unit name for slot labels
-const childEnv = { ...process.env, CARGO_TARGET_DIR: path.join(wt, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', MITHTECH_UNIT: u.unit, MITHTECH_PROGRAM: slug };
+const childEnv = { ...process.env, CARGO_TARGET_DIR: path.join(wt, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', FOREMAN_UNIT: u.unit, FOREMAN_PROGRAM: slug };
 if (IS_WIN) fs.writeFileSync(sysFile, sysText);
 const child = spawn('claude', IS_WIN ? cmd.map(winQuote) : cmd, { cwd: wt, shell: IS_WIN, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
 fs.writeFileSync(path.join(running, u.unit), String(child.pid));

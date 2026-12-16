@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # suggest
 
-The user starts this with `/mithtech:suggest`. Never start it yourself.
+The user starts this with `/foreman:suggest`. Never start it yourself.
 
 1. Run `node <kit>/foreman.mjs report`. It prints counts: time per kind of run, questions, guard blocks, tokens, problems and the suggestions that exist.
 2. Find at most 5 new ideas with evidence in those numbers. Kinds: Tool, Hook, Instruction, Tests, Workflow. Skip what is there already, dismissed ones included.

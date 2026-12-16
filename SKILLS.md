@@ -7,9 +7,9 @@ Master list of the Claude skills every Mithtech computer installs: 28 skills fro
 ## How it works
 
 - **Master list:** `kit/registry/skills.json` on `main`. It is the only list.
-- **Local list:** `~/.claude/mithtech-skills.local.json` records what this kit installed on one computer.
+- **Local list:** `~/.claude/foreman-skills.local.json` records what this kit installed on one computer.
 - **Sync:** at most once a day (SessionStart hook) and on `install.mjs`, each computer fetches the master list, installs missing skills into `~/.claude/skills`, updates skills whose pinned commit changed, and uninstalls skills that master dropped. Removed skills move to `~/.claude/skills/.trash`.
-- **Own skills stay safe:** a skill that already exists is adopted, not overwritten. A computer can opt out of a skill with `skillsExclude` in `~/.claude/mithtech-kit.local.json`.
+- **Own skills stay safe:** a skill that already exists is adopted, not overwritten. A computer can opt out of a skill with `skillsExclude` in `~/.claude/foreman.local.json`.
 - **No third-party code runs:** sync only copies files from the pinned commit. A skill may ask you to run its own scripts later; read it first.
 
 ## Commands

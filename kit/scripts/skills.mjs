@@ -31,7 +31,7 @@ function updateMaster(mutate, message) {
   if (!exists(path.join(repo, '.git'))) die(`kit clone not found at ${repo}`);
   for (let attempt = 0; attempt < 4; attempt++) {
     git(repo, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main');
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mithtech-skills-'));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-skills-'));
     let ok = false, err = '';
     try {
       if (git(repo, 'worktree', 'add', '--quiet', '--detach', tmp, 'origin/main').code !== 0) die('cannot open origin/main');

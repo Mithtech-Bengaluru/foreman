@@ -6,11 +6,11 @@ import path from 'node:path';
 import { CLAUDE_DIR, HOME, readJSON, writeJSON, localConfig } from './common.mjs';
 import { kindOf } from './insights.mjs';
 
-export const INDEX = () => path.join(CLAUDE_DIR, 'mithtech-kit', 'usage-index.json');
+export const INDEX = () => path.join(CLAUDE_DIR, 'foreman', 'usage-index.json');
 const KEEP_DAYS = 90, CHUNK = 64 << 20;
 const LESSON = /\b(?:EG|FG|MG|NG|OG|RG|UG)\d\d\b/g;
 
-const empty = () => ({ v: 1, files: {}, seen: [], open: {}, days: {}, last: {} });
+const empty = () => ({ v: 2, files: {}, seen: [], open: {}, days: {}, last: {} });
 const bucket = (ix, day, project) => ((ix.days[day] ||= {})[project] ||= { skill: {}, cmd: {}, agent: {}, mcp: {}, lesson: {}, q: { n: 0, mins: 0, long: 0 }, qh: {}, block: {}, run: {} });
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
@@ -25,7 +25,7 @@ function line(ix, l, st, seen, root) {
   let d; try { d = JSON.parse(l); } catch { return; }
   if (d.cwd && !st.cwd) st.cwd = d.cwd;
   const t = d.timestamp, day = t?.slice(0, 10); if (!day) return;
-  const b = bucket(ix, day, projectName(st.cwd, root)), c = d.message?.content, use = (k, n) => { inc(b[k], n); const key = `${k}:${n}`; if (!ix.last[key] || ix.last[key] < t) ix.last[key] = t; };
+  const b = bucket(ix, day, projectName(st.cwd, root)), c = d.message?.content, use = (k, raw) => { const n = raw.replace(/^mithtech:/, 'foreman:'); inc(b[k], n); const key = `${k}:${n}`; if (!ix.last[key] || ix.last[key] < t) ix.last[key] = t; };
   if (d.type === 'user' && typeof c === 'string') { const m = c.match(/<command-name>\/?([^<\s]+)<\/command-name>/); if (m) use('cmd', m[1]); }
   if (!Array.isArray(c)) return;
   for (const x of c) {
@@ -40,7 +40,7 @@ function line(ix, l, st, seen, root) {
       if (kind) ix.open[x.id] = { k: kind, t, h: kind === 'question' ? String(x.input?.questions?.[0]?.header || '').slice(0, 40) : '' };
     } else if (x.type === 'tool_result') {
       const text = typeof x.content === 'string' ? x.content : (x.content || []).map((y) => y.text || '').join(' ');
-      const why = /hook error/.test(text) && (text.match(/Mithtech kit: ([^\n]{5,160})/) || [])[1];
+      const why = /hook error/.test(text) && (text.match(/(?:Mithtech kit|Foreman): ([^\n]{5,160})/) || [])[1];
       if (why) inc(b.block, why.replace(/ If this block is wrong.*/, '').replace(/(site|of|file) [\w./-]*[./][\w./-]*/g, '$1 …').trim());
       const o = ix.open[x.tool_use_id]; if (!o) continue; delete ix.open[x.tool_use_id];
       const mins = Math.max(0, (Date.parse(t) - Date.parse(o.t)) / 6e4); if (mins > 24 * 60) continue;
@@ -54,7 +54,7 @@ function line(ix, l, st, seen, root) {
 
 /** Bring the index up to date: only new bytes of each session record are read. Returns the index. */
 export function update({ dir = path.join(CLAUDE_DIR, 'projects'), file = INDEX(), root = localConfig().codingRoot } = {}) {
-  const ix = readJSON(file, null)?.v === 1 ? readJSON(file) : empty(), seen = new Set(ix.seen), since = Date.now() - KEEP_DAYS * 864e5;
+  const ix = readJSON(file, null)?.v === 2 ? readJSON(file) : empty(), seen = new Set(ix.seen), since = Date.now() - KEEP_DAYS * 864e5;
   let ds = []; try { ds = fs.readdirSync(dir); } catch { /* no records */ }
   for (const d of ds) {
     let fl = []; try { fl = fs.readdirSync(path.join(dir, d)); } catch { continue; }
