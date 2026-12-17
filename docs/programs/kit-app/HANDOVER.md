@@ -8,7 +8,7 @@ For the next developer. Written 2026-12-16. Foreman is the Mithtech kit and its 
 3. Build the Linux installers: `node app/scripts/build.mjs --linux`. The `.AppImage` and `.deb` land in `app/target/linux-out/`.
 4. Install one: `sudo apt install ./app/target/linux-out/*.deb`, or make the `.AppImage` executable and run it.
 5. Open Foreman. On the first run, pick **Install** (a fresh computer) or **Remove the old kit and install Foreman** (a computer with an older kit; it lists everything first and keeps a copy).
-6. Paste the two "ONE STEP FOR YOU" lines it shows into the Claude app: Settings > Your Claude > Instructions. Restart Claude Code.
+6. Owner step (not done by the installer): in the Claude app, open Settings > Your Claude > Instructions. Remove any older Foreman lines first. Then paste the two "ONE STEP FOR YOU" lines Foreman shows, so they point to the Foreman rules. Restart Claude Code. The Claude app's Instructions are not part of this repo and cannot be checked from it.
 7. Check: `node ~/mithtech-kit/kit/install.mjs --doctor`.
 8. Then continue with section 6.
 
