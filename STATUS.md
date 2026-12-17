@@ -1,7 +1,8 @@
 # mithtech-kit: status
 
 ## Now
-- 3.0.0 (rename to Foreman, `clean-install.mjs`) is committed on the `kit-app` branch: not pushed and not installed on any computer. Tested in sandbox homes only.
+- 3.0.0 (rename to Foreman, `clean-install.mjs`) is on `main` and pushed to Forgejo (f4fc069..5fb63c5, gate 497/497), with the doctor test-timeout fix in 5fb63c5. Installed on the Mac that ran the kit-app work (2026-12-17). Windows and Linux are untested. The kit-app branches and worktrees were removed on 2026-12-17 after merge.
+- Wireframe `docs/programs/foreman/wireframe-screens.html` (five screens and Settings) is committed; not yet approved for building.
 - 2.6.0 is on Forgejo and the public GitHub repo, and installed on the MacBook Air (2026-12-15). The Mac mini runs 2.6.1 (checked 2026-12-15).
 
 ## Next

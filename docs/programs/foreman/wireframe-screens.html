@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman wireframe: five screens and Settings</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f2f2;--card:#fff;--line:#999;--fill:#ddd;--ink:#222;--dim:#666}
+@media(prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--line:#666;--fill:#383838;--ink:#eee;--dim:#aaa}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer;min-height:34px}
+button.on,button.main{background:var(--fill);font-weight:600}
+header{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header input{flex:1;min-width:160px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:6px 10px}
+.shell{display:grid;grid-template-columns:170px minmax(0,1fr)}
+nav{display:grid;gap:4px;align-content:start;padding:14px}
+nav button{text-align:left;display:flex;justify-content:space-between}
+main{padding:16px;display:grid;gap:12px;align-content:start;max-width:980px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 6px}
+p{margin:0;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.line{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--fill)}
+.line small{display:block;color:var(--dim)}
+.tag{font-size:12px;background:var(--fill);border-radius:99px;padding:1px 8px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.note{border-left:3px solid var(--line);padding-left:10px}
+.modal{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px}
+.box{width:min(720px,100%);height:min(460px,100%);background:var(--card);border:1px solid var(--line);border-radius:14px;display:grid;grid-template:auto 1fr/160px 1fr;overflow:hidden}
+.box header{grid-column:1/-1;justify-content:space-between}
+.box .side{display:grid;gap:4px;align-content:start;padding:10px;border-right:1px solid var(--line)}
+.box .body{padding:12px;overflow:auto}
+@media(max-width:700px){.shell{grid-template-columns:1fr}nav{display:flex;flex-wrap:wrap}.box{grid-template-columns:110px 1fr}}
+</style>
+</head>
+<body>
+<header><b>Foreman</b><input aria-label="Go to" placeholder="Go to a screen, project or instruction (Ctrl K)"><button id="gear">⚙ Settings</button></header>
+<div class="shell"><nav id="nav"></nav><main id="main"></main></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Settings" hidden><div class="box">
+<header><b>Settings</b><button id="close">Close ✕</button></header><div class="side" id="tabs"></div><div class="body" id="body"></div></div></div>
+<script>
+const $=i=>document.getElementById(i);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const add=(p,...k)=>{p.append(...k);return p};
+const btn=(x,f,c)=>{const b=el('button',c,x);b.type='button';if(f)b.onclick=f;return b};
+const tag=x=>el('span','tag',x);
+const line=(t,s,...x)=>add(el('div','line'),add(el('div'),el('b','',t),el('small','',s)),add(el('div','row'),...x));
+const card=(t,...k)=>add(el('section','card'),el('h2','',t),...k);
+const head=(t,s)=>[el('h1','',t),el('p','',s)];
+const states=(a,b,c)=>card('States (for review)',line('Loading',a),line('Empty',b),line('Error',c));
+const chips=(items,key,then)=>add(el('div','row'),...items.map(i=>btn(i,()=>{F[key]=i;(then||draw)()},F[key]===i?'on':'')));
+const F={tab:'Today',proj:null,pf:'Active 14 days',drive:'All drives',stack:'All stacks',ib:'All',inf:'All',set:'Folders'};
+const P=[['shop-backend','bay','Frappe',['2 changed','1 not pushed'],'waits','today'],['billing-app','Extreme','Frappe',['1 worktree'],'clean','2 days ago'],['website','bay','Next.js',['5 changed'],'unsaved','5 days ago'],['voigen','Extreme','Rust',[],'','12 days ago'],['old-pos','Internal','Other',[],'quiet','90 days ago']];
+const go=t=>{F.tab=t;F.proj=null;draw()};
+const V={
+Today:m=>add(m,...head('Today','What waits for you and what is broken. Nothing else.'),
+ add(el('div','two'),card('Waits for you',line('2 approvals','kit-app, tonaldepth',btn('Open Inbox',()=>go('Inbox'),'main')),line('3 open questions','shop-backend',btn('Look',()=>go('Inbox')))),
+ card('Needs attention',line('1 failed gate','shop-backend, today 15:40',btn('Open',()=>{F.tab='Projects';F.proj=P[0];draw()})),line('2 folders not there','Drive not plugged in',btn('Folders',()=>open_('Folders'))))),
+ card('Carry on',line('shop-backend','Last session: coupons module',btn('Open',()=>{F.tab='Projects';F.proj=P[0];draw()}))),
+ states('Each card shows "Reading…" until its numbers arrive.','"Nothing waits for you."','A card that cannot load says why, with Retry.')),
+Inbox:m=>{add(m,...head('Inbox','Everything that waits for your yes. Nothing changes until you accept.'),chips(['All','Approvals','Questions','Ideas','Lessons','Fixes'],'ib'));
+ const c=el('section','card'),all=[['Approvals','Approve wireframe: kit-app shell','kit-app','Review'],['Questions','Which drive holds the bench?','shop-backend','Answer'],['Ideas','Run tests for the changed module only','mithtech-kit','Accept'],['Lessons','FG03 becomes a path rule','all projects','Accept'],['Fixes','2 repeats of a kit rule','2 memories','Preview']];
+ all.filter(i=>F.ib==='All'||i[0]===F.ib).forEach(i=>c.append(line(i[1],i[0]+' · '+i[2],btn(i[3],null,'main'),btn('Not now'))));
+ add(m,c,add(el('div','row'),btn('Do all of this kind (preview first)')),states('"Reading…"','"Nothing waits for you here."','An item changed since you opened it is refused: "Look again."'))},
+Projects:m=>{if(F.proj)return page(m,F.proj);
+ add(m,...head('Projects','344 projects in your coding folders.'),
+ chips(['Active 14 days','Pinned','Waits for me','Unsaved or unpushed','Needs cleanup','All'],'pf'),
+ chips(['All drives','Internal','bay','Extreme'],'drive'),chips(['All stacks','Frappe','Next.js','Rust','Other'],'stack'));
+ const ok=p=>(F.drive==='All drives'||p[1]===F.drive)&&(F.stack==='All stacks'||p[2]===F.stack)&&({'Active 14 days':p[4]!=='quiet',Pinned:p[0]==='shop-backend','Waits for me':p[4]==='waits','Unsaved or unpushed':/changed|pushed/.test(p[3].join()),'Needs cleanup':p[4]==='clean',All:true})[F.pf];
+ const c=el('section','card'),l=P.filter(ok);l.forEach(p=>c.append(line(p[0],`${p[2]} · ${p[1]} · ${p[5]}`,...p[3].map(tag),btn('Pin'),btn('Hide'),btn('Open',()=>{F.proj=p;draw()},'main'))));
+ if(!l.length)c.append(el('p','','No project matches. Choose "All".'));
+ add(m,c,states('"Reading 344 projects…" with a count.','"No project yet." with Add folders and Scan.','A project that cannot be read says why; the rest show.'))},
+Instructions:m=>{add(m,...head('Instructions','Rules, lessons, skills, memories and hooks.'),chips(['All','Has a problem','Changed this week','Kit','This computer','Projects'],'inf'),
+ card('Read at every session start',line('About 2,750 tokens','Global rules · coding folder · your own · output style',btn('Open'))),
+ card('List',line('E06 Run targeted tests as you work…','Rule · kit',btn('Open')),line('shop-backend/CLAUDE.md','Project file',tag('Too long'),btn('Open'))),
+ states('"Reading your files…"','"Nothing matches."','A file changed outside: "Press Refresh."'))},
+Numbers:m=>add(m,...head('Numbers','Time, tokens, cost, test runs and guard blocks. One screen.'),chips(['All'],'inf',draw),
+ add(el('div','two'),card('Time by kind of run',line('Frappe migrate','14.0 hours, 3 failed')),card('Tokens and cost',line('Last 30 days','1.4M written')),card('Last test runs',line('Gate: mithtech-kit','Passed, 38 s')),card('What the guard stopped',line('Reading a secret file','51 blocked'))),
+ states('"Reading new session records…"','"No sessions in this period."','"2 records could not be read."'))
+};
+function page(m,p){add(m,add(el('div','row'),btn('‹ Projects',()=>{F.proj=null;draw()}),el('h1','',p[0]),tag(p[2]),tag(p[1])),
+ add(el('div','two'),card('Status',line('Now','Coupons module built'),line('Next','Owner approves the wireframe')),
+ card('Branch and work',line('main',p[3].join(', ')||'clean'),line('Gate','Passed today',btn('Run'))),
+ card('Recent sessions',line('Coupons module','today',btn('Open folder'))),
+ card('What Claude reads here',line('2,900 tokens at start','6 files',btn('Show'))),
+ card('Clean up',line('2 merged branches, 3 old files','Preview before anything is removed',btn('Preview')))),
+ states('"Reading this project…"','"No STATUS.md yet."','"Folder not there (drive not plugged in)."'))}
+const S={
+Folders:b=>add(b,line('~/Coding','12 projects',btn('Remove')),line('/Volumes/bay/Coding','149 projects',btn('Remove')),add(el('div','row'),btn('Add coding folders'),btn('Scan this computer',null,'main')),line('Add new projects by itself','Once a day, after a scan',btn('On',null,'on'))),
+'AI and models':b=>add(b,line('Model and effort per kind of work','As on today\'s screen',btn('Change')),line('MiniMax','Creative work',btn('On',null,'on'))),
+Tools:b=>add(b,line('Developer tools','8 installed, 1 missing',btn('Install')),line('Outside skills, plugins, MCP servers','Remove with a copy kept',btn('Review'))),
+App:b=>add(b,el('p','note','Only in the desktop app. In a browser these rows are not shown.'),line('Tray icon','Counts what waits',btn('On',null,'on')),line('Version 3.0.0','Signed updates',btn('Check for updates')),line('Log','For problems',btn('Show'))),
+Upkeep:b=>add(b,line('Check the kit','Version, hooks, skills',btn('Run')),line('Remove the old kit','Lists first, then asks',btn('Show list'))),
+Help:b=>add(b,line('Workflow','How work goes from idea to push',btn('Open')),line('Who can use Settings','The user of this computer. No accounts.'),line('Save','Each change saves at once; a failed save says why and keeps the old value.'))
+};
+function draw(){
+ $('nav').replaceChildren(...['Today','Inbox','Projects','Instructions','Numbers'].map(t=>add(btn('',()=>go(t),F.tab===t?'on':''),el('span','',t),el('span','',t==='Inbox'?'5':''))));
+ const m=$('main');m.replaceChildren();V[F.tab](m);
+}
+function sheet(){$('tabs').replaceChildren(...Object.keys(S).map(k=>btn(k,()=>{F.set=k;sheet()},F.set===k?'on':'')));const b=$('body');b.replaceChildren();S[F.set](b)}
+function open_(k){F.set=k;sheet();$('modal').hidden=false;$('close').focus()}
+$('gear').onclick=()=>open_(F.set);
+$('close').onclick=()=>{$('modal').hidden=true;$('gear').focus()};
+addEventListener('keydown',e=>{if(e.key==='Escape')$('modal').hidden=true});
+draw();
+</script>
+</body>
+</html>
