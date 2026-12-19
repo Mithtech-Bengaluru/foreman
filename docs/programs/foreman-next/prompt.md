@@ -49,3 +49,4 @@ Start a Claude Code session in this repo and paste:
 - A coverage table per agent: which rules each one enforces, which it only reads, which it cannot follow.
 - Where an agent has no hooks, use stand-ins: git hooks, the gate, permission configs or a command wrapper.
 - This is a program of its own: plan it separately after units 1 to 3.
+- Decision note, not approved: `docs/programs/foreman-next/multi-agent-harness.md` (options: rule generators, thin driver, own runtime). The owner decides before any of it is built.
