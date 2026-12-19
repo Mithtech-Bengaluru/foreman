@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.2
+- The route guard gives every new session at least Sonnet, unless its route is `light` or `intake`. A coordinator could set Haiku for a task that later grew (a tidy became Rust and guard changes); the guard now raises it.
+- The guard also reads the calling session's effort from its transcript. A routed, floored or set effort above it is blocked, because the Claude app lowers it without a word; a default effort is capped and the log says so.
+- The block message says to raise the calling session with `set_session_model` and `set_session_effort` (`self`); the app asks the user.
+- Checked live: the guard's fill reaches the started session (2026-12-19: filled Sonnet/high, ran Sonnet/high).
+
 ## 3.0.1
 - Fix: the route guard no longer guesses a session's model from words in its brief. A brief with "status", "docs" or "cleanup" started sessions on Haiku. A session with no route now gets Sonnet with medium effort; subagents still match their work words.
 - The route guard reads the calling session's model from its transcript. The Claude app starts a session at most on the caller's model and ignores a higher one without a word, so the guard now blocks a routed or set model above the caller's and says to switch with `/model`. A start with no route is capped at the caller's model.

@@ -402,17 +402,26 @@ t('hook allows an Agent fork (it inherits)', rg('Agent', { subagent_type: 'fork'
 t('hook ignores other tools', hook('route-guard.mjs', { tool_name: 'Bash', tool_input: { command: 'ls' } }).code === 0);
 // the caller's model: the Claude app starts a session at most on it, so a higher start must not pass quietly
 {
-  const tr = (name, ...models) => { const p = path.join(tmp, `caller-${name}.jsonl`); fs.writeFileSync(p, ['{"type":"user","message":{"content":"x"}}', ...models.map((m) => JSON.stringify({ type: 'assistant', message: { model: m } })), ''].join('\n')); return p; };
+  const tr = (name, ...models) => { const p = path.join(tmp, `caller-${name}.jsonl`); fs.writeFileSync(p, ['{"type":"user","message":{"content":"x"}}', ...models.map((m) => { const [model, effort] = m.split('/'); return JSON.stringify({ type: 'assistant', message: { model }, ...(effort ? { effort } : {}) }); }), ''].join('\n')); return p; };
   const sonnet = tr('sonnet', 'claude-opus-5-5', 'claude-sonnet-5-5'), opus = tr('opus', 'claude-opus-5-5'), haiku = tr('haiku', 'claude-haiku-5-5'), synth = tr('synth', 'claude-sonnet-5-5', '<synthetic>');
   const big = path.join(tmp, 'caller-big.jsonl'); fs.writeFileSync(big, `${'{"type":"assistant","message":{"model":"claude-haiku-5-5"}}\n'.repeat(12000)}{"type":"assistant","message":{"model":"claude-opus-5-5"}}\n`);
   const from = (transcript_path, extra, tool_name = SS) => hook('route-guard.mjs', { tool_name, transcript_path, cwd: rrepo, tool_input: tool_name === SS ? { initiation: 'user_asked', title: 'Unit u1', context: 'fresh', background: 'x'.repeat(90), ...extra } : extra });
   const up = from(sonnet, { prompt: 'Route: critical\nBuild the ledger.' });
-  t('hook blocks a routed start above the caller model', up.code === 2 && /above this session's model \(sonnet\)/.test(up.err) && /\/model opus/.test(up.err), up.err + up.out);
+  t('hook blocks a routed start above the caller model', up.code === 2 && /above this session's setting \(sonnet\//.test(up.err) && /set_session_model/.test(up.err), up.err + up.out);
   t('hook blocks a set model above the caller model', from(sonnet, { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 2);
   t('hook allows a set model equal to the caller model', from(opus, { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 0);
   t('hook allows a routed start below the caller model', from(opus, { prompt: 'Route: feature', model: 'claude-sonnet-5-5', effort: 'medium' }).code === 0);
   { const f = filled(from(sonnet, { prompt: 'Add a status page to Foreman' })); t('hook fills a start with no route as sonnet/medium', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium', JSON.stringify(f)); }
-  { const r = from(haiku, { prompt: 'Add a status page to Foreman' }), f = filled(r); t('hook caps a default start at the caller model', f?.model === 'claude-haiku-5-5' && /capped/.test(r.out), r.out + r.err); }
+  t('hook blocks a default start from a Haiku caller (a session needs Sonnet)', from(haiku, { prompt: 'Add a status page to Foreman' }).code === 2);
+  t('hook allows a Haiku caller to start a light route', from(haiku, { prompt: 'Route: light\nRefresh the index.', model: 'claude-haiku-5-5', effort: 'low' }).code === 0);
+  const opusMed = tr('opus-medium', 'claude-opus-5-5/medium'), opusLow = tr('opus-low', 'claude-opus-5-5/low'), opusHigh = tr('opus-high', 'claude-opus-5-5/high');
+  { const r = from(opusMed, { prompt: 'Tidy the worktrees.', model: 'claude-haiku-5-5', effort: 'medium' }), f = filled(r); t('hook raises a session set to Haiku with no small route to Sonnet', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium' && /raised to sonnet/.test(r.out), r.out + r.err); }
+  { const f = filled(ses({ prompt: 'Finish the tidy.', model: 'claude-haiku-5-5', effort: 'medium' })); t('hook raises Haiku to Sonnet with no transcript too', f?.model === 'claude-sonnet-5-5', JSON.stringify(f)); }
+  t('hook allows a light route on Haiku', from(opusMed, { prompt: 'Route: light', model: 'claude-haiku-5-5', effort: 'low' }).code === 0 && !from(opusMed, { prompt: 'Route: light', model: 'claude-haiku-5-5', effort: 'low' }).out);
+  { const r = from(opusMed, { prompt: 'Route: feature-hard\nFix it.' }); t('hook blocks a routed effort above the caller effort', r.code === 2 && /above this session's setting \(opus\/medium\)/.test(r.err), r.err + r.out); }
+  t('hook blocks a set effort above the caller effort', from(opusMed, { prompt: 'do it', model: 'claude-sonnet-5-5', effort: 'high' }).code === 2);
+  { const r = from(opusLow, { prompt: 'Add a status page' }), f = filled(r); t('hook caps a default effort at the caller effort', f?.model === 'claude-sonnet-5-5' && f?.effort === 'low' && /effort capped/.test(r.out), r.out + r.err); }
+  t('hook allows a set effort equal to the caller effort', from(opusHigh, { prompt: 'do it', model: 'claude-sonnet-5-5', effort: 'high' }).code === 0);
   t('hook blocks a floor above the caller model', from(haiku, { prompt: 'Pay run.\nFloor: money' }).code === 2);
   t('hook skips a synthetic entry when it reads the caller model', from(synth, { prompt: 'Route: critical' }).code === 2);
   t('hook reads the caller model from the end of a large transcript', from(big, { prompt: 'Route: critical' }).code === 0);

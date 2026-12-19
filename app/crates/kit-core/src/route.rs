@@ -175,10 +175,10 @@ impl Router {
         self.to_alias(model).is_some_and(|a| self.remap(&a) == alias && effort == effort_expected)
     }
 }
-/// The model of the session that makes the call: the newest assistant entry in the last 512 KiB of its transcript.
-/// The Claude app starts a session at most on the caller's model and ignores a higher one without a word.
+/// The setting of the session that makes the call: the newest assistant entry in the last 512 KiB of its transcript.
+/// The Claude app starts a session at most at the caller's model and effort, and lowers a higher one without a word.
 const TAIL: u64 = 524288;
-fn caller_alias(rt: &Router, file: Option<&Value>) -> Option<String> {
+fn caller_of(rt: &Router, file: Option<&Value>) -> Option<(String, Option<String>)> {
     use std::io::{Read, Seek, SeekFrom};
     let file = file.and_then(Value::as_str).filter(|f| !f.is_empty())?;
     let mut f = std::fs::File::open(file).ok()?;
@@ -189,10 +189,9 @@ fn caller_alias(rt: &Router, file: Option<&Value>) -> Option<String> {
     f.take(n).read_to_end(&mut buf).ok()?;
     let mut text = String::from_utf8_lossy(&buf).into_owned();
     if n < size {
-        text = match text.find('\n') {
-            Some(i) => text[i + 1..].to_string(),
-            None => text,
-        };
+        if let Some(i) = text.find('\n') {
+            text = text[i + 1..].to_string();
+        }
     }
     for l in text.split('\n').rev() {
         let Ok(o) = serde_json::from_str::<Value>(l) else { continue };
@@ -200,7 +199,8 @@ fn caller_alias(rt: &Router, file: Option<&Value>) -> Option<String> {
             continue;
         }
         if let Some(a) = o.get("message").and_then(|m| m.get("model")).and_then(Value::as_str).and_then(|m| rt.to_alias(m)) {
-            return Some(a);
+            let effort = o.get("effort").and_then(Value::as_str).filter(|e| has_str(rt.efforts(), e)).map(String::from);
+            return Some((a, effort));
         }
     }
     None
@@ -406,75 +406,90 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
         if inherit && Re::new(r"Reason:\s*\S", "i").test(&text) && !set("model") && !set("effort") {
             return pass("inherit", "inherit", "Route: inherit");
         }
-        let caller = caller_alias(&rt, input.get("transcript_path"));
-        let above = |a: &str| caller.as_deref().is_some_and(|c| mod_rank(&rt.remap(a)) > mod_rank(c));
-        let too_high = |a: &str, model: &str, effort: &str| -> Res<Output> {
-            let (t, c) = (rt.remap(a), caller.clone().unwrap_or_default());
+        let caller = caller_of(&rt, input.get("transcript_path"));
+        let er = |e: &str| rt.eff_rank(e);
+        let too_high = |alias: &str, model: &str, effort: &str| -> Res<Output> {
+            let (ca, ce) = caller.clone().unwrap_or_default();
             block(
-                format!("{t} is above this session's model ({c}): the Claude app would start it on {c}"),
+                format!(
+                    "{}/{effort} is above this session's setting ({ca}/{}): the Claude app would start it lower",
+                    rt.remap(alias),
+                    ce.unwrap_or_else(|| "effort unknown".into())
+                ),
                 model,
                 effort,
-                &format!("A coordinator runs on the highest model its sessions need. Ask the user to switch this session with /model {t}, then start it again.\n"),
+                "A coordinator runs on the highest model and effort its sessions need. Raise this session first (set_session_model and set_session_effort with session_id \"self\", or /model; the app asks the user), then start it again.\n",
             )
         };
-        if !set("model") || !set("effort") {
-            // keep what the call set; take the rest from the route, raised to any named floor
-            let s = suggestion()?;
-            let mut model = if set("model") { ti_model.clone() } else { s.model.clone() };
-            let mut effort = if set("effort") { ti_effort.clone() } else { s.effort.clone() };
-            let Some(a0) = rt.to_alias(&model) else {
-                return block(format!("unknown model \"{model}\""), &model, &effort, "");
-            };
-            if !has_str(rt.efforts(), &effort) {
-                return block(format!("unknown effort \"{effort}\""), &model, &effort, "");
-            }
-            if !rt.below_floors(&a0, &effort, &floors).is_empty() {
-                let up = rt.resolve(&format!("{a0}/{effort}"), &floors)?;
-                model = if set("model") && up.alias == a0 { ti_model.clone() } else { up.model };
-                effort = up.effort;
-            }
-            let mut capped = String::new();
-            let a1 = rt.to_alias(&model).unwrap_or_default();
-            if above(&a1) {
-                // only the default may drop to the caller's model; a route, a floor or a set model is a need
-                if set("model") || (route_val.is_some() && !inherit) || !floors.is_empty() {
-                    return too_high(&a1, &model, &effort);
-                }
-                let c = caller.clone().unwrap_or_default();
-                model = rt.id_of(&c);
-                capped = format!(" (capped at this session's model, {c})");
-            }
-            let m = if set("model") { String::new() } else { format!("model {model}") };
-            let and = if !set("model") && !set("effort") { " and " } else { "" };
-            let e = if set("effort") { String::new() } else { format!("effort {effort}") };
-            let why = format!("filled {m}{and}{e} from {}{capped}", from(&s));
-            return fill(vec![("model", model), ("effort", effort)], why);
-        }
-        let Some(alias) = rt.to_alias(&ti_model) else {
-            return block(format!("unknown model \"{ti_model}\""), &ti_model, &ti_effort, "");
+        // keep what the call set; take the rest from the route (no route: sonnet/medium), raised to any named floor
+        let s = if set("model") && set("effort") { None } else { Some(suggestion()?) };
+        let mut model = if set("model") { ti_model.clone() } else { s.as_ref().map(|x| x.model.clone()).unwrap_or_default() };
+        let mut effort = if set("effort") { ti_effort.clone() } else { s.as_ref().map(|x| x.effort.clone()).unwrap_or_default() };
+        let Some(a0) = rt.to_alias(&model) else {
+            return block(format!("unknown model \"{model}\""), &model, &effort, "");
         };
-        if !has_str(rt.efforts(), &ti_effort) {
-            return block(format!("unknown effort \"{ti_effort}\""), &ti_model, &ti_effort, "");
+        if !has_str(rt.efforts(), &effort) {
+            return block(format!("unknown effort \"{effort}\""), &model, &effort, "");
         }
-        let low = rt.below_floors(&alias, &ti_effort, &floors);
-        if !low.is_empty() {
-            return block(format!("{alias}/{ti_effort} is below the {} floor", low.join(", ")), &ti_model, &ti_effort, "");
+        if s.is_none() {
+            let low = rt.below_floors(&a0, &effort, &floors);
+            if !low.is_empty() {
+                return block(format!("{a0}/{effort} is below the {} floor", low.join(", ")), &model, &effort, "");
+            }
+            if let Some(x) = &expected {
+                if !rt.matches(&x.alias, &x.effort, &model, &effort) {
+                    return block(
+                        format!("call {a0}/{effort} does not match route \"{route_name}\" ({}/{})", x.alias, x.effort),
+                        &model,
+                        &effort,
+                        "",
+                    );
+                }
+            }
+        } else if !rt.below_floors(&a0, &effort, &floors).is_empty() {
+            let up = rt.resolve(&format!("{a0}/{effort}"), &floors)?;
+            model = if set("model") && up.alias == a0 { ti_model.clone() } else { up.model };
+            effort = up.effort;
         }
-        if let Some(x) = &expected {
-            if !rt.matches(&x.alias, &x.effort, &ti_model, &ti_effort) {
-                return block(
-                    format!("call {alias}/{ti_effort} does not match route \"{route_name}\" ({}/{})", x.alias, x.effort),
-                    &ti_model,
-                    &ti_effort,
-                    "",
-                );
+        let mut notes: Vec<String> = Vec::new();
+        let mut alias = rt.to_alias(&model).unwrap_or_default();
+        // a session does real work: at least Sonnet, unless its route is a small helper route (light, intake)
+        if rt.remap(&alias) == "haiku" && expected.as_ref().map(|x| x.alias.as_str()) != Some("haiku") {
+            alias = "sonnet".into();
+            model = rt.id_of(&alias);
+            notes.push("raised to sonnet: a session needs at least Sonnet unless its route is light or intake".into());
+        }
+        if let Some((ca, ce)) = &caller {
+            if mod_rank(&rt.remap(&alias)) > mod_rank(ca) {
+                return too_high(&alias, &model, &effort);
+            }
+            if let Some(ce) = ce.as_deref().filter(|ce| er(&effort) > er(ce)) {
+                // only a default effort may drop to the caller's; a set effort, a route or a floor is a need
+                if set("effort") || (route_val.is_some() && !inherit) || !floors.is_empty() {
+                    return too_high(&alias, &model, &effort);
+                }
+                effort = ce.to_string();
+                notes.push(format!("effort capped at this session's effort, {ce}"));
             }
         }
-        if above(&alias) {
-            return too_high(&alias, &ti_model, &ti_effort);
+        if s.is_none() && notes.is_empty() {
+            let why = if expected.is_some() { format!("matches route \"{route_name}\"") } else { "valid model and effort".into() };
+            return pass(&model, &effort, &why);
         }
-        let why = if expected.is_some() { format!("matches route \"{route_name}\"") } else { "valid model and effort".into() };
-        return pass(&ti_model, &ti_effort, &why);
+        let got = [
+            if set("model") { String::new() } else { format!("model {model}") },
+            if set("effort") { String::new() } else { format!("effort {effort}") },
+        ]
+        .into_iter()
+        .filter(|x| !x.is_empty())
+        .collect::<Vec<_>>()
+        .join(" and ");
+        let head = match &s {
+            Some(x) if !got.is_empty() => format!("filled {got} from {}", from(x)),
+            _ => "checked the call".to_string(),
+        };
+        let tail: String = notes.iter().map(|n| format!("; {n}")).collect();
+        return fill(vec![("model", model), ("effort", effort)], format!("{head}{tail}"));
     }
 
     // Agent / Task. This tool cannot set effort: kit agents carry it in their frontmatter.

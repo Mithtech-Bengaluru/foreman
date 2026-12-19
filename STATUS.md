@@ -2,7 +2,7 @@
 
 ## Now
 - 3.0.0 (rename to Foreman, `clean-install.mjs`) is on `main` and pushed to Forgejo (f4fc069..5fb63c5, gate 497/497), with the doctor test-timeout fix in 5fb63c5. Installed on the Mac that ran the kit-app work (2026-12-17). Windows and Linux are untested. The kit-app branches and worktrees were removed on 2026-12-17 after merge.
-- 3.0.1 (route guard fix, 2026-12-19): a session with no route gets Sonnet/medium instead of a keyword guess; a start above the caller's model is blocked, because the Claude app quietly runs it on the caller's model. Gate 510/510, parity 471 cases. Not installed or pushed yet; the hook needs `install.mjs` to rebuild on each computer.
+- 3.0.2 (route guard, 2026-12-19): a session with no route gets Sonnet/medium; every session gets at least Sonnet unless its route is light or intake; a start that needs more than the caller's model or effort is blocked, because the Claude app quietly starts it lower. The fill is checked live. 3.0.1 is pushed and installed on this Mac; other computers need `install.mjs` to rebuild the hook.
 - Wireframe `docs/programs/foreman/wireframe-screens.html` (five screens and Settings) is committed; not yet approved for building.
 - 2.6.0 is on Forgejo and the public GitHub repo, and installed on the MacBook Air (2026-12-15). The Mac mini runs 2.6.1 (checked 2026-12-15).
 
@@ -18,7 +18,7 @@
 - Owner: 2.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
 - Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md. Needs a yes per repo.
 - Guard: `echo '…git push --force…' | xargs echo` is blocked though harmless. A package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
-- Not verified live: route guard's `updatedInput` fill, `worker.mjs` on Windows, a real pause across coordinators.
+- Not verified live: `worker.mjs` on Windows, a real pause across coordinators.
 - Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
 - Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
 - Owner: 88 links inside projects still point to the Mac mini's drive (frappe16 63, Polemarch_app 21, 000-marketing 4). Change nothing until the owner says whether the frappe16 bench runs on this Mac. Idea: show broken links in Foreman Work or Clean up.
