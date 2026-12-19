@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.1
+- Fix: the route guard no longer guesses a session's model from words in its brief. A brief with "status", "docs" or "cleanup" started sessions on Haiku. A session with no route now gets Sonnet with medium effort; subagents still match their work words.
+- The route guard reads the calling session's model from its transcript. The Claude app starts a session at most on the caller's model and ignores a higher one without a word, so the guard now blocks a routed or set model above the caller's and says to switch with `/model`. A start with no route is capped at the caller's model.
+- Orchestrate: the coordinator runs on the highest model any of its sessions needs.
+
 ## 3.0.0
 - Desktop app Foreman (Tauri 2) for macOS, Windows and Linux: first run, tray, signed updates. Builds: `.dmg` (arm64, x64), `.AppImage`, `.deb`; Windows untested.
 - The app's first run can remove an old kit (list first, a copy kept) and install Foreman; a stop shows its reason and Check again.

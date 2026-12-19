@@ -400,6 +400,26 @@ t('hook allows a kit agent', rg('Agent', { subagent_type: 'foreman:worker', prom
 t('hook blocks an Agent set below a floor', rg('Agent', { subagent_type: 'general-purpose', prompt: 'Floor: money', model: 'haiku', effort: 'low' }).code === 2);
 t('hook allows an Agent fork (it inherits)', rg('Agent', { subagent_type: 'fork', prompt: 'x' }).code === 0);
 t('hook ignores other tools', hook('route-guard.mjs', { tool_name: 'Bash', tool_input: { command: 'ls' } }).code === 0);
+// the caller's model: the Claude app starts a session at most on it, so a higher start must not pass quietly
+{
+  const tr = (name, ...models) => { const p = path.join(tmp, `caller-${name}.jsonl`); fs.writeFileSync(p, ['{"type":"user","message":{"content":"x"}}', ...models.map((m) => JSON.stringify({ type: 'assistant', message: { model: m } })), ''].join('\n')); return p; };
+  const sonnet = tr('sonnet', 'claude-opus-5-5', 'claude-sonnet-5-5'), opus = tr('opus', 'claude-opus-5-5'), haiku = tr('haiku', 'claude-haiku-5-5'), synth = tr('synth', 'claude-sonnet-5-5', '<synthetic>');
+  const big = path.join(tmp, 'caller-big.jsonl'); fs.writeFileSync(big, `${'{"type":"assistant","message":{"model":"claude-haiku-5-5"}}\n'.repeat(12000)}{"type":"assistant","message":{"model":"claude-opus-5-5"}}\n`);
+  const from = (transcript_path, extra, tool_name = SS) => hook('route-guard.mjs', { tool_name, transcript_path, cwd: rrepo, tool_input: tool_name === SS ? { initiation: 'user_asked', title: 'Unit u1', context: 'fresh', background: 'x'.repeat(90), ...extra } : extra });
+  const up = from(sonnet, { prompt: 'Route: critical\nBuild the ledger.' });
+  t('hook blocks a routed start above the caller model', up.code === 2 && /above this session's model \(sonnet\)/.test(up.err) && /\/model opus/.test(up.err), up.err + up.out);
+  t('hook blocks a set model above the caller model', from(sonnet, { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 2);
+  t('hook allows a set model equal to the caller model', from(opus, { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 0);
+  t('hook allows a routed start below the caller model', from(opus, { prompt: 'Route: feature', model: 'claude-sonnet-5-5', effort: 'medium' }).code === 0);
+  { const f = filled(from(sonnet, { prompt: 'Add a status page to Foreman' })); t('hook fills a start with no route as sonnet/medium', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium', JSON.stringify(f)); }
+  { const r = from(haiku, { prompt: 'Add a status page to Foreman' }), f = filled(r); t('hook caps a default start at the caller model', f?.model === 'claude-haiku-5-5' && /capped/.test(r.out), r.out + r.err); }
+  t('hook blocks a floor above the caller model', from(haiku, { prompt: 'Pay run.\nFloor: money' }).code === 2);
+  t('hook skips a synthetic entry when it reads the caller model', from(synth, { prompt: 'Route: critical' }).code === 2);
+  t('hook reads the caller model from the end of a large transcript', from(big, { prompt: 'Route: critical' }).code === 0);
+  t('hook skips the caller check when the transcript is missing', from(path.join(tmp, 'no-such.jsonl'), { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 0);
+  t('hook leaves Agent calls to the Agent rules', from(sonnet, { subagent_type: 'general-purpose', prompt: 'x', model: 'opus' }, 'Agent').code === 0);
+  { const f = filled(ses({ prompt: 'Add a status page to Foreman' })); t('hook no longer guesses a session route from work words', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium', JSON.stringify(f)); }
+}
 t('hook fails open on bad input', (() => { const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'route-guard.mjs')], { input: '{not json', env, encoding: 'utf8' }); return r.status === 0; })());
 t('hook logs its decisions', /FILL: filled/.test(fs.readFileSync(path.join(rrepo, '.claude', 'tasks', 'p', 'routing.log'), 'utf8') + fs.readFileSync(path.join(rrepo, '.claude', 'routing.log'), 'utf8')));
 const wall = (args, input) => { const a = process.hrtime.bigint(); spawnSync(process.execPath, args, { input, env }); return Number(process.hrtime.bigint() - a) / 1e6; };

@@ -2,6 +2,7 @@
 
 ## Now
 - 3.0.0 (rename to Foreman, `clean-install.mjs`) is on `main` and pushed to Forgejo (f4fc069..5fb63c5, gate 497/497), with the doctor test-timeout fix in 5fb63c5. Installed on the Mac that ran the kit-app work (2026-12-17). Windows and Linux are untested. The kit-app branches and worktrees were removed on 2026-12-17 after merge.
+- 3.0.1 (route guard fix, 2026-12-19): a session with no route gets Sonnet/medium instead of a keyword guess; a start above the caller's model is blocked, because the Claude app quietly runs it on the caller's model. Gate 510/510, parity 471 cases. Not installed or pushed yet; the hook needs `install.mjs` to rebuild on each computer.
 - Wireframe `docs/programs/foreman/wireframe-screens.html` (five screens and Settings) is committed; not yet approved for building.
 - 2.6.0 is on Forgejo and the public GitHub repo, and installed on the MacBook Air (2026-12-15). The Mac mini runs 2.6.1 (checked 2026-12-15).
 

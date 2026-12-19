@@ -1,15 +1,42 @@
 #!/usr/bin/env node
 // PreToolUse routing guard for start_session and Agent (Task).
 // Fills in a missing model or effort from the routing table (PreToolUse updatedInput; the whole input is
-// passed back with the new fields). Blocks only a call that sets a value below a named floor, an unknown
-// model or effort, or a Route: line the call contradicts. A fork inherits its parent's setting and is allowed.
+// passed back with the new fields). A session with no route gets sonnet/medium. Blocks only a call that sets a
+// value below a named floor, an unknown model or effort, a Route: line the call contradicts, or a session start
+// above the caller's own model (the Claude app would quietly run it on the caller's). A fork inherits and is allowed.
 // Exit 2 + stderr blocks the call in every permission mode. Any internal error fails open (exit 0).
 // The prompt or brief names its route and floor with lines:  Route: <route-id | model/effort | inherit>
 //                                                           Floor: money|permissions|production|contracts
 //                                                           Program: <slug>
+import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, readStdin, readText } from '../lib/common.mjs';
-import { loadRouting, resolve, matches, toAlias, belowFloors, floorIds, pickRoute, agentRoute, logRoute } from '../lib/route.mjs';
+import { loadRouting, resolve, matches, toAlias, belowFloors, floorIds, pickRoute, agentRoute, logRoute, remapAlias, idOf, MODEL_ORDER } from '../lib/route.mjs';
+
+// The model of the session that makes the call: the newest assistant entry in the last 512 KiB of its transcript.
+// The Claude app starts a session at most on the caller's model and ignores a higher one without a word.
+const TAIL = 524288;
+function callerAlias(routing, file) {
+  if (typeof file !== 'string' || !file) return null;
+  let text;
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const size = fs.fstatSync(fd).size, n = Math.min(size, TAIL), buf = Buffer.alloc(n);
+      fs.readSync(fd, buf, 0, n, size - n);
+      text = buf.toString('utf8');
+      if (n < size) text = text.slice(text.indexOf('\n') + 1);
+    } finally { fs.closeSync(fd); }
+  } catch { return null; }
+  const lines = text.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let o; try { o = JSON.parse(lines[i]); } catch { continue; }
+    const m = o && typeof o === 'object' && o.type === 'assistant' ? o.message?.model : null;
+    const a = typeof m === 'string' ? toAlias(routing, m) : null;
+    if (a) return a;
+  }
+  return null;
+}
 
 const line = (text, key) => (text.match(new RegExp(`^[\\s>*-]*${key}:[ \\t]*([^\\n|]+)`, 'im')) || [])[1]?.trim();
 
@@ -39,7 +66,8 @@ function run() {
   const log = (verdict, model, effort, why) => logRoute({ cwd, program, label, model: model || '-', effort: effort || '-', reason: `${verdict}: ${why}` });
   const suggestion = () => {
     if (expected) return expected;
-    const pick = routeVal && !inherit && !routeErr ? routeVal : `describe:${ti.title || ''} ${(ti.prompt || ti.description || '').slice(0, 300)}`;
+    // a session with no route gets sonnet/medium; only a subagent is matched by its work words
+    const pick = routeVal && !inherit && !routeErr ? routeVal : kind === 'session' ? 'sonnet/medium' : `describe:${ti.title || ''} ${(ti.prompt || ti.description || '').slice(0, 300)}`;
     return resolve(pick, { floors, routing });
   };
   const block = (why, model, effort, extra = '') => {
@@ -67,6 +95,10 @@ function run() {
       return 0;
     }
     if (inherit && /Reason:\s*\S/i.test(text) && !ti.model && !ti.effort) { log('ALLOW', 'inherit', 'inherit', 'Route: inherit'); return 0; }
+    const caller = callerAlias(routing, input.transcript_path);
+    const above = (a) => !!caller && MODEL_ORDER.indexOf(remapAlias(routing, a)) > MODEL_ORDER.indexOf(caller);
+    const tooHigh = (a, model, effort) => block(`${remapAlias(routing, a)} is above this session's model (${caller}): the Claude app would start it on ${caller}`, model, effort,
+      `A coordinator runs on the highest model its sessions need. Ask the user to switch this session with /model ${remapAlias(routing, a)}, then start it again.\n`);
     if (!ti.model || !ti.effort) {
       // keep what the call set; take the rest from the route, raised to any named floor
       const s = suggestion();
@@ -75,7 +107,14 @@ function run() {
       if (!a0) return block(`unknown model "${model}"`, model, effort);
       if (!routing.effortLevels.includes(effort)) return block(`unknown effort "${effort}"`, model, effort);
       if (belowFloors(routing, { alias: a0, effort }, floors).length) { const up = resolve(`${a0}/${effort}`, { floors, routing }); model = ti.model && up.alias === a0 ? ti.model : up.model; effort = up.effort; }
-      return fill({ model, effort }, `filled ${ti.model ? '' : `model ${model}`}${!ti.model && !ti.effort ? ' and ' : ''}${ti.effort ? '' : `effort ${effort}`} from ${s.routeId ? `route "${s.routeId}"` : 'the routing table'}`);
+      let capped = '';
+      const a1 = toAlias(routing, model);
+      if (above(a1)) {
+        // only the default may drop to the caller's model; a route, a floor or a set model is a need
+        if (ti.model || (routeVal && !inherit) || floors.length) return tooHigh(a1, model, effort);
+        model = idOf(routing, caller); capped = ` (capped at this session's model, ${caller})`;
+      }
+      return fill({ model, effort }, `filled ${ti.model ? '' : `model ${model}`}${!ti.model && !ti.effort ? ' and ' : ''}${ti.effort ? '' : `effort ${effort}`} from ${s.routeId ? `route "${s.routeId}"` : 'the routing table'}${capped}`);
     }
     const alias = toAlias(routing, ti.model);
     if (!alias) return block(`unknown model "${ti.model}"`, ti.model, ti.effort);
@@ -83,6 +122,7 @@ function run() {
     const low = belowFloors(routing, { alias, effort: ti.effort }, floors);
     if (low.length) return block(`${alias}/${ti.effort} is below the ${low.join(', ')} floor`, ti.model, ti.effort);
     if (expected && !matches(routing, expected, ti.model, ti.effort)) return block(`call ${alias}/${ti.effort} does not match route "${routeVal}" (${expected.alias}/${expected.effort})`, ti.model, ti.effort);
+    if (above(alias)) return tooHigh(alias, ti.model, ti.effort);
     log('ALLOW', ti.model, ti.effort, expected ? `matches route "${routeVal}"` : 'valid model and effort');
     return 0;
   }

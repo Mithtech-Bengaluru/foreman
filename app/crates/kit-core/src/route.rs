@@ -76,6 +76,9 @@ impl Router {
         }
         a
     }
+    fn id_of(&self, alias: &str) -> String {
+        self.models().get(alias).map(|m| s(m, "id").to_string()).unwrap_or_default()
+    }
     fn floor_ids(&self) -> Vec<String> {
         arr(&self.routing, "floors").iter().flat_map(|f| arr(f, "ids")).filter_map(Value::as_str).map(String::from).collect()
     }
@@ -171,6 +174,36 @@ impl Router {
     fn matches(&self, alias: &str, effort_expected: &str, model: &str, effort: &str) -> bool {
         self.to_alias(model).is_some_and(|a| self.remap(&a) == alias && effort == effort_expected)
     }
+}
+/// The model of the session that makes the call: the newest assistant entry in the last 512 KiB of its transcript.
+/// The Claude app starts a session at most on the caller's model and ignores a higher one without a word.
+const TAIL: u64 = 524288;
+fn caller_alias(rt: &Router, file: Option<&Value>) -> Option<String> {
+    use std::io::{Read, Seek, SeekFrom};
+    let file = file.and_then(Value::as_str).filter(|f| !f.is_empty())?;
+    let mut f = std::fs::File::open(file).ok()?;
+    let size = f.metadata().ok()?.len();
+    let n = size.min(TAIL);
+    f.seek(SeekFrom::Start(size - n)).ok()?;
+    let mut buf = Vec::with_capacity(n as usize);
+    f.take(n).read_to_end(&mut buf).ok()?;
+    let mut text = String::from_utf8_lossy(&buf).into_owned();
+    if n < size {
+        text = match text.find('\n') {
+            Some(i) => text[i + 1..].to_string(),
+            None => text,
+        };
+    }
+    for l in text.split('\n').rev() {
+        let Ok(o) = serde_json::from_str::<Value>(l) else { continue };
+        if o.get("type").and_then(Value::as_str) != Some("assistant") {
+            continue;
+        }
+        if let Some(a) = o.get("message").and_then(|m| m.get("model")).and_then(Value::as_str).and_then(|m| rt.to_alias(m)) {
+            return Some(a);
+        }
+    }
+    None
 }
 fn mod_rank(a: &str) -> i64 {
     MODEL_ORDER.iter().position(|x| *x == a).map_or(-1, |i| i as i64)
@@ -315,8 +348,10 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
         if let Some(x) = &expected {
             return Ok(x.clone());
         }
+        // a session with no route gets sonnet/medium; only a subagent is matched by its work words
         let pick = match route_val.as_deref().filter(|_| !inherit && route_err.is_none()) {
             Some(v) => v.to_string(),
+            None if session => "sonnet/medium".to_string(),
             None => {
                 let about = ["prompt", "description"].iter().map(|k| get(k)).find(|v| !v.is_empty()).unwrap_or_default();
                 format!("describe:{} {}", get("title"), js::slice(&about, 300))
@@ -371,6 +406,17 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
         if inherit && Re::new(r"Reason:\s*\S", "i").test(&text) && !set("model") && !set("effort") {
             return pass("inherit", "inherit", "Route: inherit");
         }
+        let caller = caller_alias(&rt, input.get("transcript_path"));
+        let above = |a: &str| caller.as_deref().is_some_and(|c| mod_rank(&rt.remap(a)) > mod_rank(c));
+        let too_high = |a: &str, model: &str, effort: &str| -> Res<Output> {
+            let (t, c) = (rt.remap(a), caller.clone().unwrap_or_default());
+            block(
+                format!("{t} is above this session's model ({c}): the Claude app would start it on {c}"),
+                model,
+                effort,
+                &format!("A coordinator runs on the highest model its sessions need. Ask the user to switch this session with /model {t}, then start it again.\n"),
+            )
+        };
         if !set("model") || !set("effort") {
             // keep what the call set; take the rest from the route, raised to any named floor
             let s = suggestion()?;
@@ -387,10 +433,21 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
                 model = if set("model") && up.alias == a0 { ti_model.clone() } else { up.model };
                 effort = up.effort;
             }
+            let mut capped = String::new();
+            let a1 = rt.to_alias(&model).unwrap_or_default();
+            if above(&a1) {
+                // only the default may drop to the caller's model; a route, a floor or a set model is a need
+                if set("model") || (route_val.is_some() && !inherit) || !floors.is_empty() {
+                    return too_high(&a1, &model, &effort);
+                }
+                let c = caller.clone().unwrap_or_default();
+                model = rt.id_of(&c);
+                capped = format!(" (capped at this session's model, {c})");
+            }
             let m = if set("model") { String::new() } else { format!("model {model}") };
             let and = if !set("model") && !set("effort") { " and " } else { "" };
             let e = if set("effort") { String::new() } else { format!("effort {effort}") };
-            let why = format!("filled {m}{and}{e} from {}", from(&s));
+            let why = format!("filled {m}{and}{e} from {}{capped}", from(&s));
             return fill(vec![("model", model), ("effort", effort)], why);
         }
         let Some(alias) = rt.to_alias(&ti_model) else {
@@ -412,6 +469,9 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
                     "",
                 );
             }
+        }
+        if above(&alias) {
+            return too_high(&alias, &ti_model, &ti_effort);
         }
         let why = if expected.is_some() { format!("matches route \"{route_name}\"") } else { "valid model and effort".into() };
         return pass(&ti_model, &ti_effort, &why);
