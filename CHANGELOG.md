@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.6
+- Consolidate: new `kit/scripts/consolidate.mjs`. `stock` lists the target branch, this checkout, worktrees and every other clone of the repo on the computer (same first commit), with unpushed commits, unsaved files, stashes and sessions matched by real path (a symlinked folder counts), unmerged branches, remotes and version clashes. `finish` runs the gate, writes the gate line into the last commit, pushes to the upstream only, deletes merged branches there and runs `tidy.mjs --merged`.
+- Consolidate no longer pushes to every remote: mirrors such as the GitHub copy follow their sync job, and a dead remote is reported. Two branches or clones that set the same version, or one at or below the target's, get the next free version. STATUS.md is updated before the push.
+- The consolidate skill is a third shorter (721 to 478 words) and keeps every step.
+
 ## 3.0.4
 - The account Instructions step now comes from one place (`kit/lib/account.mjs`) and fits the system Foreman runs on: on macOS, Claude menu > Settings (Cmd+,); on Windows, Settings (Ctrl+,) with the kit path written in full; on Linux, claude.ai in a browser.
 - The installer, the Foreman setup screen and Foreman's Instructions list ("Your personal instructions", with a Copy lines button) show the same place and lines. The list names the installed kit, not the source clone.

@@ -597,6 +597,36 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('tidy --apply keeps the newest three copies, your own files and the plugin in use', fs.readdirSync(home).filter((f) => /bak/.test(f)).sort().join() === 'settings.json.bak-2026-01-03,settings.json.bak-2026-01-04,settings.json.bak-2026-01-05,settings.json.bak-mine' && fs.readdirSync(path.join(home, 'plugins', 'cache', 'foreman', 'foreman')).join() === '2.0.0', o.stdout);
 }
 
+// consolidate.mjs: one table with other clones, sessions by real path, dead remotes and version clashes; finish pushes upstream only
+{
+  const base = path.join(tmp, 'cons'), home = path.join(base, 'home'), code = path.join(base, 'code'), cc = path.join(home, '.claude');
+  const origin = path.join(base, 'origin.git'), a = path.join(code, 'a'), b = path.join(home, 'b'), link = path.join(home, 'blink');
+  fs.mkdirSync(cc, { recursive: true }); fs.mkdirSync(code);
+  fs.writeFileSync(path.join(cc, 'foreman.local.json'), JSON.stringify({ codingRoots: [code] }));
+  const cenv = { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: cc, GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', FOREMAN_SLOT: 'test', FOREMAN_NO_BACKGROUND: '1' };
+  const gg = (d, ...x) => spawnSync('git', ['-C', d, '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...x], { encoding: 'utf8', env: cenv });
+  const ver = (d, v, m) => { fs.writeFileSync(path.join(d, 'VERSION'), `${v}\n`); gg(d, 'add', '-A'); gg(d, 'commit', '-qm', m); };
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]); spawnSync('git', ['clone', '-q', origin, a], { env: cenv });
+  gg(a, 'checkout', '-q', '-b', 'main'); fs.mkdirSync(path.join(a, '.claude')); fs.writeFileSync(path.join(a, '.claude', 'gate'), 'node -e 0\n');
+  ver(a, '1.0.0', 'start'); gg(a, 'push', '-q', '-u', 'origin', 'main'); gg(a, 'remote', 'set-head', 'origin', 'main');
+  gg(a, 'checkout', '-q', '-b', 'old'); ver(a, '1.1.0', 'old bump'); gg(a, 'checkout', '-q', 'main');
+  ver(a, '1.2.0', 'release'); gg(a, 'push', '-q', 'origin', 'main');
+  spawnSync('git', ['clone', '-q', origin, b], { env: cenv }); ver(b, '1.3.0', 'b bump'); fs.symlinkSync(b, link, 'junction');
+  gg(a, 'checkout', '-q', '-b', 'feat'); ver(a, '1.3.0', 'feat bump'); gg(a, 'checkout', '-q', 'main');
+  gg(a, 'remote', 'add', 'dead', path.join(base, 'nowhere'));
+  fs.mkdirSync(path.join(cc, 'projects', 'p'), { recursive: true });
+  fs.writeFileSync(path.join(cc, 'projects', 'p', 's.jsonl'), `${JSON.stringify({ type: 'user', cwd: link })}\n${JSON.stringify({ type: 'custom-title', customTitle: 'clone work' })}\n`);
+  const cs = (...x) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'consolidate.mjs'), ...x, '--dir', a], { env: cenv, encoding: 'utf8', timeout: 120000 });
+  let r = {}; const st = cs('stock', '--json'); try { r = JSON.parse(st.stdout); } catch { /* shown below */ }
+  const cl = (r.places || []).find((x) => x.kind === 'clone'), dump = st.stdout + st.stderr;
+  t('consolidate stock: finds another clone of the repo, its unpushed commit and its session by real path', cl && cl.path === fs.realpathSync(b) && cl.ahead === 1 && cl.sessions.includes(link) && /git fetch/.test(cl.bringIn), dump);
+  t('consolidate stock: a dead remote is reported, not pushed', (r.remotes || []).some((m) => m.name === 'dead' && !m.alive && m.role === 'mirror') && (r.remotes || []).some((m) => m.name === 'origin' && m.role === 'upstream' && m.alive), dump);
+  t('consolidate stock: version clashes, a twin and one at or below the target', (r.clashes || []).some((c) => /both set VERSION 1\.3\.0/.test(c)) && (r.clashes || []).some((c) => /^old: VERSION 1\.1\.0, the target already has 1\.2\.0/.test(c)), dump);
+  gg(a, 'checkout', '-q', '-b', 'done'); gg(a, 'commit', '-q', '--allow-empty', '-m', 'done'); gg(a, 'push', '-q', 'origin', 'done'); gg(a, 'checkout', '-q', 'main'); gg(a, 'merge', '-q', '--no-ff', '-m', 'merge done', 'done');
+  const fin = cs('finish'), msg = gg(a, 'log', '-1', '--format=%B').stdout, there = gg(origin, 'rev-parse', 'main').stdout.trim() === gg(a, 'rev-parse', 'HEAD').stdout.trim();
+  t('consolidate finish: gate line in the commit, pushed to the upstream only, merged remote branch deleted', fin.status === 0 && /^Gate: PASS/m.test(msg) && there && !gg(origin, 'branch', '--list', 'done').stdout.trim() && /not pushed .*dead \(dead\)/.test(fin.stdout), fin.stdout + fin.stderr);
+}
+
 // Foreman: sandbox home and coding folder; the server answers only with its key, edits with a copy, and undoes
 {
   const fh = path.join(tmp, 'fmclaude'), fr = path.join(tmp, 'fmroot'), put = (d, f, s) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), s); };

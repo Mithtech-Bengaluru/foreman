@@ -106,7 +106,7 @@ node ~/foreman/kit/scripts/programs.mjs pending
 ```
 
 ## 5. Close out parallel work
-Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch into one, runs the gate, removes worktrees, deletes finished sessions and pushes.
+Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch, worktree and other clone of the project on this computer into one, runs the gate, removes worktrees, deletes finished sessions and pushes to the upstream only (GitHub copies follow their sync job). `node <kit>/scripts/consolidate.mjs` shows the same table without changing anything.
 
 Your request is the yes for those merges, deletes and pushes. It is not a yes for a deploy. The last step is a script that removes merged branches and their worktrees. It keeps anything unsaved, unmerged or in use.
 
