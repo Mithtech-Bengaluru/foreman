@@ -49,3 +49,9 @@ Add a misread term to `respell-en.json` or `respell-hi.json`, not to a generator
 - title: Fix misread words and verify
 - why: Automatic gates pass clips that a listener rejects.
 - ref: true
+
+## V09
+Save every brag or promo video in the coding root folder `000.Video`, in one subfolder per repo. Never save one inside a repo.
+- title: Keep promo videos in one folder
+- why: Brag and promo videos sat inside project folders as untracked files, up to 369 MB per repo.
+- ref: true

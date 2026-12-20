@@ -5,6 +5,7 @@
 - Rule sources take `title:` (rule) and `purpose:` (group) for people. All 88 rules and 14 groups have them. Claude never loads them.
 - Rules audit pass 2, by type of instruction (notes in `docs/programs/rules-audit/pass2/`). Check labels say what is really enforced. FG52 merged into FG04, FG11 into FG69; OG07 moved to Frappe. Every lesson source is a stack, `kit` or `inbox`.
 - Guard: `xargs echo` of a force-push text is no longer blocked. A database drop inside `psql -c` or `mysql -e` asks. Seven more commands that read secret files are caught. `gh pr merge` and deleting a remote branch or tag ask first (E07, owner). Every message names its rule.
+- Owner decisions: E10 says read or edit; the promo-video folder is creative rule V09 (was lesson OG10); consolidate makes the one push at the end of a program; clone addresses may stay in the README and the guide; B03 gives the Frappe way to store exact amounts; B12 allows the `gst-india` provider at checkout.
 - `ui-hint`: covers the remote-computer tools and deletes its old marker files.
 
 ## 3.0.9

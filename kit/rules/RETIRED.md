@@ -65,3 +65,4 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - N03: template CLAUDE.web.md Gate line names formatter, accessibility and performance checks
 - FG52: merged into FG04
 - FG11: merged into FG69
+- OG10: moved to rule V09

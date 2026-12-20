@@ -15,10 +15,9 @@ description: Rules for creative and marketing work (copy, images, video, music, 
 - E36: Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks. The session-start `agents:` line can turn a use off. Call the `minimax` and `minimax-search` tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search. Review and edit the result yourself. Read and write only the folders in `minimax.folders`.
 - V01: The house voice is Rani in VoiceStudio. The profile ids and the OmniVoice exception live in `<kit>/skills/creative/voices.md`.
 - V02: Make every voice-over in VoiceStudio, including marketing videos and ads. Never use MiniMax speech, voice clone or voice design. MiniMax may write the script; VoiceStudio speaks it.
-- More: 5 rare rules in `reference.md` in this skill folder (V03, V05, V06, V07, V08). Read it when the task touches them.
+- More: 6 rare rules in `reference.md` in this skill folder (V03, V05, V06, V07, V08, V09). Read it when the task touches them.
 <!-- kit-rules:creative:end -->
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:creative:start -->
-- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/creative/reference.md`.
 <!-- kit-lessons:creative:end -->

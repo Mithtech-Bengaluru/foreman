@@ -17,5 +17,5 @@ Purpose: the Foreman, the Claude Code kit (rules, hooks, skills, installer). Thi
 
 ## Project hard rules
 - One branch, `main`. Remote: Forgejo `mithtech/foreman`. Push only with the owner's yes.
-- No machine names, hostnames, customer names or secrets in this repo; they go in `~/.claude/foreman.local.json`.
+- No machine names, hostnames, customer names or secrets in this repo; they go in `~/.claude/foreman.local.json`. Exception: the clone addresses in `README.md` and `docs/using-the-kit.md`.
 - Bump `kit/VERSION` and `kit/.claude-plugin/plugin.json` together, and add a CHANGELOG entry.

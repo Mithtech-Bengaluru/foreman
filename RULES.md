@@ -21,9 +21,9 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - E32: Work on the repo's main branch. Use worktrees and branches only for parallel work; close them with consolidate. Edit only your own files. In a shared checkout, never stash, reset or switch branch. Pull and read the other side before a push. Leave nothing of your own behind. *Why: Leftover worktrees, branches and sessions hide unfinished work; two sessions on one checkout destroy each other's work.* *Enforced by: consolidate skill; guard (destructive git).*
 
 ## Data and secrets
-- E08: Deploy without asking only when the project's SSH key is in its folder and `gate.mjs` passed on this commit. A push still needs the E07 yes. Get approval before every production data change. *Why: The owner wants finished, tested work on the server without a prompt. You cannot take back a data change.* *Enforced by: guard (deploy gate; ask).*
+- E08: Deploy without asking only when the project's SSH key is in its folder and `gate.mjs` passed on this commit with no uncommitted changes. A push still needs the E07 yes. Get approval before every production data change. *Why: The owner wants finished, tested work on the server without a prompt. You cannot take back a data change.* *Enforced by: guard (deploy gate; ask).*
 - E28: Back up before you migrate anything but a local development database. Never touch a protected site (real data). Never copy, drop or restore a database without asking. *Why: A migration without a backup, or a test run on real books, cannot be undone.* *Enforced by: guard (protected sites, dev sites only, drop/restore ask).*
-- E10: Take secrets from environment variables; keep them out of git, images, logs and shared files. Never read .env, key, credential or site config files. *Why: You must rotate a secret that enters a transcript, a log or git.* *Enforced by: guard; settings deny.*
+- E10: Take secrets from environment variables; keep them out of git, images, logs and shared files. Never read or edit .env, key, credential or site config files. *Why: You must rotate a secret that enters a transcript, a log or git.* *Enforced by: guard; settings deny.*
 - E35: Test logins and local passwords are 123qwe456; never on production or real data. *Why: The owner signs in to test sites by hand, often on a phone; one known value removes the need to ask.*
 
 ## Done and reporting
@@ -100,7 +100,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 ## Business software (all stacks) (skill enterprise-core)
 - B01: Take the tenant from the logged-in session, never from the request.
 - B02: Check permissions and record scope on the server, not only in the UI.
-- B03: Never use floats for money or quantities. Do no money math in the UI.
+- B03: Store money and quantities as decimals or integer minor units. In Frappe, use Currency and Float fields with their precision, and round with `flt(value, precision)`. Do no money math in the UI.
 - B04: Never edit a posted document. Make each correction a new document.
 - B05: Write the document and its outbox row in one transaction.
 - B06: Put idempotency keys on every command and webhook. Retry with backoff, then send failures to a dead-letter queue.
@@ -108,7 +108,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - B08: Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data; ask before you make the copy (E28). Never rehearse on a protected site.
 - B09: Mask personal data in logs. Mask secrets and personal data by field where the design allows it, not by patterns over free text.
 - B10: Never run a database query inside a loop over records. Paginate every list endpoint.
-- B12: Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax.
+- B12: Calculate Indian tax only with India Compliance, or with the `gst-india` tax provider at Medusa checkout. When Medusa connects to ERPNext, ERPNext owns invoices and statutory tax.
 
 ## Creative, marketing and voice (skill creative)
 - E36: Use MiniMax for every creative and marketing task except speech: copy, scripts, images, video, music, SEO and marketing-health checks. The session-start `agents:` line can turn a use off. Call the `minimax` and `minimax-search` tools, or `node <kit>/scripts/minimax.mjs mmx ...` for text and search. Review and edit the result yourself. Read and write only the folders in `minimax.folders`. *Why: Owner decisions 2026-12-14: MiniMax is the creative engine and Claude plans and checks; voice stays on VoiceStudio.* *Enforced by: minimax.mjs refuses a use that is off.*
@@ -119,5 +119,6 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - V06: English: speak sentence by sentence at 150 wpm. Hinglish: one take per line at natural pace, Devanagari with English work words in Latin, casual register; never send Roman Hinglish. Captions stay English. *Why: Owner decisions 2026-10-31, judged by ear.* *(reference)*
 - V07: Use no expression tags unless the owner asks for one on a line. Keep the first passing take. Never slow a finished clip. Never mute breaths. *Why: Each of these failed an owner listening test.* *(reference)*
 - V08: Add a misread term to `respell-en.json` or `respell-hi.json`, not to a generator. Run `verify.py` before you call a set done, and send the owner a sample before a release. *Why: Automatic gates pass clips that a listener rejects.* *(reference)*
+- V09: Save every brag or promo video in the coding root folder `000.Video`, in one subfolder per repo. Never save one inside a repo. *Why: Brag and promo videos sat inside project folders as untracked files, up to 369 MB per repo.* *(reference)*
 
-Lessons and gotchas (150): `kit/lessons/*.md`, shown in each stack skill.
+Lessons and gotchas (149): `kit/lessons/*.md`, shown in each stack skill.

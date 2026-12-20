@@ -8,10 +8,9 @@
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- Owner, from rules-audit pass 2: (2) keep, move or retire the single-project lessons NG25, NG28 to NG32, OG05, OG19 to OG23; (3) clone URLs in README and the guide against the no-hostnames rule; (4) retire F22 and E35, reword E10 to "read or edit", move OG10 to the creative rules; (5) project paths named in V05 and M04; (6) should orchestrate stop at the PR and leave the push to consolidate.
+- Remove the self-updater (owner, 2026-12-20): `update.mjs`, the daily check and the rollback to a tag. Updating stays: pull, then `install.mjs --update`. Plan first.
 - **`foreman-next`** (L, goes to the next developer): `docs/programs/foreman-next/prompt.md`. Points 3 and 4 touch the MCP servers parked 2026-12-15: confirm first.
 - Owner: open suggestions in `docs/programs/kit-rules-review/second-cut.md` not taken up by the rules audit; outside skills overlapping kit rules (impeccable, refero-design, design-taste-frontend, `run` against Offload); old Claude project folders for removed paths.
-- Owner: tag and sign 2.x and 3.x, or cut the updater (`update.mjs --apply` refuses; `--rollback` goes to 1.6.6).
 - Owner: name `devNamespaces`, `localDatabases` and one `devSites` entry in the local config (Kubernetes and Medusa writes keep asking; Frappe has no worked-out gate).
 - Owner: 88 links in frappe16, Polemarch_app and 000-marketing point to the Mac mini drive; change nothing until the owner says where the frappe16 bench runs.
 - Developer tools: measure again 2026-12-29; Windows install untested; restic has no target; GlitchTip and Uptime Kuma need hosting (`docs/programs/dev-tools/plan.md`).
@@ -20,6 +19,7 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-20 (rules-audit pass 2): single-project lessons stay; clone addresses may stay in README and the guide; F22 and E35 stay; V05 and M04 may name the owner's own projects; consolidate makes the one push when it follows orchestrate; the self-updater goes; B03 (exact amounts, Frappe way) and B12 (`gst-india` at checkout allowed) reworded.
 - 2026-12-20: the guard asks before `gh pr merge` and a remote branch or tag delete (E07). `pkill` and database dumps get no prompt; a plain push stays unasked.
 - 2026-12-20 (rules audit, review page): a `/ship` the owner types in the session chat is the E07 push yes; lesson sources name stacks, not projects; protected sites live only in the local config; C02, P03, P10 retired.
 - 2026-12-20: the kit has one folder per computer, inside the coding folder (`/Volumes/bay/Coding/foreman` on the Mac mini); no second clone in the home folder.

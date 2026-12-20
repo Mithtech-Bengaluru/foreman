@@ -31,5 +31,5 @@ description: Rules for Medusa v2 commerce work, mithusa- plugins and modules, wo
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:medusa:start -->
-- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/medusa-dev/reference.md`.
+- Search: before you build and when something fails, search the one lesson by topic: `rg -i '<topic>' <kit>/skills/medusa-dev/reference.md`.
 <!-- kit-lessons:medusa:end -->

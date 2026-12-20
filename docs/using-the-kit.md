@@ -182,7 +182,7 @@ Add `--dry-run` to preview it.
 | Using a protected site (real data) | Blocked; a backup asks first |
 | Migrating a Frappe site that is not a dev site | Blocked |
 | Migrating a local dev site | Runs, no backup needed |
-| Medusa migration | Runs on a local database; else asks |
+| Medusa migration | Runs on a local database; else asks; production blocked |
 | Dropping or restoring a database | Asks |
 | Adding a package that ships, or creating an app | Asks; development-only packages run |
 | Publishing a package | Asks |

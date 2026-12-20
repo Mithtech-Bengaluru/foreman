@@ -7,5 +7,5 @@ Size: S in one repo with no data change. L when it touches several apps or store
 3. Check the preview, then run the same command with `--update-all`. Never run it over vendored code or generated files.
 4. Names in strings, JSON and file paths: ast-grep misses them. Change them by exact match, one kind at a time, and read the diff.
 5. Stored data (DocType, field, setting or table name): write a patch that is safe to run twice. Example: `frappe.rename_doc` or `rename_field`. For an app rename: add the new package beside the old one. Switch the dependents, rename each site and migrate. Then remove the old package. Rehearse it on a throwaway site. Back up first; production data needs the user's yes.
-6. Public names that other repos or customers call: keep the old name as a thin alias for one release, and note its removal date.
+6. Public names that other repos or customers call: keep the old name as a thin alias for one release. Note its removal date.
 7. Run `node <kit>/scripts/test-changed.mjs` in each repo, then repeat step 1. Only aliases, patches and changelogs may still hold the old name.

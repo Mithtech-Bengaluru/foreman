@@ -12,7 +12,7 @@ Check permissions and record scope on the server, not only in the UI.
 - title: Check permission on the server
 
 ## B03
-Never use floats for money or quantities. Do no money math in the UI.
+Store money and quantities as decimals or integer minor units. In Frappe, use Currency and Float fields with their precision, and round with `flt(value, precision)`. Do no money math in the UI.
 - title: Calculate money exactly
 
 ## B04
@@ -44,5 +44,5 @@ Never run a database query inside a loop over records. Paginate every list endpo
 - title: Keep lists and queries fast
 
 ## B12
-Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax.
+Calculate Indian tax only with India Compliance, or with the `gst-india` tax provider at Medusa checkout. When Medusa connects to ERPNext, ERPNext owns invoices and statutory tax.
 - title: Leave Indian tax to its owner

@@ -149,7 +149,7 @@ for (const g of src.groups.filter((x) => x.skill)) {
   const core = g.rules.filter((r) => !r.ref), rare = g.rules.filter((r) => r.ref);
   const ls = lessons.filter((l) => l.stack === g.id);
   const more = rare.length ? [{ id: 'More', text: `${rare.length} rare rules in \`reference.md\` in this skill folder (${rare.map((r) => r.id).join(', ')}). Read it when the task touches them.` }] : [];
-  const search = ls.length ? [{ id: 'Search', text: `before you build and when something fails, search the ${ls.length} lessons by topic: \`rg -i '<topic>' <kit>/skills/${g.skill}/reference.md\`.` }] : [];
+  const search = ls.length ? [{ id: 'Search', text: `before you build and when something fails, search the ${ls.length === 1 ? 'one lesson' : `${ls.length} lessons`} by topic: \`rg -i '<topic>' <kit>/skills/${g.skill}/reference.md\`.` }] : [];
   text = block(text, `kit-rules:${g.id}`, [...core, ...more], f);
   text = block(text, `kit-lessons:${g.id}`, search, f);
   write(f, text);
