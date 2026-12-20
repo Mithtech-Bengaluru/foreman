@@ -31,3 +31,9 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - E34: merged into E33 (2.3.0)
 - E22: split in 2.4.0: show diffs is in C02, index search in the stack skills, no pasted code in the brief template
 - R04: the kit install, worker.mjs and gate.mjs cap Cargo at 4 build jobs (2.6.0)
+- F11: text sits in patterns/package-site-customisations.md steps 2, 3, 7
+- F23: the frappe skill Gate section has the build command
+- F24: the Frappe template Gate line says before release and weekly
+- B13: merged into B09
+- P14: moved into templates/brief.md (Checked line)
+- P19: moved into orchestrate gates.md G3 plan table

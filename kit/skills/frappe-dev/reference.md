@@ -3,12 +3,11 @@
 Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit those files, not this one.
 
 ## Rules
-- F09: Classify every app as OWN or VENDORED in `.claude/vendored.txt`.
-- F11: For site-only changes that existed before the task, suggest an app for each, with the reason. Move nothing without approval, and never in bulk. Remove the database copy only after a tested move and a yes.
-- F12: Before you change an older app without the `framith_` prefix, report its contents and the risk. Change it only with an approved plan, a backup and a trial on a site copy.
+- F09: List every vendored app in `.claude/vendored.txt` as `apps/<app>/**`; the guard blocks edits there (E09). Every other app is OWN.
+- F12: Before you change an app without the `framith_` prefix, report what it holds and the risk. Change it only with an approved plan, a backup and a trial on a site copy.
 - F20: Make apps distributable: required_apps, a version branch, README, CHANGELOG, semver, and clean after_install and before_uninstall hooks.
-- F24: Run the drift check (`node <kit>/driftcheck.mjs <site>`) before every production release and weekly on live customer sites.
-- F25: Keep a generic app on a feature branch until every requirement ID in its approved spec is built and tested. This is the exception to E32.
+- F25: Keep a generic app on a feature branch. Merge it only when you have built and tested every requirement ID in its approved spec. This is the exception to E32.
+- F26: Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it, or for a program (P04).
 
 ## Lessons
 - FG01: Run deletes in bench console and call frappe.db.commit(). bench execute did not commit a frappe.client.delete.

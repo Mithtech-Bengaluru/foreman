@@ -16,7 +16,7 @@ description: Rules for Rust work, including Tauri desktop and mobile apps, serve
 ## Rules
 <!-- kit-rules:rust:start -->
 - R01: Keep core crates free of network and connector dependencies.
-- R02: Use no unwrap or todo!() on feature paths.
+- R02: Use no `unwrap` or `todo!()` on feature paths. Set the Clippy lints `unwrap_used` and `todo` in the workspace file.
 - R05: Keep Tauri commands as thin wrappers over core. Commit the generated TypeScript types.
 <!-- kit-rules:rust:end -->
 
