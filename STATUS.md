@@ -1,7 +1,7 @@
 # Foreman: status
 
 ## Now
-- 3.0.10 (2026-12-20): Foreman Read view (`kit/lib/sets.mjs`, wireframe `docs/programs/foreman/wireframe-sets.html`); rules-audit pass 2 merged from five sessions, notes in `docs/programs/rules-audit/pass2/`. Not pushed; this computer still runs the installed 3.0.7 (`install.mjs --update`). To check: that Claude receives the `ui-hint` line in a live session (the command line was at its weekly limit).
+- 3.0.10 (2026-12-20): Foreman Read view (`kit/lib/sets.mjs`, wireframe `docs/programs/foreman/wireframe-sets.html`); rules-audit pass 2 merged from five sessions, notes in `docs/programs/rules-audit/pass2/`. Installed on the Mac mini; not pushed. Other computers need a pull and `install.mjs --update`. To check: that Claude receives the `ui-hint` line in a live session (the command line was at its weekly limit).
 - 3.0.9 (2026-12-20): audit follow-ups: E26 `ui-hint` hook; lessons RG09, OG26, OG10 filed; N03 retired. Orchestrate and frappe-dev stay a little over their word targets: less would lose a step.
 - 3.0.8 (2026-12-20): rules audit done (98 rules; findings in `docs/programs/rules-audit/findings/`). Global rules 17 to 16 (C02 into E37); P03, P10 retired; stack and workflow text fixed; 8 report-only checks in `check-changed.mjs`; guard asks less on `git checkout`, `worktree remove --force`, `rm -r $VAR`; route guard follows an effort change in the same turn; protected sites only in the local config. Words loaded: 6,353 to 5,480.
 - 3.0.3 to 3.0.7 (2026-12-20): repo renamed to `foreman`; consolidate script; rule E37. Owner still renames the remote repos, then `git remote set-url origin https://git.po5.in/mithtech/foreman.git`. MacBook Air move: `docs/programs/foreman-rename/air-steps.md`.
