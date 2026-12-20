@@ -8,7 +8,7 @@
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- Owner, from rules-audit pass 2: (1) should the guard ask before `gh pr merge`, `git push --delete`, `pkill` and database dumps or restores; (2) keep, move or retire the single-project lessons NG25, NG28 to NG32, OG05, OG19 to OG23; (3) clone URLs in README and the guide against the no-hostnames rule; (4) retire F22 and E35, reword E10 to "read or edit", move OG10 to the creative rules; (5) project paths named in V05 and M04; (6) should orchestrate stop at the PR and leave the push to consolidate.
+- Owner, from rules-audit pass 2: (2) keep, move or retire the single-project lessons NG25, NG28 to NG32, OG05, OG19 to OG23; (3) clone URLs in README and the guide against the no-hostnames rule; (4) retire F22 and E35, reword E10 to "read or edit", move OG10 to the creative rules; (5) project paths named in V05 and M04; (6) should orchestrate stop at the PR and leave the push to consolidate.
 - **`foreman-next`** (L, goes to the next developer): `docs/programs/foreman-next/prompt.md`. Points 3 and 4 touch the MCP servers parked 2026-12-15: confirm first.
 - Owner: open suggestions in `docs/programs/kit-rules-review/second-cut.md` not taken up by the rules audit; outside skills overlapping kit rules (impeccable, refero-design, design-taste-frontend, `run` against Offload); old Claude project folders for removed paths.
 - Owner: tag and sign 2.x and 3.x, or cut the updater (`update.mjs --apply` refuses; `--rollback` goes to 1.6.6).
@@ -20,6 +20,7 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-20: the guard asks before `gh pr merge` and a remote branch or tag delete (E07). `pkill` and database dumps get no prompt; a plain push stays unasked.
 - 2026-12-20 (rules audit, review page): a `/ship` the owner types in the session chat is the E07 push yes; lesson sources name stacks, not projects; protected sites live only in the local config; C02, P03, P10 retired.
 - 2026-12-20: the kit has one folder per computer, inside the coding folder (`/Volumes/bay/Coding/foreman` on the Mac mini); no second clone in the home folder.
 - 2026-12-20: the repo, remotes and folders are named `foreman`; the company name Mithtech stays (catalogue, package scope, Forgejo org).

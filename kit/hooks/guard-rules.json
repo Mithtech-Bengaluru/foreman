@@ -39,6 +39,14 @@
   ],
   "bashAsk": [
     {
+      "re": "\\bgh\\s+(-\\S+\\s+(\\S+\\s+)?)*pr\\s+merge\\b",
+      "why": "a pull request merge needs your yes (rule E07)"
+    },
+    {
+      "re": "\\bgit\\s+((-C|-c)\\s+\\S+\\s+|--\\S+\\s+)*push\\b[^;&|\\n]*\\s(--delete\\b|-d\\b|:[\\w./-]+)",
+      "why": "deleting a remote branch or tag needs your yes (rule E07)"
+    },
+    {
       "re": "\\b(npm|pnpm|yarn)\\s+publish\\b|\\bcargo\\s+publish\\b",
       "why": "a package publish needs your yes (rule E07)"
     },

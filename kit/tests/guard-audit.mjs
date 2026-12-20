@@ -90,6 +90,9 @@ export function guardAuditTests(t, tmp, hook) {
   for (const c of ['psql -c "DROP DATABASE prod"', "mysql -e 'drop database x'", 'mariadb -e "drop schema x"']) { const r = bash(c); t(`guard: ${c} asks (rule E28)`, asks(r) && /E28/.test(reason(r)), r.out + r.err); }
   t('guard: a commit message naming drop database runs unasked', !asks(bash('git commit --allow-empty -m "docs: drop database section"')));
   t('guard: a publish ask names rule E07', /E07/.test(reason(bash('npm publish'))));
+  // E07: a pull request merge and a remote delete ask (owner, 2026-12-20); a plain push and reading stay silent
+  for (const c of ['gh pr merge 12 --squash', 'gh -R a/b pr merge 12', 'git push origin --delete old', 'git push -d origin old', 'git push origin :old', 'git -C /x push origin --delete old']) { const r = bash(c); t(`guard: ${c} asks (rule E07)`, asks(r) && /E07/.test(reason(r)), r.out + r.err); }
+  for (const c of ['gh pr view 12', 'gh pr list --state merged', 'git push origin main', 'git push origin HEAD:main', 'git push --dry-run origin main', 'git commit --allow-empty -m "docs: gh pr merge and git push --delete"']) t(`guard: ${c} runs unasked`, !asks(bash(c)));
   // message ids are current: no hook or guard text names a retired rule
   const retired = new Set([...fs.readFileSync(path.join(KIT_DIR, 'rules', 'RETIRED.md'), 'utf8').matchAll(/^- ([A-Z]{1,2}\d+):/gm)].map((m) => m[1]));
   const files = ['hooks/guard.mjs', 'hooks/route-guard.mjs', 'hooks/session-start.mjs', 'hooks/ui-hint.mjs', 'hooks/guard-rules.json', 'lib/guard.mjs'];

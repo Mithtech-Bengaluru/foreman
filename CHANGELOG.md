@@ -4,7 +4,7 @@
 - Foreman: Instructions opens on a new Read view. One row per set, opened in place: plain titles, bullets, reason, who makes sure. Search, filters, print, and "I checked this set", which notices later changes. Today's screen stays as "Edit and fix".
 - Rule sources take `title:` (rule) and `purpose:` (group) for people. All 88 rules and 14 groups have them. Claude never loads them.
 - Rules audit pass 2, by type of instruction (notes in `docs/programs/rules-audit/pass2/`). Check labels say what is really enforced. FG52 merged into FG04, FG11 into FG69; OG07 moved to Frappe. Every lesson source is a stack, `kit` or `inbox`.
-- Guard: `xargs echo` of a force-push text is no longer blocked. A database drop inside `psql -c` or `mysql -e` asks. Seven more commands that read secret files are caught. Every message names its rule.
+- Guard: `xargs echo` of a force-push text is no longer blocked. A database drop inside `psql -c` or `mysql -e` asks. Seven more commands that read secret files are caught. `gh pr merge` and deleting a remote branch or tag ask first (E07, owner). Every message names its rule.
 - `ui-hint`: covers the remote-computer tools and deletes its old marker files.
 
 ## 3.0.9
