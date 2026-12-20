@@ -63,3 +63,5 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - P03: worker.mjs and health.mjs refuse a start below minFreeGB (rules-audit D1)
 - P10: worker.md and worker.mjs cover it (rules-audit D1)
 - N03: template CLAUDE.web.md Gate line names formatter, accessibility and performance checks
+- FG52: merged into FG04
+- FG11: merged into FG69

@@ -46,5 +46,5 @@ The customer app name comes from the local config `customerApps`; else propose o
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:frappe:start -->
-- Search: before you build and when something fails, search the 72 lessons by topic: `rg -i '<topic>' <kit>/skills/frappe-dev/reference.md`.
+- Search: before you build and when something fails, search the 71 lessons by topic: `rg -i '<topic>' <kit>/skills/frappe-dev/reference.md`.
 <!-- kit-lessons:frappe:end -->
