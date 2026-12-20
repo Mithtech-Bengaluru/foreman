@@ -3,4 +3,4 @@
 - skill: other-stack
 
 ## O01
-`gate.mjs` works out a gate when the project names none; check it, then offer to save it with `--init`. Read the official docs before you use an unfamiliar API.
+If the project names no gate, run `gate.mjs` and check the gate it works out. Offer to save it with `--init`. Read the official docs before you use an unfamiliar API.

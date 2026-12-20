@@ -1,7 +1,7 @@
 # Using Foreman
 
 This guide covers Foreman 3.0.0. It is for anyone who builds with Claude Code at Mithtech.
-In the commands, `<kit>` is the `kit` folder inside your clone, for example `~/foreman/kit`.
+In the commands, `<kit>` is the `kit` folder inside your clone, for example `<clone>/kit`; `<clone>` is the folder you cloned the kit into.
 
 ## 1. What the kit does
 - Claude follows the same rules in every project: reuse first, ask before risky steps, test before "done".
@@ -17,11 +17,11 @@ You need Node 20 or later, git, and access to the kit repo. The `claude` command
 macOS or Linux:
 
 ```bash
-git clone https://git.po5.in/mithtech/foreman.git ~/foreman
+git clone https://git.po5.in/mithtech/foreman.git <clone>
 ```
 
 ```bash
-node ~/foreman/kit/install.mjs
+node <clone>/kit/install.mjs
 ```
 
 Windows PowerShell:
@@ -38,19 +38,19 @@ Then:
 3. Check the result:
 
 ```bash
-node ~/foreman/kit/install.mjs --doctor
+node <clone>/kit/install.mjs --doctor
 ```
 
 **Replace an old kit.** This script removes what an older kit (Mithtech kit or Foreman) left and installs the current one. It needs git and Node 20 or later. It keeps your own rules, memories and settings.
 
 ```bash
-node ~/foreman/kit/scripts/clean-install.mjs
+node <clone>/kit/scripts/clean-install.mjs
 ```
 
 That only shows what would change. To do it, close Claude Code, then run:
 
 ```bash
-node ~/foreman/kit/scripts/clean-install.mjs --apply
+node <clone>/kit/scripts/clean-install.mjs --apply
 ```
 
 A new session in a repo should start with a line like `project: <name> | stack: <stack> | branch: main | skill: foreman:<skill>`. The project's `STATUS.md` follows it.
@@ -79,7 +79,7 @@ Example requests:
 To start it, double-click **Foreman** on the Desktop (macOS: `Foreman.command`, Windows: `Foreman.cmd`) or in the app menu (Linux). The installer puts it there. A window opens with Foreman's address; closing that window stops Foreman. A second double-click opens the running Foreman again. In a terminal:
 
 ```bash
-node ~/foreman/kit/foreman.mjs
+node <clone>/kit/foreman.mjs
 ```
 
 ## 4. Large work
@@ -90,7 +90,7 @@ Write `ORCHESTRATE <request>`.
 3. You approve everything once, on the review page, not in chat. Claude starts the page and gives you the link. To start it yourself, run this in the project folder:
 
 ```bash
-node ~/foreman/kit/review.mjs <slug>
+node <clone>/kit/review.mjs <slug>
 ```
 
 4. Claude builds it, mostly in one session. It starts other sessions only for large, separate parts: at most 3 at once, in at most 2 waves.
@@ -102,7 +102,7 @@ To continue later, write `ORCHESTRATE resume <slug>`. The program's files are in
 **Several programs at once:** run each in its own session. With three or more, ask one session to act as the director. Type each push approval in the program's own session, because a relayed yes does not count. To see what waits for you across programs:
 
 ```bash
-node ~/foreman/kit/scripts/programs.mjs pending
+node <clone>/kit/scripts/programs.mjs pending
 ```
 
 ## 5. Close out parallel work
@@ -115,7 +115,7 @@ Your request is the yes for those merges, deletes and pushes. It is not a yes fo
 **Tidy without Claude.** This uses no tokens. Run it in a terminal, in the project folder. It asks before each step and removes only merged branches, clean worktrees, build folders, old Rust builds and old kit copies:
 
 ```bash
-node ~/foreman/kit/scripts/tidy.mjs --apply
+node <clone>/kit/scripts/tidy.mjs --apply
 ```
 
 Without `--apply` it only lists what it finds, including unused packages and repeated instructions.
@@ -135,14 +135,14 @@ A repo that still has `HANDOFF.md` or `pending_work/` keeps working: session sta
 Then build the reuse index in the project folder. For a Frappe bench, add `--site <dev-site>`:
 
 ```bash
-node ~/foreman/kit/index.mjs
+node <clone>/kit/index.mjs
 ```
 
 ## 7. Test, ship and deploy
 **Run the gate.** It records a pass for the current commit:
 
 ```bash
-node ~/foreman/kit/scripts/gate.mjs
+node <clone>/kit/scripts/gate.mjs
 ```
 
 It prints one line when it passes and only the failures when it does not. The full output is in the log file it names; add `--verbose` to watch it run.
@@ -150,7 +150,7 @@ It prints one line when it passes and only the failures when it does not. The fu
 **Test only what you changed.** The script finds the tests that belong to the changed files and picks Vitest, Jest, Cargo, pytest or Frappe. For Frappe, add `--site <dev site>`:
 
 ```bash
-node ~/foreman/kit/scripts/test-changed.mjs
+node <clone>/kit/scripts/test-changed.mjs
 ```
 
 It lists files that have no test. It does not replace the gate.
@@ -254,18 +254,18 @@ Edit `~/.claude/foreman.local.json`. Keep machine, site and customer names here,
 - **Updates:** nothing installs by itself. Update with these two commands, then restart Claude Code:
 
 ```bash
-git -C ~/foreman pull --ff-only
+git -C <clone> pull --ff-only
 ```
 
 ```bash
-node ~/foreman/kit/install.mjs --update
+node <clone>/kit/install.mjs --update
 ```
 
 - **Do not use `update.mjs --apply` or `install.mjs --rollback` yet.** No 2.x release has a tag, so the daily check announces nothing and a rollback goes to 1.6.6. The kit also holds no signing key, so `--apply` refuses releases.
 - **Lessons:** Claude saves them on your computer. Entries name the project. To send them to the team:
 
 ```bash
-node ~/foreman/kit/scripts/contribute.mjs flush
+node <clone>/kit/scripts/contribute.mjs flush
 ```
 
 ## 13. Change a rule

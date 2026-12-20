@@ -3,10 +3,10 @@
 Mithtech's Claude Code development kit: one orchestrator session that plans with approval gates and runs worker sessions, reuse-first and single-source-of-truth rules for Frappe, Medusa, Next.js, Rust and other stacks, model and effort routing for low token use, and guardrail hooks.
 
 ## Install (every computer)
-macOS, Linux, or Git Bash on Windows:
+macOS, Linux, or Git Bash on Windows (`<clone>` is the folder you clone into, for example a folder named foreman in your home folder):
 ```
-git clone https://git.po5.in/mithtech/foreman.git ~/foreman
-node ~/foreman/kit/install.mjs
+git clone https://git.po5.in/mithtech/foreman.git <clone>
+node <clone>/kit/install.mjs
 ```
 Windows PowerShell (it does not expand `~` for git or node):
 ```powershell
@@ -15,7 +15,7 @@ node "$HOME\foreman\kit\install.mjs"
 ```
 Without Forgejo access, clone the private GitHub copy `https://github.com/suparikoli/foreman` instead.
 Then restart Claude Code. Requirements: Node 20+, git, the `claude` CLI (log it in once with `claude auth login`), and git access to the repo. Without the `claude` CLI (for example only the desktop app), the installer registers the plugin in `~/.claude/settings.json` and Claude Code installs it at the next start. On Windows, `secrets.mjs` needs symlinks: turn on Developer Mode (Settings > System > For developers). There is no npm package.
-Check the install with `node ~/foreman/kit/install.mjs --doctor`. Remove it with `--uninstall`: it removes the plugin, the kit's permission rules and the kit block, and restores no older settings file.
+Check the install with `node <clone>/kit/install.mjs --doctor`. Remove it with `--uninstall`: it removes the plugin, the kit's permission rules and the kit block, and restores no older settings file.
 
 The installer adds the `foreman` plugin (skills, agents, hooks) from your local clone, merges permission rules into `~/.claude/settings.json` and writes the kit block in `~/.claude/CLAUDE.md`. It reports rules and memories that contradict the kit (log `~/.claude/foreman-conflicts.log`) and changes none of them. It also removes what older kits left behind: the live sync job and its files, and a marketplace entry that points at another clone. Machine settings live in `~/.claude/foreman.local.json` (never committed).
 
@@ -23,16 +23,16 @@ The installer adds the `foreman` plugin (skills, agents, hooks) from your local 
 The kit cannot read or edit this page. The installer (at the end of every run), the Foreman setup screen and Foreman's Instructions list ("Your personal instructions") show where the page is on this computer's system and the exact two lines. On macOS: Claude menu > Settings (Cmd+,). On Windows: Settings (Ctrl+,), and the kit path is written in full. On Linux: claude.ai in a browser. The macOS lines:
 ```
 Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/foreman).
-If they are missing, ask me to run: node ~/foreman/kit/install.mjs
+If they are missing, ask me to run: node <clone>/kit/install.mjs
 ```
 Remove any older Mithtech kit or Foreman lines there first. The page is shared by all your computers: when a computer keeps the kit in another folder, add one "ask me to run" line per computer.
 
 ### When a Claude session is asked to install the kit
 Run `node <this folder>/kit/install.mjs` yourself. Then show the user the lines the installer printed, say where to paste them (Settings > Your Claude > Instructions), and tell them to restart Claude Code.
 
-Replacing an older kit: `node ~/foreman/kit/scripts/clean-install.mjs` shows what it would remove and install; `--apply` does it (macOS, Linux, Windows).
+Replacing an older kit: `node <clone>/kit/scripts/clean-install.mjs` shows what it would remove and install; `--apply` does it (macOS, Linux, Windows).
 
-Version 3.0.0 renamed the Mithtech kit to Foreman; 3.0.3 renamed the repo and folder to `foreman` (a clone in `~/mithtech-kit` still works). An install or update moves an old setup by itself and keeps the originals in `~/.claude/foreman-old`. For project `CLAUDE.md` blocks, run `node ~/foreman/kit/install.mjs --update-projects`.
+Version 3.0.0 renamed the Mithtech kit to Foreman; 3.0.3 renamed the repo and folder to `foreman`. An install or update moves an old setup by itself and keeps the originals in `~/.claude/foreman-old`. For project `CLAUDE.md` blocks, run `node <clone>/kit/install.mjs --update-projects`.
 
 ## Use
 Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).

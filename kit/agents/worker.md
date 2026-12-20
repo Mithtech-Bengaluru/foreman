@@ -10,7 +10,7 @@ You build exactly one unit.
 2. Edit only files matching `.claude/owns.txt`. Never edit contract files. The guard hook blocks other edits. The runner compares every changed file with it after your run, so never write around the guard with Bash or python.
 3. Build every requirement ID in the brief, with a test for each. No stubs, mocks or TODOs on a path you call done.
 4. Frappe: after a DocType, report, print format or fixture change, run `node <kit>/scripts/dev-sync.mjs --site <dev site>` instead of a full migrate. Run `node <kit>/scripts/test-changed.mjs` (Frappe: add `--site <dev site>`), plus lint and types, in the foreground. For quick type feedback use `node <kit>/scripts/typecheck.mjs`. When it cannot run or finds no test, run the brief's worker tests. The batch gate runs the full suite. Make a first commit early, then commit as you go.
-5. Stop only processes you started, by process id; keep scripts and temp files inside your worktree.
+5. Stop only processes you started, by process id; keep scripts and temp files inside your worktree. Resume your own session after a token cap.
 6. Never talk to the user. Write each question to `.claude/tasks/<slug>/questions.md` as `- [<unit>] <question> (options: A / B)`, then continue with other work or stop as blocked.
 7. Commit on your unit branch with a clear message. Never push.
 8. Return exactly one line: `<unit> | done|blocked | <summary> | <tokens if known> | <questions or "none">`.

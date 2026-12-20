@@ -17,13 +17,12 @@ Set `Floor: money|permissions|production|contracts` on these tasks, and route le
 - B06: Put idempotency keys on every command and webhook. Retry with backoff, then send failures to a dead-letter queue.
 - B07: Version offline sync and test its conflict rules.
 - B08: Keep migrations compatible with the previous release. Make every data change safe to run twice. Rehearse it on a copy of production data; ask before you make the copy (E28). Never rehearse on a protected site.
-- B09: Mask personal data in logs.
+- B09: Mask personal data in logs. Mask secrets and personal data by field where the design allows it, not by patterns over free text.
 - B10: Never run a database query inside a loop over records. Paginate every list endpoint.
 - B12: Calculate Indian tax only with India Compliance. When Medusa connects to ERPNext, ERPNext owns invoices and tax; Medusa never recalculates statutory tax.
-- B13: Mask secrets and personal data by field where the design allows it, not by patterns over free text.
 <!-- kit-rules:enterprise:end -->
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:enterprise:start -->
-- Search: before you build and when something fails, search the 5 lessons by topic: `rg -i '<topic>' <kit>/skills/enterprise-core/reference.md`.
+- Search: before you build and when something fails, search the 8 lessons by topic: `rg -i '<topic>' <kit>/skills/enterprise-core/reference.md`.
 <!-- kit-lessons:enterprise:end -->

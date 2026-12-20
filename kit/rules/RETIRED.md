@@ -31,3 +31,31 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - E34: merged into E33 (2.3.0)
 - E22: split in 2.4.0: show diffs is in C02, index search in the stack skills, no pasted code in the brief template
 - R04: the kit install, worker.mjs and gate.mjs cap Cargo at 4 build jobs (2.6.0)
+- F11: text sits in patterns/package-site-customisations.md steps 2, 3, 7
+- F23: the frappe skill Gate section has the build command
+- F24: the Frappe template Gate line says before release and weekly
+- B13: merged into B09
+- P14: moved into templates/brief.md (Checked line)
+- P19: moved into orchestrate gates.md G3 plan table
+- FG33: merged into FG34
+- FG35: merged into FG34
+- FG44: merged into FG48
+- FG23: merged into FG58
+- FG81: merged into FG58
+- FG59: merged into FG85
+- FG47: merged into FG64
+- FG18: merged into FG51
+- OG06: merged into OG07
+- OG01: fixed: FOREMAN_NO_BACKGROUND exists and tests/tmp.mjs retries the delete
+- OG09: fixed: FOREMAN_NO_BACKGROUND exists and tests/tmp.mjs retries the delete
+- FG10: moved into patterns/rename-across-apps.md step 5
+- FG70: not an instruction; F10 and F13 cover it
+- RG04: fixed in hooks/route-guard.mjs
+- OG11: fixed: ship.mjs runs remote set-head
+- OG12: registry code removed
+- OG13: registry code removed
+- OG14: fixed in ship.mjs
+- OG15: fixed in ship.mjs
+- OG16: history of one clean-up; consolidate skill owns branch triage
+- NG11: E25 and the coding folder CLAUDE.md state it
+- NG13: belongs to the design-system repo's own file

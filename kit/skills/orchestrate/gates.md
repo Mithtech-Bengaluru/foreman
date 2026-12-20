@@ -10,28 +10,17 @@ TOGAF-lite: business capabilities, application placement (generic framith_/mithu
 
 ## G2 WIREFRAMES (route `orchestrator`, sonnet/medium; `modules/<m>/G2.html`)
 One low-fidelity greyscale wireframe per page, all pages of a module in one static HTML file. Each page has a table: functions, fields, roles, permissions.
-Write on each wireframe: its steps, roles, errors, empty and loading states, and the data it reads or writes (owner per entity from G1). No separate flow and no UI review (rule U01).
+Write on each wireframe (rule U01): its steps, roles, errors, empty and loading states, and the data it reads or writes (owner per entity from G1).
 Checks: the wireframe build fails on unbalanced tags, unknown requirement IDs, missing spec rows and banned terms; the layout check tests the minimum width of each main area and the grid, in both themes.
 
 ## G3 BUILD PLAN (`modules/<m>/G3.md` + `plan.md` + `tracker.md` + `briefs/`)
-At most 2 waves (data model and contracts first), one brief per unit with a token estimate, a tracker mapping every requirement ID to a brief, an owner (session or person) and a test.
+At most 2 waves (P16), data model and contracts first. Plan table: add a "TonalDepth parts needed" list and send it to the TonalDepth session at program start. One brief per unit with a token estimate, a tracker mapping every requirement ID to a brief, an owner (session or person) and a test.
 
 ## Approval
-One approval for the whole program, on the review page ("Approve everything"). Approving gate by gate still works, in order. Do not build before it.
+Approval: see orchestrate section 2.
 
 ## TOGAF ADM mapping
-| ADM phase | Our output | Sizes |
-|---|---|---|
-| A Architecture Vision | the confirmed CONFIRM FIRST bullets, stakeholders, constraints | M, L |
-| B Business | capabilities, processes, roles | L |
-| C Data | entities marked reused, extended or new; single owner per entity | M, L |
-| C Application | placement: framith_/mithusa-, generic or customer app | M, L |
-| D Technology | stack, hosting, integrations | L |
-| E Opportunities and Solutions | G0 reuse or build per requirement | M, L |
-| F Migration Planning | G3 waves, data migration, cut-over plan | L |
-| G Implementation Governance | the orchestrator, or the checker where P09 asks for one, compares the build with the approved pack | M, L |
-| H Change Management | change requests and lessons | L |
-| Requirements Management | requirement IDs tracked from G0 to tests | all |
+The table is in `togaf.md` in this skill folder.
 
 - G1 covers phases B, C and D. G2 wireframes follow phase C. G3 covers phases E and F.
 - The catalogue is the architecture repository: the generic framith_ and mithusa- apps are the reusable building blocks.

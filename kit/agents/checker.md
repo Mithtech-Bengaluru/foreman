@@ -14,7 +14,7 @@ Check each item. Fail with file:line for each problem:
 5. Stack rules (the stack skill) and enterprise-core rules.
 6. No stubs or mocks on a feature claimed done.
 7. The worker's tests cover the change. Run the brief's gate command only for a unit with the money or permissions floor, once, after items 1 to 6 pass: `node <kit>/scripts/slot.mjs run --label <unit> -- <command>`. Otherwise the batch gate does it.
-Output: `PASS` or `FAIL`, then at most 10 lines of findings.
+Output: `PASS` or `FAIL`, then at most 10 lines of findings. Bug finding is not your job; the owner may run /code-review.
 
 Lessons (end of a program or a fixed bug): give each real mistake one cause: `kit-gap` (a rule or pattern was missing or wrong), `stack-gotcha` (a platform trap) or `prompt-issue` (the request was unclear). Submit only kit-gap and stack-gotcha:
 `node <kit>/scripts/contribute.mjs lesson --stack <frappe|medusa|nextjs|rust|other|enterprise> --cause <kit-gap|stack-gotcha> --lesson "<one line>" --fix "<one line>" --project <repo name>`

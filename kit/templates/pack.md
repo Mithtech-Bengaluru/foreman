@@ -36,3 +36,6 @@ flowchart LR
 ## Requirement coverage
 | Req ID | exists / extend / new | Owner |
 |---|---|---|
+
+## Mini pack (size M, one approval)
+List: every point of the request, scope in and out, placement, data changes, wireframe if a page changes, assumptions, done when, test plan, token estimate.

@@ -5,7 +5,7 @@ Purpose: {{PURPOSE}}
 - {{FRAMEWORK}} {{FRAMEWORK_VERSION}}, Node {{NODE}}, package manager {{PM}}
 
 ## Gate (must pass before "done")
-- `node <kit>/scripts/gate.mjs` (`.claude/gate`, else the lint, type and test scripts)
+- `node <kit>/scripts/gate.mjs` (`.claude/gate`, else the lint, type and test scripts). The gate must also run the formatter and the accessibility and performance checks.
 - Also: `{{PM}} run build` once before push
 
 ## Where things live
@@ -20,6 +20,7 @@ Purpose: {{PURPOSE}}
 - VENDORED: `node_modules/`, generated files ({{GENERATED}})
 
 ## Project hard rules
+- Use no paid host features (Actions, required checks, Codespaces, Copilot).
 {{HARD_RULES}}
 
 ## Data home and deploy

@@ -1,6 +1,6 @@
 # Director: three or more programs at once
 
-The director is the session the user talks to about all programs. It never plans a program itself. Rules P07, P08 and P15 are in `reference.md`.
+The director is the session the user talks to about all programs. It never plans a program itself.
 
 - Start: route each program (`route.mjs architecture`), start one coordinator session that runs the orchestrate skill (`ORCHESTRATE <request>` or `ORCHESTRATE resume <slug>`), and register it: `node <kit>/scripts/programs.mjs register <slug> --repo <path> --site <its own test site> --coordinator <session id>`.
 - Shared resources: before any program starts building, claim each shared site, stack, design system, production site or shared contract for one program (`programs.mjs claim`). Another program that needs a change there asks that program's coordinator through the director.

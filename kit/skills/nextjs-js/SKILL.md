@@ -15,10 +15,10 @@ description: Rules for Next.js, Payload CMS and other JavaScript or TypeScript s
 ## Rules
 <!-- kit-rules:nextjs:start -->
 - N03: Before every pull request, run the gate, the formatter and the project's accessibility and performance checks.
-- N04: Change no URL on CMS and marketing sites. Keep the SEO checks passing.
+- N04: Change no URL on CMS and marketing sites. Keep the project's SEO checks passing.
 <!-- kit-rules:nextjs:end -->
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:nextjs:start -->
-- Search: before you build and when something fails, search the 36 lessons by topic: `rg -i '<topic>' <kit>/skills/nextjs-js/reference.md`.
+- Search: before you build and when something fails, search the 24 lessons by topic: `rg -i '<topic>' <kit>/skills/nextjs-js/reference.md`.
 <!-- kit-lessons:nextjs:end -->

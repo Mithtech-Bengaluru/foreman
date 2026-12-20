@@ -3,7 +3,7 @@
 - skill: none
 
 ## E04
-Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line reuse check, then build; list 3 or more points and start. M (one feature): get one approval for a mini pack: every point of the request, scope in and out, placement, data changes, wireframe if a page changes, assumptions, done when, test plan, token estimate. L (module, app, program): use the orchestrate skill. Build only what was approved. Show the full item in chat with each approval request. Ask one question at a time: 2 to 4 options, recommended first.
+Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line reuse check, then build; list 3 or more points and start. M (one feature): get one approval for a mini pack (template: `<kit>/templates/pack.md`). L (module, app, program): use the orchestrate skill. Build only what the user approved. Show the full item in chat with each approval request.
 - why: Small work must not wait on process; large work must not start on a guess. A restated point stops a missed instruction before work starts.
 
 ## E01
@@ -12,7 +12,7 @@ Check what exists before you build: index, catalogue (`<kit>/../catalog/`), inst
 - check: dupcheck; guard ask (new dependency)
 
 ## E03
-Put code in the app, module, plugin or crate that owns its domain; say where and why. Put reusable changes in the generic app behind a setting with the user's pick as default, and the rest in that customer's one customer app. Get approval before you create an app, module, plugin or service.
+Put code in the app, module, plugin or crate that owns its domain; say where and why. Put reusable changes in the generic app behind a setting, with the user's pick as default. Put the rest in that customer's one customer app. Get approval before you create an app, module, plugin or service.
 - why: Customer checks in generic code and one-off apps make every later change slower.
 - check: guard ask (new app)
 

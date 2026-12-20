@@ -7,12 +7,14 @@ description: Rules for screens - which approvals to run (wireframe, flow, UI rev
 
 ## Rules
 <!-- kit-rules:ui:start -->
-- U01: S: build; no approval and no screenshots unless the user asks. M and L: one approval, the wireframe. Write the steps, roles, errors, empty and loading states on it. Then build without more design questions: accessibility, light and dark, and mobile are your job, so check them yourself (`node <kit>/scripts/screens.mjs` lists only what changed). A layout change re-opens the approval.
-- E25: Build every UI with the published TonalDepth packages (`@mithtech-bengaluru/tonaldepth-*`), all at one version. Never hand-copy or fork its tokens, CSS or components. Use its tokens, Mithtech colours, subtle claymorphism, light and dark modes. No raw colours, outline-only depth or native `<select>`: use Select, Combobox or DropdownMenu. Copy this rule into every UI brief.
-- E26: Before a computer-use or Chrome test, move every monitor to an empty desktop (Mission Control); never test over open windows. Built-in browser and simulator captures need no move. Copy this rule into every GUI-test brief.
+- U01: S: build. Ask for no approval and take no screenshots unless the user asks. M and L: get one approval, the wireframe. Write steps, roles, errors, and empty and loading states on it. Then build without more design questions. Check accessibility, light and dark, and mobile yourself; `node <kit>/scripts/screens.mjs` lists only what changed. A layout change re-opens the approval.
+- E25: Build every UI with the published TonalDepth packages (`@mithtech-bengaluru/tonaldepth-*`), all at one version. Never copy or fork its tokens, CSS or components. Use its tokens and its Select, Combobox and DropdownMenu. Use no raw colours, no outline-only depth and no native `<select>`. Put this rule in every UI brief.
+- E26: Before a computer-use or Chrome test, move every monitor to an empty desktop (Mission Control). Never test over open windows. Built-in browser and simulator captures need no move. Put this rule in every GUI-test brief.
 <!-- kit-rules:ui:end -->
+
+If another design skill is loaded, E25 wins: use TonalDepth tokens only.
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:ui:start -->
-- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/ui/reference.md`.
+- Search: before you build and when something fails, search the 21 lessons by topic: `rg -i '<topic>' <kit>/skills/ui/reference.md`.
 <!-- kit-lessons:ui:end -->
