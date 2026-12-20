@@ -6,13 +6,13 @@ description: Rules for Medusa v2 commerce work, mithusa- plugins and modules, wo
 # medusa-dev
 
 ## Before building (G0, every size)
-1. Detect the version (rule M03) from `package.json` (`@medusajs/medusa` or `@medusajs/framework`).
+1. Detect the version (rule M03).
 2. Grep the index: `rg -i '<term>' .claude/index/medusa.txt`. Missing or stale: `node <kit>/index.mjs`.
-3. Grep the catalogue for our plugins: `rg -i '<term>' <kit>/../catalog/` (reviews, wallet, GST, marketing, pages, social auth, payments, communication, ERPNext sync and more exist).
-4. Check the places of rule M04, then apply rule E01.
+3. Check the places of rule M04. Grep the catalogue: `rg -i '<term>' <kit>/../catalog/`.
 
 ## Commands (verify against the project's scripts)
 - Migrations: `npx medusa db:generate <module>` then `npx medusa db:migrate` (development only).
+- In a plugin, generate with `npx medusa plugin:db:generate`; run `db:migrate` in the app that installs the plugin.
 - Plugin dev: `npx medusa plugin:develop`; build: `npx medusa plugin:build`.
 - While building: `node <kit>/scripts/typecheck.mjs` after each change, then `node <kit>/scripts/test-changed.mjs`. The gate runs once, before the push.
 

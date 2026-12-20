@@ -2,9 +2,10 @@
 - Program: {{slug}} | Wave: {{wave}} | Owner: session (or `person:<name>`)
 - Route: {{route-id}} | Reason: {{one line}}
 - Floor: {{money, permissions, production, contracts, or none}}
+- Checked: each "not affected" claim against code; each installed-app or site fact against the app list.
 - Token estimate: {{tokens}}
 
-<!-- Write in ASD-STE100 style (rule C02): bullets, active voice, one instruction per sentence, at most 20 words. Never paste code. -->
+<!-- Write in ASD-STE100 style (rule E37): bullets, active voice, one instruction per sentence, at most 20 words. Never paste code. -->
 
 ## Goal
 {{one or two sentences}}

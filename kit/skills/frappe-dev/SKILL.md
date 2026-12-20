@@ -15,13 +15,13 @@ description: Rules for Frappe, ERPNext, HRMS and India Compliance work, framith_
 The customer app name comes from the local config `customerApps`; else propose one.
 
 ## Site-only customisations
-`node <kit>/driftcheck.mjs <site>` lists Custom Fields, Property Setters, Server/Client Scripts, Print Formats, Reports and Workspaces that live in no app, with a suggested app. Then apply rules F10, F11 and F13. Pattern: `<kit>/patterns/package-site-customisations.md`.
+`node <kit>/driftcheck.mjs <site>` lists Custom Fields, Property Setters, Server/Client Scripts, Print Formats, Reports and Workspaces that live in no app, with a suggested app. Then apply rules F10 and F13, and follow the pattern. Pattern: `<kit>/patterns/package-site-customisations.md`.
 
 ## Gate
-- While building, after a change to a DocType, report, print format, page, workspace or fixture: `node <kit>/scripts/dev-sync.mjs --site <dev-site>`. It loads only the changed documents. Exit 4 means a full migrate is needed.
+- While building, after a change to a DocType, report, print format, page, workspace or fixture: `node <kit>/scripts/dev-sync.mjs --site <dev-site>`. It loads only the changed documents. Exit code 4: run a full migrate.
 - Tests: `node <kit>/scripts/test-changed.mjs --site <dev-site>`. In a worktree, or for a full gate: `bench --site <dev-site> run-tests --app <app> [--module <module>]`.
 - Full migrate: for patches, new apps, install hooks, the gate and production only: `bench --site <dev-site> migrate`. A local dev site needs no backup first (E28).
-- Build: `bench build --app <app>`.
+- Build only the app you changed: `bench build --app <app>`.
 
 ## Rules
 <!-- kit-rules:frappe:start -->

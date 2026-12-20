@@ -12,6 +12,8 @@ description: Rules for screens - which approvals to run (wireframe, flow, UI rev
 - E26: Before a computer-use or Chrome test, move every monitor to an empty desktop (Mission Control). Never test over open windows. Built-in browser and simulator captures need no move. Put this rule in every GUI-test brief.
 <!-- kit-rules:ui:end -->
 
+If another design skill is loaded, E25 wins: use TonalDepth tokens only.
+
 ## Gotchas (from lessons)
 <!-- kit-lessons:ui:start -->
 - Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/ui/reference.md`.

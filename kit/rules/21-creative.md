@@ -8,7 +8,7 @@ Use MiniMax for every creative and marketing task except speech: copy, scripts, 
 - check: minimax.mjs refuses a use that is off
 
 ## V01
-The house voice is Rani in VoiceStudio. The profile ids and the OmniVoice exception live in `<kit>/skills/creative/reference.md`.
+The house voice is Rani in VoiceStudio. The profile ids and the OmniVoice exception live in `<kit>/skills/creative/voices.md`.
 - why: One voice across products; the owner picked it by ear.
 
 ## V02

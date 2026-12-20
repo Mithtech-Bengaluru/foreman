@@ -8,7 +8,7 @@ Purpose: {{PURPOSE}}
 ## Gate (must pass before "done")
 - While working: `bench --site {{DEV_SITE}} run-tests --app <app> --module <module>`
 - Before push: `bench --site {{DEV_SITE}} run-tests --app <app>`; `bench build --app <app>` for changed apps only
-- Before release: `node <kit>/driftcheck.mjs {{DEV_SITE}}` and `node <kit>/dupcheck.mjs`
+- Before release, and weekly on live customer sites: `node <kit>/driftcheck.mjs {{DEV_SITE}}` and `node <kit>/dupcheck.mjs`
 
 ## Where things live
 - Apps: `apps/<app>` (each its own repo). Sites: `sites/<site>`. Index: `.claude/index/frappe.txt`.
@@ -24,6 +24,7 @@ Purpose: {{PURPOSE}}
 - VENDORED: {{VENDORED_APPS}}
 
 ## Project hard rules
+- Use no paid host features (Actions, required checks, Codespaces, Copilot).
 {{HARD_RULES}}
 
 ## Data home and deploy
