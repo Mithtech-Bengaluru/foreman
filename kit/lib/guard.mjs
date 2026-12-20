@@ -62,12 +62,18 @@ function structural(cmd) {
 function commands(cmd, cwd) {
   const out = [];
   let dir = cwd;
+  const vars = {}; // NAME=value set earlier on the same command line (plain values only)
   for (const seg of structural(cmd).split(SPLIT)) {
     let w = seg.trim().split(/\s+/).filter(Boolean);
-    while (w.length && (/^\w+=/.test(w[0]) || WRAPPERS.has(w[0]))) w.shift();
+    if (w[0] === 'export' && /^\w+=/.test(w[1] || '')) w.shift();
+    while (w.length && (/^\w+=/.test(w[0]) || WRAPPERS.has(w[0]))) {
+      const m = w[0].match(/^(\w+)=(.*)$/);
+      if (m) { if (m[2] && !/[$`*?~\\]/.test(m[2]) && m[2] !== "''") vars[m[1]] = m[2]; else delete vars[m[1]]; }
+      w.shift();
+    }
     if (!w.length) continue;
     if (w[0] === 'cd' && w[1]) { dir = path.resolve(dir, w[1].replace(/^~(?=\/|$)/, HOME)); continue; }
-    out.push({ w, dir });
+    out.push({ w, dir, vars: { ...vars } });
   }
   return out;
 }
@@ -117,14 +123,34 @@ function destructive(c) {
     if (g.sub === 'clean' && !flag(/^(-[a-zA-Z]*n[a-zA-Z]*|--dry-run)$/)) return ask('git clean deletes untracked files');
     if (g.sub === 'stash' && ['drop', 'clear'].includes(a[0])) return ask(`git stash ${a[0]} deletes stashed work`);
     if (g.sub === 'branch' && (flag(/^-[a-zA-Z]*D[a-zA-Z]*$/) || (flag(/^(-d|--delete)$/) && flag(/^(-f|--force)$/)))) return ask('git branch -D deletes an unmerged branch');
-    if (g.sub === 'checkout' && (a.includes('--') || a.includes('.') || flag(/^(-f|--force)$/))) return ask('git checkout over files discards uncommitted work');
+    if (g.sub === 'checkout' && (a.includes('--') || a.includes('.') || flag(/^(-f|--force)$/))) {
+      // `-- <paths>` / `<ref> -- <paths>` / `.`: ask only when a named path has uncommitted changes
+      const k = a.indexOf('--');
+      const paths = k >= 0 ? a.slice(k + 1) : a.includes('.') && !flag(/^(-f|--force)$/) ? ['.'] : null;
+      if (paths && paths.length && !paths.some((x) => x.startsWith('-') || x === ':/' || /[$`]/.test(x))) {
+        const st = git(g.dir, 'status', '--porcelain', '--untracked-files=no', '--', ...paths);
+        if (st.code === 0 && !st.out) return null;
+      }
+      return ask('git checkout over files discards uncommitted work');
+    }
     if (g.sub === 'restore' && !(a.includes('--staged') && !a.includes('--worktree'))) return ask('git restore discards uncommitted work');
-    if (g.sub === 'worktree' && a[0] === 'remove' && flag(/^(-f|--force)$/)) return ask('git worktree remove --force discards uncommitted work');
+    if (g.sub === 'worktree' && a[0] === 'remove' && flag(/^(-f|--force)$/)) {
+      // ask only when the worktree is dirty or its branch has commits no remote has
+      const wt = a.slice(1).find((x) => !x.startsWith('-'));
+      const dir = wt ? path.resolve(g.dir, wt.replace(/^~(?=\/|$)/, HOME)) : null;
+      if (dir && fs.existsSync(dir) && !/[$`]/.test(wt)) {
+        const st = git(dir, 'status', '--porcelain', '--untracked-files=all');
+        const un = git(dir, 'rev-list', '--count', 'HEAD', '--not', '--remotes');
+        if (st.code === 0 && !st.out && un.code === 0 && un.out === '0') return null;
+      }
+      return ask('git worktree remove --force discards uncommitted work');
+    }
     return null;
   }
   if (base(c.w[0]) === 'rm' && c.w.slice(1).some((x) => /^-[a-zA-Z]*[rR][a-zA-Z]*$/.test(x) || x === '--recursive')) {
     const safe = R.rmSafeTargets ? rx(R.rmSafeTargets) : null;
-    const risky = c.w.slice(1).filter((x) => !x.startsWith('-')).find((t) => {
+    const sub = (x) => x.replace(/\$\{(\w+)\}|\$(\w+)/g, (m, n1, n2) => c.vars?.[n1 || n2] ?? m);
+    const risky = c.w.slice(1).filter((x) => !x.startsWith('-')).map(sub).find((t) => {
       if (/^(\.|\.\.|\*|~|\/)$/.test(t) || /(^|\/)\.\.(\/|$)/.test(t) || /(^|\/)\.git(\/|$)/.test(t)) return true;
       const abs = expand(t, c.dir);
       if (safe && safe.test(abs)) return false;
@@ -324,5 +350,5 @@ function edit(abs, cwd) {
 
 const lines = (f) => readText(f).split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
 const deny = (why) => ({ decision: 'deny', reason: `Foreman: ${why}. If this block is wrong, tell the user and wait; do not work around it.` });
-const ask = (why) => ({ decision: 'ask', reason: `Foreman: ${why}.` });
+const ask = (why) => ({ decision: 'ask', reason: `Foreman: ${why}. If this block is wrong, tell the user and wait; do not work around it.` });
 export const _home = HOME;
