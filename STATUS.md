@@ -1,21 +1,22 @@
 # Foreman: status
 
 ## Now
-- 3.0.9 (2026-12-20): audit follow-ups done: E26 `ui-hint` hook; lessons RG09, OG26, OG10 filed; N03 retired; orchestrate 1,125 words and frappe-dev 735 (targets were about 1,050 and 710). The consolidate session for the account move deletes the finished audit sessions.
+- 3.0.10 (2026-12-20): Foreman Read view (`kit/lib/sets.mjs`, wireframe `docs/programs/foreman/wireframe-sets.html`); rules-audit pass 2 merged from five sessions, notes in `docs/programs/rules-audit/pass2/`. Not pushed; this computer still runs the installed 3.0.7 (`install.mjs --update`). To check: that Claude receives the `ui-hint` line in a live session (the command line was at its weekly limit).
+- 3.0.9 (2026-12-20): audit follow-ups: E26 `ui-hint` hook; lessons RG09, OG26, OG10 filed; N03 retired. Orchestrate and frappe-dev stay a little over their word targets: less would lose a step.
 - 3.0.8 (2026-12-20): rules audit done (98 rules; findings in `docs/programs/rules-audit/findings/`). Global rules 17 to 16 (C02 into E37); P03, P10 retired; stack and workflow text fixed; 8 report-only checks in `check-changed.mjs`; guard asks less on `git checkout`, `worktree remove --force`, `rm -r $VAR`; route guard follows an effort change in the same turn; protected sites only in the local config. Words loaded: 6,353 to 5,480.
 - 3.0.3 to 3.0.7 (2026-12-20): repo renamed to `foreman`; consolidate script; rule E37. Owner still renames the remote repos, then `git remote set-url origin https://git.po5.in/mithtech/foreman.git`. MacBook Air move: `docs/programs/foreman-rename/air-steps.md`.
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
+- Owner, from rules-audit pass 2: (1) should the guard ask before `gh pr merge`, `git push --delete`, `pkill` and database dumps or restores; (2) keep, move or retire the single-project lessons NG25, NG28 to NG32, OG05, OG19 to OG23; (3) clone URLs in README and the guide against the no-hostnames rule; (4) retire F22 and E35, reword E10 to "read or edit", move OG10 to the creative rules; (5) project paths named in V05 and M04; (6) should orchestrate stop at the PR and leave the push to consolidate.
 - **`foreman-next`** (L, goes to the next developer): `docs/programs/foreman-next/prompt.md`. Points 3 and 4 touch the MCP servers parked 2026-12-15: confirm first.
 - Owner: open suggestions in `docs/programs/kit-rules-review/second-cut.md` not taken up by the rules audit; outside skills overlapping kit rules (impeccable, refero-design, design-taste-frontend, `run` against Offload); old Claude project folders for removed paths.
 - Owner: tag and sign 2.x and 3.x, or cut the updater (`update.mjs --apply` refuses; `--rollback` goes to 1.6.6).
 - Owner: name `devNamespaces`, `localDatabases` and one `devSites` entry in the local config (Kubernetes and Medusa writes keep asking; Frappe has no worked-out gate).
 - Owner: 88 links in frappe16, Polemarch_app and 000-marketing point to the Mac mini drive; change nothing until the owner says where the frappe16 bench runs.
-- Guard gaps: `pkill`, `gh pr merge`, a local `mysqldump` get no check; `xargs echo` of a force-push text is blocked.
 - Developer tools: measure again 2026-12-29; Windows install untested; restic has no target; GlitchTip and Uptime Kuma need hosting (`docs/programs/dev-tools/plan.md`).
 - TonalDepth screen generator: plan approved 2026-12-15, runs in the `tonaldepth` repo (`docs/programs/tonaldepth-screen-generator/prompt-extend.md`); Foreman screen merges wait for it.
-- Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md, one yes per repo. Owner: four script ideas (`programs.mjs pending`, project check in doctor, shared release step, update all computers).
+- Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md, one yes per repo. Owner: three script ideas (project check in doctor, shared release step, update all computers).
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided

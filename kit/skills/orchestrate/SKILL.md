@@ -43,7 +43,7 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - For each finished unit: run `node <kit>/dupcheck.mjs --base feat/<slug>` in its worktree, and the checker agent when P09 asks. Merge into `feat/<slug>`, connect the seams, run `node <kit>/scripts/test-changed.mjs`, then update `tracker.md` (requirement ID -> brief -> owner -> test -> status). Merge nothing outside an approved pack, and no requirement ID without code and a test.
 - A UI unit follows its approved wireframe; show only screens that differ. Only you run tests on a shared bench site or test database.
 - After the last unit, run the full gate once and report in at most 3 lines what merged and what remains.
-- Ship: merge the remote main into `feat/<slug>`, run `gate.mjs --reuse`, then ask for the push yes (E07). Push and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.
+- Ship: merge the remote main into `feat/<slug>`, run `gate.mjs --reuse`, then ask for the push yes (E07; a `/ship` the user types in this chat counts). Push and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.
 - At program end, record the lessons as the checker agent's file describes, then run the consolidate skill (it ends with tidy; offer it if the user did not ask). Add tokens used against the budget (sum of `tokens.log`) to the final report.
 
 ## Rules for parallel work

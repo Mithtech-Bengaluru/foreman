@@ -81,7 +81,7 @@ nav button.last { margin-top: 24px; }
 
 /* Instructions, Read: one row per set, opened in place */
 table.sets { width: 100%; border-collapse: collapse; } table.sets th, table.sets td { text-align: left; vertical-align: baseline; padding: 10px 12px 10px 0; } table.sets tr + tr:not(.setopen) td { box-shadow: inset 0 1px 0 var(--edge); }
-table.sets th { font-size: 13px; color: var(--ink2); font-weight: 600; } table.sets th:nth-child(1) { width: 25%; } table.sets th:nth-child(3) { width: 180px; } table.sets th:nth-child(4) { width: 64px; } table.sets th:nth-child(5) { width: 170px; }
+table.sets th { font-size: 13px; color: var(--ink2); font-weight: 600; } table.sets th:nth-child(1) { width: 21%; } table.sets th:nth-child(3) { width: 150px; } table.sets th:nth-child(4) { width: 56px; } table.sets th:nth-child(5) { width: 130px; }
 .setname { display: grid; grid-template-columns: 18px 1fr; align-items: baseline; border: 0; background: none; padding: 4px 8px 4px 0; min-height: 32px; font-weight: 700; text-align: left; border-radius: 8px; } .setname::before { content: '▸'; color: var(--ink2); } .setname[aria-expanded="true"]::before { content: '▾'; } .setname:hover { background: var(--s3); }
 .setbody { background: var(--s2); box-shadow: var(--in); border-radius: 12px; padding: 4px 20px 16px; margin: 0 0 10px; } table.sets tr.setopen > td { padding-right: 0; }
 .instr { max-width: 75ch; padding: 16px 0 14px; } .instr + .instr { box-shadow: inset 0 1px 0 var(--edge); } .instr h3 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 6px; font-size: 17px; color: var(--ink); overflow-wrap: anywhere; }

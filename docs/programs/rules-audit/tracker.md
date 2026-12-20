@@ -12,3 +12,14 @@
 | RA-11, RA-12, RA-13 | U1 | session | `rules.mjs --check --strict`, word count | merged |
 | RA-14, RA-15 | U3 | session | consolidate-audit.mjs | merged |
 | RA-16 | coordinator | coordinator | word counts against baseline | merged |
+
+## Pass 2 (2026-12-20, one session per type of instruction)
+| Type | Note | Status |
+|---|---|---|
+| Rules | `pass2/rules.md` | merged |
+| Lessons | `pass2/lessons.md` | merged |
+| Skills | `pass2/skills.md` | merged |
+| Hooks and guard | `pass2/hooks.md` | merged |
+| Agents, patterns, templates, docs | `pass2/docs.md` | merged |
+
+Owner decisions: `STATUS.md`, Next.
