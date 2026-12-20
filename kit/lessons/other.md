@@ -16,11 +16,6 @@ Pin the image tag literally in compose after an upgrade, and check the resolved 
 - source: an app
 - added: 2026-11-17
 
-## OG10
-Owner rule: save every brag or promo video in the coding root folder 000.Video. Use one subfolder per repo, never inside a repo. Brag and promo videos sat inside project folders as untracked promo_video folders, up to 369 MB per repo.
-- source: two-macs
-- added: 2026-11-18
-
 ## OG17
 Verify each upload by hash and store any file that changes in base64 form. Infisical trims trailing newlines from secret values, so whole-file secrets may not round-trip.
 - source: an app
@@ -65,8 +60,3 @@ Walk back from the end by index or use trimEnd, and test by growth ratio with tw
 List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension linked to two Chrome browsers. The admin sign-in was in the browser not in use.
 - source: an app
 - added: 2026-12-11
-
-## OG26
-In Node, write a large answer to a pipe with process.stdout.write(text, () => process.exit(0)), never console.log then process.exit. The parent read only the first 64 KB and failed to parse the JSON.
-- source: foreman
-- added: 2026-12-15

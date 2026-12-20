@@ -28,6 +28,7 @@ Count deleted files before every merge. After a failed start, fix the cause and 
 ## P06
 Stop only processes you started, by process id or your own port. Never kill by name pattern. Keep scripts and temp files in your own worktree.
 - why: Kill patterns stopped sibling sessions' browsers and jobs, and a worker overwrote the coordinator's gate script.
+- ref: true
 
 ## P07
 Run one program per session. With three or more programs, one director session starts one coordinator per program and registers it: `node <kit>/scripts/programs.mjs register`. Only the user or the director briefs a coordinator. A coordinator briefs only its own workers.
@@ -54,6 +55,7 @@ Estimate a cross-cutting rebuild at three times a feature unit and split it in t
 Run `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no session and queue the units. At pause (exit 2), follow the order it prints. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md`. Resume one unit at a time, oldest first, when the check is ok.
 - why: Seventeen sessions ran at once on one Mac with nothing that watched memory; heavy slots and the disk floor do not stop memory pressure or swap.
 - check: health.mjs; worker.mjs refuses a start at hold or pause
+- ref: true
 
 ## P13
 Allow at most two fix rounds for each unit. Then the coordinator gives the director or the user two choices: accept a documented residual, or redesign.

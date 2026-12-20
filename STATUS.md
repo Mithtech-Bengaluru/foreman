@@ -1,11 +1,7 @@
 # Foreman: status
 
-## Continue on new account
-- Resume: `ORCHESTRATE resume rules-audit` in `/Volumes/bay/Coding/foreman` (state: `docs/programs/rules-audit/`, tracker lists what is left).
-- Left from the rules audit (3.0.8): orchestrate SKILL.md is 1,369 words (target about 1,050); frappe-dev 829 (target about 710); the E26 desktop hint check is not built; lessons RG09, OG26, OG10 have no destination file; N03 retires once the Next.js template names it.
-- The consolidate session for the account move deletes the finished audit sessions; this repo has no other open work.
-
 ## Now
+- 3.0.9 (2026-12-20): audit follow-ups done: E26 `ui-hint` hook; lessons RG09, OG26, OG10 filed; N03 retired; orchestrate 1,125 words and frappe-dev 735 (targets were about 1,050 and 710). The consolidate session for the account move deletes the finished audit sessions.
 - 3.0.8 (2026-12-20): rules audit done (98 rules; findings in `docs/programs/rules-audit/findings/`). Global rules 17 to 16 (C02 into E37); P03, P10 retired; stack and workflow text fixed; 8 report-only checks in `check-changed.mjs`; guard asks less on `git checkout`, `worktree remove --force`, `rm -r $VAR`; route guard follows an effort change in the same turn; protected sites only in the local config. Words loaded: 6,353 to 5,480.
 - 3.0.3 to 3.0.7 (2026-12-20): repo renamed to `foreman`; consolidate script; rule E37. Owner still renames the remote repos, then `git remote set-url origin https://git.po5.in/mithtech/foreman.git`. MacBook Air move: `docs/programs/foreman-rename/air-steps.md`.
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.

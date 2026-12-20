@@ -48,4 +48,12 @@ export async function checksAuditTests(t, tmp, baseEnv) {
   t('citedRetired: a longer id does not match a shorter one', citedRetired([['f', 'E022']], ['E02']).length === 0);
   const rc = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'rules.mjs'), '--check'], { encoding: 'utf8' });
   t('rules --check: exit 0, no retired id cited in kit/ today', rc.status === 0 && !/retired ids still cited/.test(rc.stderr), rc.stderr);
+  // E26: ui-hint prints once per session on a computer-use or Chrome call, never blocks
+  const uenv = { ...baseEnv, CLAUDE_CONFIG_DIR: path.join(T, 'uihint') };
+  const uh = (tool_name, session_id) => spawnSync(process.execPath, [path.join(KIT, 'hooks', 'ui-hint.mjs')], { input: JSON.stringify({ tool_name, session_id }), env: uenv, encoding: 'utf8' });
+  const a = uh('mcp__computer-use__screenshot', 's1'), b = uh('mcp__claude-in-chrome__navigate', 's1');
+  t('E26 hint: first computer-use call prints the line, exit 0', a.status === 0 && /E26/.test(a.stdout) && /additionalContext/.test(a.stdout), a.stdout + a.stderr);
+  t('E26 hint: second call in the same session is silent', b.status === 0 && b.stdout === '');
+  t('E26 hint: a new session prints again; other tools stay silent', /E26/.test(uh('mcp__claude-in-chrome__navigate', 's2').stdout) && uh('Bash', 's3').stdout === '');
+  t('E26 hint: bad input fails open', spawnSync(process.execPath, [path.join(KIT, 'hooks', 'ui-hint.mjs')], { input: '{bad', env: uenv, encoding: 'utf8' }).status === 0);
 }

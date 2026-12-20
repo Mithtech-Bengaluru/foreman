@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.9
+- Rules audit follow-ups. New `ui-hint` hook (report only): the first computer-use or Chrome call of a session prints the E26 line once. N03 retired (the web template names the checks). Lessons RG09 and OG26 now live in `lessons/parallel.md` (orchestrate), OG10 in `lessons/creative.md`.
+- Orchestrate skill 1,388 to 1,125 words (P06 and P12 moved to reference); frappe-dev 829 to 735.
+
 ## 3.0.8
 - Rules audit (all 98 rules; findings in `docs/programs/rules-audit/findings/`). Global rules 17 to 16: C02 merged into E37. P03 and P10 retired (scripts enforce them). Reworded core, stack and workflow rules; F21 names `IntegrationTestCase`; Medusa rules tell v1 from v2.
 - Orchestrate, creative and frappe-dev skills shorter; most P and V rules moved to reference files. Lessons merged and retired; lesson sources name stacks, not projects.

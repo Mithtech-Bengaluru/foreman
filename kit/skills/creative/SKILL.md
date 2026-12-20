@@ -20,4 +20,5 @@ description: Rules for every creative and marketing task (copy, images, video, m
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:creative:start -->
+- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/creative/reference.md`.
 <!-- kit-lessons:creative:end -->

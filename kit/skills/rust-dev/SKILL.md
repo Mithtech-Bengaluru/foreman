@@ -22,5 +22,5 @@ description: Rules for Rust work, including Tauri desktop and mobile apps, serve
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:rust:start -->
-- Search: before you build and when something fails, search the 12 lessons by topic: `rg -i '<topic>' <kit>/skills/rust-dev/reference.md`.
+- Search: before you build and when something fails, search the 11 lessons by topic: `rg -i '<topic>' <kit>/skills/rust-dev/reference.md`.
 <!-- kit-lessons:rust:end -->

@@ -31,11 +31,6 @@ Take the Java VM from the main webview JNI handle after the window exists, then 
 - source: a Rust app
 - added: 2026-11-28
 
-## RG09
-Write every grant in both the brief owns block and the units table. Make coordinator brief edits on the work branch before merging it into the unit branch. A worker's owned-file list comes from the brief's owns block. A grant written only in the units table never reaches the guard hook, so the guard blocks the worker.
-- source: a Rust app
-- added: 2026-11-28
-
 ## RG11
 Give poll-until-caught-up test helpers a 60 s budget and run the gate with RUST_TEST_THREADS=2 under load. Outbox-consumer catch-up loops in DB tests timed out at 10 s when other benches loaded the Mac (load ~9).
 - source: a Rust app
