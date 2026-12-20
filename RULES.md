@@ -124,4 +124,4 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - V07: Use no expression tags unless the owner asks for one on a line. Keep the first passing take. Never slow a finished clip. Never mute breaths. *Why: Each of these failed an owner listening test.* *(reference)*
 - V08: Add a misread term to `respell-en.json` or `respell-hi.json`, not to a generator. Run `verify.py` before you call a set done, and send the owner a sample before a release. *Why: Automatic gates pass clips that a listener rejects.* *(reference)*
 
-Lessons and gotchas (174): `kit/lessons/*.md`, shown in each stack skill.
+Lessons and gotchas (152): `kit/lessons/*.md`, shown in each stack skill.

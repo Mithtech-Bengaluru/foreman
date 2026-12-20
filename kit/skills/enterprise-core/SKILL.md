@@ -24,5 +24,5 @@ Set `Floor: money|permissions|production|contracts` on these tasks, and route le
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:enterprise:start -->
-- Search: before you build and when something fails, search the 5 lessons by topic: `rg -i '<topic>' <kit>/skills/enterprise-core/reference.md`.
+- Search: before you build and when something fails, search the 8 lessons by topic: `rg -i '<topic>' <kit>/skills/enterprise-core/reference.md`.
 <!-- kit-lessons:enterprise:end -->

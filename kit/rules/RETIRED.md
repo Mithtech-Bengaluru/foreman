@@ -37,3 +37,25 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - B13: merged into B09
 - P14: moved into templates/brief.md (Checked line)
 - P19: moved into orchestrate gates.md G3 plan table
+- FG33: merged into FG34
+- FG35: merged into FG34
+- FG44: merged into FG48
+- FG23: merged into FG58
+- FG81: merged into FG58
+- FG59: merged into FG85
+- FG47: merged into FG64
+- FG18: merged into FG51
+- OG06: merged into OG07
+- OG01: fixed: FOREMAN_NO_BACKGROUND exists and tests/tmp.mjs retries the delete
+- OG09: fixed: FOREMAN_NO_BACKGROUND exists and tests/tmp.mjs retries the delete
+- FG10: moved into patterns/rename-across-apps.md step 5
+- FG70: not an instruction; F10 and F13 cover it
+- RG04: fixed in hooks/route-guard.mjs
+- OG11: fixed: ship.mjs runs remote set-head
+- OG12: registry code removed
+- OG13: registry code removed
+- OG14: fixed in ship.mjs
+- OG15: fixed in ship.mjs
+- OG16: history of one clean-up; consolidate skill owns branch triage
+- NG11: E25 and the coding folder CLAUDE.md state it
+- NG13: belongs to the design-system repo's own file

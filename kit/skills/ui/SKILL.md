@@ -16,5 +16,5 @@ If another design skill is loaded, E25 wins: use TonalDepth tokens only.
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:ui:start -->
-- Search: before you build and when something fails, search the 1 lessons by topic: `rg -i '<topic>' <kit>/skills/ui/reference.md`.
+- Search: before you build and when something fails, search the 21 lessons by topic: `rg -i '<topic>' <kit>/skills/ui/reference.md`.
 <!-- kit-lessons:ui:end -->

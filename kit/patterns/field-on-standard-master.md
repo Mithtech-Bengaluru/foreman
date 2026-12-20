@@ -6,4 +6,4 @@ Size: S (follow these steps; skip planning). Escalate to M if a step does not fi
 2. Placement: generic `framith_<product>` if reusable, else `framith_<customer>`.
 3. Create a Custom Field with `module` = owning app module; export it as a filtered fixture.
 4. No copied values: use a Link field, or `fetch_from` for read-only display.
-5. Run `node <kit>/dupcheck.mjs` and a FrappeTestCase for the master.
+5. Run `node <kit>/dupcheck.mjs` and a test class for the master (F21).
