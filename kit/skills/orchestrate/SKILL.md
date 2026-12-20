@@ -12,11 +12,11 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 ## 1. State lives in files, not chat
 - `docs/programs/<slug>/` (committed): `requirements.md` (ID index), `modules/<module>/G1.md`, `G2.html`, `G3.md`, `adr/`, `approvals.md`, `plan.md`, `tracker.md`, `briefs/<unit>.md`.
 - `.claude/tasks/<slug>/` (gitignored): `status.md` (first line `gate: <G0|G1|G2|G3|wave N|ship>`), `questions.md`, `routing.log`, `tokens.log`.
-- Read these files, not old chat. Start fresh between gates and waves. On `ORCHESTRATE resume <slug>`, read status.md, tracker.md and questions.md, then continue.
+- Read these files, not old chat. Start fresh at each gate and wave. On `ORCHESTRATE resume <slug>`, read status.md, tracker.md and questions.md, then continue.
 - If the repo has its own workflow, map this skill onto its files. Never create a second one.
 
 ## 2. One approval (size L)
-- First confirm the points: every point, scope in and out, placement, assumptions, done when. Ask: Correct / Change something. Headless: print them with the question, then stop.
+- First confirm the points: every point, scope in and out, placement, assumptions, done when. Ask: Correct / Change something. Headless: print them, then stop.
 - Then write G0 to G3 for every module without stopping (pack contents: `gates.md`).
 - The user approves the whole program once, on the review page: run `node <kit>/review.mjs <slug>` in the background from the project root and give the localhost URL. Chat is never approval for L gates.
 - While waiting, send one PushNotification: "<slug>: waits for your approval".
@@ -43,9 +43,8 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - For each finished unit: run `node <kit>/dupcheck.mjs --base feat/<slug>` in its worktree, and the checker agent when P09 asks. Merge into `feat/<slug>`, connect the seams, run `node <kit>/scripts/test-changed.mjs`, then update `tracker.md` (requirement ID -> brief -> owner -> test -> status). Merge nothing outside an approved pack, and no requirement ID without code and a test.
 - A UI unit follows its approved wireframe; show only screens that differ. Only you run tests on a shared bench site or test database.
 - After the last unit, run the full gate once and report in at most 3 lines what merged and what remains.
-- Cleanup: when consolidate does not follow, ask once, then run `node <kit>/scripts/tidy.mjs --merged --into feat/<slug>`.
-- Ship: merge the remote main into `feat/<slug>`, run `gate.mjs --reuse`, then ask for the push yes (E07; a `/ship` typed in this chat counts). Push and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.
-- At program end, record the lessons as the checker agent's file describes, then run the consolidate skill (offer it if the user did not ask). Add tokens used against the budget (sum of `tokens.log`) to the final report.
+- Ship: merge the remote main into `feat/<slug>`, run `gate.mjs --reuse`, then ask for the push yes (E07). Push and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.
+- At program end, record the lessons as the checker agent's file describes, then run the consolidate skill (it ends with tidy; offer it if the user did not ask). Add tokens used against the budget (sum of `tokens.log`) to the final report.
 
 ## Rules for parallel work
 <!-- kit-rules:parallel:start -->

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 The user starts this with `/foreman:tidy [area] [project]`. Never offer it or start it yourself. No project: use the repo of the current folder. No area: run all of them.
 
-1. Run `node <kit>/scripts/tidy.mjs [work|rules|deps|disk|lessons] [--dir <repo>]`. It only reads, and it prints findings.
+1. Run `node <kit>/scripts/tidy.mjs [work|rules|deps|disk|lessons|kit] [--dir <repo>]`. It only reads, and it prints findings.
 2. Check each finding before you propose a change. A finding is a hint, not proof.
 3. Show one list per area: what, why, what you would do. Ask for a yes per area; for instruction files, show one diff per file and ask per file.
 4. Do only what the user approved. Run the script again and report what remains.
@@ -22,5 +22,6 @@ The user starts this with `/foreman:tidy [area] [project]`. Never offer it or st
 - **deps**: unused packages (Knip in JS repos), plus known security holes (`osv-scanner scan source -r .`). Offer plain `knip` for unused files and exports. Check scripts, config files and plugins before you propose a removal.
 - **disk**: rebuildable folders by size; old Rust builds with `cargo sweep --time 30`. Skip a folder that a running process uses.
 - **lessons**: finds lessons that wait to be sent and near-duplicate lessons in the kit repo.
+- **kit**: old kit copies and plugin versions. Only `tidy.mjs --apply kit` removes them, one y/n each.
 
 For slow or costly sessions, point the user to the built-in `/context` and `/usage`. For code cleanup, point to `/simplify`.

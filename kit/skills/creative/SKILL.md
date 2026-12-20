@@ -1,6 +1,6 @@
 ---
 name: creative
-description: Rules for every creative and marketing task (copy, images, video, music, SEO and marketing-health checks) and every voice-over, narration or text-to-speech job. MiniMax does the creative work; every voice-over is VoiceStudio Rani. Use before any marketing, SEO, creative or speech-audio work.
+description: Rules for creative and marketing work (copy, images, video, music, SEO) and every voice-over or text-to-speech job. Use before any such work; MiniMax makes it, VoiceStudio Rani speaks it.
 ---
 
 # creative
