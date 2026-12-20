@@ -1,5 +1,6 @@
 # TOGAF ADM mapping (read for size L)
 
+| Phase | Foreman output | Size |
 |---|---|---|
 | A Architecture Vision | the confirmed CONFIRM FIRST bullets, stakeholders, constraints | M, L |
 | B Business | capabilities, processes, roles | L |

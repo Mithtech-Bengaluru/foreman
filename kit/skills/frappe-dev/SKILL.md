@@ -8,7 +8,7 @@ description: Rules for Frappe, ERPNext, HRMS and India Compliance work, framith_
 ## Before building (G0, every size)
 1. Grep the index, never DocType JSON: `rg -i '<term>' .claude/index/frappe.txt`. Stale or missing: `node <kit>/index.mjs`.
 2. Grep the catalogue: `rg -i '<term>' <kit>/../catalog/`.
-3. Check the masters of rule F05, read the current docs (F27), then apply rule E01.
+3. Check the masters of rule F05, read the current docs (F27, M and L only), then apply rule E01.
 4. Run `node <kit>/dupcheck.mjs` before every commit.
 
 ## Placement
@@ -18,9 +18,9 @@ The customer app name comes from the local config `customerApps`; else propose o
 `node <kit>/driftcheck.mjs <site>` lists site customisations that live in no app, with a suggested app. Then apply F10 and F13.
 
 ## Gate
-- After a change to a DocType, report, print format, page, workspace or fixture: `node <kit>/scripts/dev-sync.mjs --site <dev-site>`. Exit code 4: run a full migrate.
+- After a change to a DocType, report, print format, page, workspace or fixture, run `node <kit>/scripts/dev-sync.mjs --site <dev-site>` in the bench checkout. Exit code 4: run a full migrate.
 - Tests: `node <kit>/scripts/test-changed.mjs --site <dev-site>`. In a worktree or full gate: `bench --site <dev-site> run-tests --app <app>`.
-- Full migrate (patches, new apps, install hooks, gate, production only): `bench --site <dev-site> migrate`. A local dev site needs no backup (E28).
+- Full migrate (patches, new apps, install hooks), dev and test sites only (F22): `bench --site <dev-site> migrate`.
 - Build only the app you changed: `bench build --app <app>`.
 
 ## Rules
