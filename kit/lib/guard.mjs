@@ -34,7 +34,7 @@ export function decide(input) {
     if (why) return deny(why);
     if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool) && file) {
       const site = protectedSites(cfg).find((s) => abs.includes(`/sites/${s}/`));
-      if (site) return deny(`${site} is a protected site (real data); its files are never edited`);
+      if (site) return deny(`${site} is a protected site (real data); its files are never edited (rule E28)`);
       return edit(abs, cwd);
     }
   }
@@ -43,7 +43,7 @@ export function decide(input) {
 
 // Commands that run text again (sh -c, eval, ssh …) are checked on the raw text, conservatively.
 // Tested on the command structure, so a word in quoted text, a here-doc or a file name (17-parallel.md) is not one.
-const REEVAL = /\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\b|(^|[\s;&|(`/])(eval|xargs|ssh|source|watch|parallel)(?=\s)|(^|[\s;&|])\.\s/;
+const REEVAL = /\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\b|(^|[\s;&|(`/])(eval|ssh|source|watch|parallel)(?=\s)|(^|[\s;&|(`/])xargs(?=\s)(?!\s+(-\S+\s+)*(echo|printf)(\s|$))|(^|[\s;&|])\.\s/;
 // a here-doc that feeds a shell or ssh is code
 const SHELL_DOC = /(^|[\s;&|(`/])(sh|bash|zsh|dash|fish|ssh)\b[^\n;&|]*<</;
 const WRAPPERS = new Set(['sudo', 'env', 'command', 'time', 'nohup', 'exec', 'nice']);
@@ -161,7 +161,7 @@ function destructive(c) {
   return null;
 }
 // Reading a secret file: the files a command reads are checked, not its text (a search for ".env" is fine).
-const READERS = new Set(['cat', 'less', 'more', 'head', 'tail', 'bat', 'nl', 'strings', 'xxd', 'od', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'awk', 'sed', 'cp', 'scp', 'rsync', 'source', '.', 'base64', 'open', 'code', 'jq', 'yq', 'cut', 'sort', 'diff', 'vi', 'vim', 'nano']);
+const READERS = new Set(['cat', 'less', 'more', 'head', 'tail', 'bat', 'nl', 'strings', 'xxd', 'od', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'awk', 'sed', 'cp', 'scp', 'rsync', 'source', '.', 'base64', 'open', 'code', 'jq', 'yq', 'cut', 'sort', 'diff', 'vi', 'vim', 'nano', 'tac', 'rev', 'paste', 'column', 'fold', 'comm', 'join']);
 const PATTERN_FIRST = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'awk', 'sed', 'jq', 'yq']);
 function secretRead({ w, dir }) {
   const files = [];
@@ -208,8 +208,8 @@ function benchSite({ w, dir }, cfg) {
   const site = si >= 0 ? w[si + 1] : null;
   const sub = w.filter((x, k) => !x.startsWith('-') && k > 0 && k !== si + 1)[0];
   const hit = w.find((x) => prot.includes(x));
-  if (hit) return sub === 'backup' ? ask(`backup of the protected site ${hit}`) : deny(`${hit} is a protected site (real data); no bench command may touch it`);
-  if (site === 'all' && prot.length && sub !== 'backup') return deny(`--site all includes the protected site ${prot[0]}; name the site`);
+  if (hit) return sub === 'backup' ? ask(`backup of the protected site ${hit} (rule E28)`) : deny(`${hit} is a protected site (real data); no bench command may touch it (rule E28)`);
+  if (site === 'all' && prot.length && sub !== 'backup') return deny(`--site all includes the protected site ${prot[0]}; name the site (rule E28)`);
   const isDev = isDevSite(site, cfg);
   if (sub === 'migrate') {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
@@ -225,7 +225,7 @@ function benchSite({ w, dir }, cfg) {
 function protectedFiles({ w }, cfg) {
   if (!['rm', 'mv', 'cp', 'truncate', 'chmod', 'chown', 'tar', 'rsync', 'mysql', 'mariadb', 'psql', 'mysqldump'].includes(base(w[0]))) return null;
   const hit = protectedIn(w.join(' '), cfg);
-  return hit ? deny(`${hit} is a protected site (real data); this command names it`) : null;
+  return hit ? deny(`${hit} is a protected site (real data); this command names it (rule E28)`) : null;
 }
 
 // Rule E08: a deploy runs unasked only with a key file in the project folder and a fresh gate pass.
@@ -282,7 +282,7 @@ function bash(cmd, cwd, cfg) {
     for (const r of R.secretRaw || []) if (rx(r.re).test(cmd)) return deny(r.why);
     for (const r of R.gitPushRaw || []) if (rx(r.re).test(cmd)) return deny(r.why);
     const hit = protectedIn(cmd, cfg);
-    if (hit && /\bbench\b/.test(cmd)) return deny(`${hit} is a protected site (real data); no bench command may touch it`);
+    if (hit && /\bbench\b/.test(cmd)) return deny(`${hit} is a protected site (real data); no bench command may touch it (rule E28)`);
   }
   let allow = null, wait = null;
   const cmds = commands(cmd, cwd);
@@ -294,7 +294,8 @@ function bash(cmd, cwd, cfg) {
   }
   if (wait) return wait;
   if (raw && /\bbench\b[^;&|\n]*\bmigrate\b/.test(cmd)) return ask('bench migrate inside a nested shell; check the site');
-  if (/NODE_ENV=production[^;&|\n]*medusa\s+db:(migrate|sync)|medusa\s+db:(migrate|sync)[^;&|\n]*--production/.test(cmd)) return deny('production Medusa migrations are blocked');
+  if (/\b(psql|mysql|mariadb|mysqladmin)\b/.test(structural(cmd)) && /\bdrop\s+(database|schema)\b/i.test(cmd)) return ask('database drop needs your yes (rule E28)');
+  if (/NODE_ENV=production[^;&|\n]*medusa\s+db:(migrate|sync)|medusa\s+db:(migrate|sync)[^;&|\n]*--production/.test(cmd)) return deny('production Medusa migrations are blocked (rule E28)');
   // a remote command is quoted text: for ssh, check the whole command, quotes included
   const plain = structural(cmd);
   const text = /(^|[\s;&|(])ssh\s/.test(plain) ? cmd : plain;

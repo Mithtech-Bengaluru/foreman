@@ -5,19 +5,19 @@
   "secretPaths": [
     {
       "re": "(^|/)\\.env(\\.[\\w.-]+)?$",
-      "why": ".env files are never read (rule E10)"
+      "why": ".env files are never read or edited (rule E10)"
     },
     {
       "re": "(^|/)\\.ssh(/|$)|(^|/)id_(rsa|ed25519|ecdsa)$|\\.pem$|(^|/)(certs?|ssl|tls|keys|secrets?|private)/[^/]+\\.key$",
-      "why": "key files are never read (rule E10)"
+      "why": "key files are never read or edited (rule E10)"
     },
     {
       "re": "(^|/)\\.aws(/|$)|(^|/)\\.npmrc$|(^|/)credentials(/|$)|(^|/)credentials\\.(json|ya?ml|txt|csv|env)$|(^|/)000-credentials(/|$)|_pw\\.txt$",
-      "why": "credential files are never read (rule E10)"
+      "why": "credential files are never read or edited (rule E10)"
     },
     {
       "re": "(^|/)sites/([^/]+/)?(site_config|common_site_config)\\.json$",
-      "why": "site config files hold database passwords and are never read (rule E10)"
+      "why": "site config files hold database passwords and are never read or edited (rule E10)"
     }
   ],
   "secretPathAllow": "(^|/)\\.env\\.(example|sample|template)$",
@@ -40,11 +40,11 @@
   "bashAsk": [
     {
       "re": "\\b(npm|pnpm|yarn)\\s+publish\\b|\\bcargo\\s+publish\\b",
-      "why": "package publish needs your yes"
+      "why": "a package publish needs your yes (rule E07)"
     },
     {
       "re": "\\b(dropdb|mysqladmin\\s+drop|drop\\s+database)\\b|\\bbench\\b.*\\b(drop-site|restore|reinstall)\\b|\\bpg_restore\\b|\\bmysql\\b[^|]*<",
-      "why": "database drop/restore needs your yes"
+      "why": "a database drop or restore needs your yes (rule E28)"
     },
     {
       "re": "\\bmedusa\\s+db:(migrate|sync)\\b",
@@ -77,7 +77,7 @@
     },
     {
       "re": "\\bgh\\s+release\\s+create\\b|\\bterraform\\s+apply\\b",
-      "why": "a release or an infrastructure change needs your yes"
+      "why": "a release (rule E07) or an infrastructure change needs your yes"
     },
     {
       "re": "\\bssh\\b[^;&|\\n]*\\b(bench|psql|mysql|mariadb|mysqldump|pg_dump|pg_restore)\\b",

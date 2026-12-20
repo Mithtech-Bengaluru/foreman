@@ -95,7 +95,7 @@ const PROTECTED_VERBS: &[&str] =
     &["rm", "mv", "cp", "truncate", "chmod", "chown", "tar", "rsync", "mysql", "mariadb", "psql", "mysqldump"];
 const READERS: &[&str] = &[
     "cat", "less", "more", "head", "tail", "bat", "nl", "strings", "xxd", "od", "grep", "egrep", "fgrep", "rg", "ag", "awk",
-    "sed", "cp", "scp", "rsync", "source", ".", "base64", "open", "code", "jq", "yq", "cut", "sort", "diff", "vi", "vim", "nano",
+    "sed", "cp", "scp", "rsync", "source", ".", "base64", "open", "code", "jq", "yq", "cut", "sort", "diff", "vi", "vim", "nano", "tac", "rev", "paste", "column", "fold", "comm", "join",
 ];
 const PATTERN_FIRST: &[&str] = &["grep", "egrep", "fgrep", "rg", "ag", "awk", "sed", "jq", "yq"];
 const SPLIT: &str = r"&&|\|\||[;&|\n()`{}]|\$\(";
@@ -331,13 +331,13 @@ impl Guard {
             .map_or("", |(_, x)| *x);
         if let Some(hit) = w.iter().find(|x| prot.contains(x)) {
             return Some(if sub == "backup" {
-                ask(format!("backup of the protected site {hit}"))
+                ask(format!("backup of the protected site {hit} (rule E28)"))
             } else {
-                deny(format!("{hit} is a protected site (real data); no bench command may touch it"))
+                deny(format!("{hit} is a protected site (real data); no bench command may touch it (rule E28)"))
             });
         }
         if site == "all" && !prot.is_empty() && sub != "backup" {
-            return Some(deny(format!("--site all includes the protected site {}; name the site", prot[0])));
+            return Some(deny(format!("--site all includes the protected site {}; name the site (rule E28)", prot[0])));
         }
         let is_dev = self.is_dev_site(site);
         if sub == "migrate" {
@@ -362,7 +362,7 @@ impl Guard {
         if !PROTECTED_VERBS.contains(&base(&c.w[0])) {
             return None;
         }
-        self.protected_in(&c.w.join(" ")).map(|hit| deny(format!("{hit} is a protected site (real data); this command names it")))
+        self.protected_in(&c.w.join(" ")).map(|hit| deny(format!("{hit} is a protected site (real data); this command names it (rule E28)")))
     }
     // commands that can destroy uncommitted or unpushed work always ask first
     fn destructive(&self, c: &Cmd) -> Option<Decision> {
@@ -572,7 +572,7 @@ impl Guard {
     fn bash(&self, cmd: &str, cwd: &str) -> Option<Decision> {
         let bare = structural(cmd);
         // commands that run text again (sh -c, eval, ssh …) are checked on the raw text
-        let raw = has(r"\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\b|(^|[\s;&|(`/])(eval|xargs|ssh|source|watch|parallel)(?=\s)|(^|[\s;&|])\.\s", &bare)
+        let raw = has(r"\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\b|(^|[\s;&|(`/])(eval|ssh|source|watch|parallel)(?=\s)|(^|[\s;&|(`/])xargs(?=\s)(?!\s+(-\S+\s+)*(echo|printf)(\s|$))|(^|[\s;&|])\.\s", &bare)
             // a here-doc that feeds a shell or ssh is code
             || has(r"(^|[\s;&|(`/])(sh|bash|zsh|dash|fish|ssh)\b[^\n;&|]*<<", cmd);
         // dumping the whole environment prints every secret in it
@@ -588,7 +588,7 @@ impl Guard {
             }
             if let Some(hit) = self.protected_in(cmd) {
                 if has(r"\bbench\b", cmd) {
-                    return Some(deny(format!("{hit} is a protected site (real data); no bench command may touch it")));
+                    return Some(deny(format!("{hit} is a protected site (real data); no bench command may touch it (rule E28)")));
                 }
             }
         }
@@ -615,8 +615,11 @@ impl Guard {
         if raw && has(r"\bbench\b[^;&|\n]*\bmigrate\b", cmd) {
             return Some(ask("bench migrate inside a nested shell; check the site"));
         }
+        if has(r"\b(psql|mysql|mariadb|mysqladmin)\b", &bare) && has_i(r"\bdrop\s+(database|schema)\b", cmd) {
+            return Some(ask("database drop needs your yes (rule E28)"));
+        }
         if has(r"NODE_ENV=production[^;&|\n]*medusa\s+db:(migrate|sync)|medusa\s+db:(migrate|sync)[^;&|\n]*--production", cmd) {
-            return Some(deny("production Medusa migrations are blocked"));
+            return Some(deny("production Medusa migrations are blocked (rule E28)"));
         }
         // a remote command is quoted text: for ssh, check the whole command, quotes included
         let text = if has(r"(^|[\s;&|(])ssh\s", &bare) { cmd } else { bare.as_str() };
@@ -709,7 +712,7 @@ impl Guard {
         }
         if writes && !file.is_empty() {
             if let Some(site) = self.protected_sites().into_iter().find(|s| abs.contains(&format!("/sites/{s}/"))) {
-                return Some(deny(format!("{site} is a protected site (real data); its files are never edited")));
+                return Some(deny(format!("{site} is a protected site (real data); its files are never edited (rule E28)")));
             }
             return self.edit(&abs, &cwd);
         }
