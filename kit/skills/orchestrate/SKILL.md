@@ -58,7 +58,7 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - P09: Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps. The worker tests its changed files. A merge gets the affected tests. The batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
 - P12: Run `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no session and queue the units. At pause (exit 2), follow the order it prints. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md`. Resume one unit at a time, oldest first, when the check is ok.
 - P16: Use one session for most work. Start parallel sessions only for large parts that share no files. Run at most 3 at once, each in its own worktree, within P01, P08 and P12. Plan at most 2 waves: the shared base first, then everything else.
-- More: 12 rare rules in `reference.md` in this skill folder (P02, P03, P04, P05, P07, P08, P10, P11, P13, P15, P17, P18). Read it when the task touches them.
+- More: 10 rare rules in `reference.md` in this skill folder (P02, P04, P05, P07, P08, P11, P13, P15, P17, P18). Read it when the task touches them.
 <!-- kit-rules:parallel:end -->
 
 ## Lessons for parallel work

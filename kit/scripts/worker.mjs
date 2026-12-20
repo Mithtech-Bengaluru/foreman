@@ -5,7 +5,7 @@
 //   node kit/scripts/worker.mjs <slug> <unit> --answer "<text>"   resume the unit with an answer
 //   node kit/scripts/worker.mjs <slug> <unit> --merged      after the unit merged: delete its build output folders
 // At most 3 units at once by default (`maxParallel`, 0 = no cap; rule P16); heavy jobs queue on machine-wide slots (P01).
-// A unit never starts twice (P05), never when the drive is below `minFreeGB` (P03), and never when the
+// A unit never starts twice (P05), never when the drive is below `minFreeGB`, and never when the
 // machine health is at hold or pause (P12).
 // Model/effort come from lib/route.mjs: the brief's `Route:` line (a route id, or legacy model/effort) and `Floor:` line.
 // A unit that failed before is escalated by the ladder (retry once, raise one step, then park).
@@ -76,7 +76,7 @@ if (flag('--merged')) {
 if (live.includes(u.unit)) { console.log(`${u.unit} | blocked | already running; never start a second session for one unit (P05) | 0 | none`); process.exit(0); }
 if (maxPar > 0 && live.length >= maxPar && !live.includes(u.unit)) { console.log(`${u.unit} | blocked | ${live.length} units running (max ${maxPar}); start it after one finishes | 0 | none`); process.exit(0); }
 const disk = diskCheck(path.dirname(root), cfg);
-if (!disk.ok) { console.log(`${u.unit} | blocked | ${disk.free} GB free, below the ${disk.floor} GB floor (P03); delete merged units' build output first | 0 | disk`); process.exit(0); }
+if (!disk.ok) { console.log(`${u.unit} | blocked | ${disk.free} GB free, below the ${disk.floor} GB floor; delete merged units' build output first | 0 | disk`); process.exit(0); }
 const health = healthCheck(path.dirname(root), cfg);
 if (health.code > 0) { console.log(`${u.unit} | blocked | machine health ${health.level}: ${health.why.join('; ')} (P12); queue the unit and check again after a unit ends | 0 | health`); process.exit(0); }
 
@@ -102,7 +102,7 @@ const sysText = readText(promptFile).replace(/^---[\s\S]*?---\n/, '');
 const sysFile = path.join(wt, '.claude', 'tasks', slug, 'worker-system.md');
 const cmd = ['-p', IS_WIN ? prompt.replace(/\r?\n/g, ' ') : prompt, '--model', model, '--effort', u.effort, '--permission-mode', 'bypassPermissions', '--output-format', 'stream-json', '--verbose',
   ...(IS_WIN ? ['--append-system-prompt-file', sysFile] : ['--append-system-prompt', sysText])];
-// lean start (P10): no MCP servers and no Chrome for headless workers unless the local config turns it off
+// lean start: no MCP servers and no Chrome for headless workers unless the local config turns it off
 if (cfg.leanWorkers !== false) cmd.push('--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--no-chrome');
 if (flag('--dry-run')) { console.log(`routing ${model}/${u.effort}: ${u.reason}\nworktree ${wt} (branch ${branch})\nclaude ${cmd.slice(0, 1).join(' ')} "<prompt>" ${cmd.slice(2, 11).join(' ')} --append-system-prompt <worker agent>`); process.exit(0); }
 

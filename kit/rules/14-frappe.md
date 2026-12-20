@@ -33,6 +33,7 @@ Before you change an app without the `framith_` prefix, report what it holds and
 
 ## F13
 Export Custom Fields and Property Setters as fixtures filtered by module. Blanket fixtures overwrite other apps.
+- check: check-changed.mjs (report only)
 
 ## F14
 Put data changes in idempotent patches listed in patches.txt.
@@ -74,3 +75,4 @@ Before you plan an M or L task on a Frappe app (ERPNext and HRMS included), sear
 ## F28
 Never call `frappe.init` or connect by hand. Run probes only under `run-tests`, and count the rows before and after.
 - why: Probes outside the test runner left rows on test sites.
+- check: check-changed.mjs (report only)

@@ -26,6 +26,7 @@ Define models with model.define and generate migrations with the CLI. Never acce
 
 ## M10
 Use strict TypeScript with no `any`. Verify the signature of every webhook.
+- check: check-changed.mjs (report only)
 
 ## M11
 Publish plugins as `@mithtech-medusa/mithusa-<name>` to the private registry. Commit an npm config that names the scope registry, with no token (E10). Use semver, @medusajs/* as peerDependencies, a README and a CHANGELOG.

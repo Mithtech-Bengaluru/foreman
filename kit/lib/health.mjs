@@ -1,6 +1,6 @@
 // Machine health for parallel sessions (rule P12): free memory, swap, load per core and free disk.
 // Levels: ok (0), hold (1: start no new session), pause (2: stop sessions in the P12 order).
-// Thresholds come from `health` in the local config; free disk reuses `minFreeGB` (P03).
+// Thresholds come from `health` in the local config; free disk reuses `minFreeGB`.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

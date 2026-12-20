@@ -13,12 +13,6 @@ Delete a unit's build output when it merges: `node <kit>/scripts/worker.mjs <slu
 - check: worker.mjs sets CARGO_TARGET_DIR and CARGO_BUILD_JOBS
 - ref: true
 
-## P03
-Start no unit when the drive has less than `minFreeGB` free (default 30); free merged units' build output first.
-- why: A full disk stops every gate and session at once.
-- check: worker.mjs
-- ref: true
-
 ## P04
 Give each program its own test site. Run release gates on a fresh private copy; the approved plan names it, and that approval is the E28 yes. Tests count only the rows they create. Migrate a shared dev site only from the bench checkout.
 - why: Sessions sharing one site undid each other's rows and failed each other's gates.
@@ -50,12 +44,6 @@ Give every shared resource (shared site or stack, design system, production site
 Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps. The worker tests its changed files. A merge gets the affected tests. The batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
 - why: Owner, 2026-12-15: a full run and a checker per unit were the longest waits. The batch gate still runs before any push.
 - check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
-
-## P10
-Resume a worker's own session after a token cap. The commit and test habits are in `<kit>/agents/worker.md`.
-- why: Workers spent up to 1.2M tokens and committed nothing; background test runs finished after the worker stopped; fixed start-up context was 58 percent of one program's tokens.
-- check: worker.mjs (leanWorkers, default on)
-- ref: true
 
 ## P11
 Estimate a cross-cutting rebuild at three times a feature unit and split it in two. Before reviewing a resumed unit, check each brief item against the diff.

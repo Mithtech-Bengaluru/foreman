@@ -14,6 +14,7 @@ The house voice is Rani in VoiceStudio. The profile ids and the OmniVoice except
 ## V02
 Make every voice-over in VoiceStudio, including marketing videos and ads. Never use MiniMax speech, voice clone or voice design. MiniMax may write the script; VoiceStudio speaks it.
 - why: Owner decision 2026-12-14: VoiceStudio is the better voice, runs locally and already holds Rani; one engine keeps one voice.
+- check: check-changed.mjs (report only)
 
 ## V03
 Save each speech master under `$TTS_OUTPUT/<product>/<lang>/<set>/` and add a README row for a new product. Keep masters as FLAC. Delete a WAV only after a sample-for-sample check. Keep serving MP3s in the product repo; never commit masters.

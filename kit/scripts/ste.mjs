@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Optional ASD-STE100 check for bullets (rule C02). Not part of the gate; run it by hand on a file.
+// Optional ASD-STE100 check for bullets (rule E37). Not part of the gate; run it by hand on a file.
 // It lists bullet sentences that break a rule: more than 20 words for an instruction or 25 for a
 // description, passive voice, or a word from a short banned list. It is a heuristic, not the STE dictionary.
 //   node kit/scripts/ste.mjs [files...]     (default: kit/rules/ rules, lessons, patterns and every skill's SKILL.md)

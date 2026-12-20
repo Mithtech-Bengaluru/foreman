@@ -59,3 +59,6 @@ Never reuse an id listed here. `rules.mjs retire` and `rules.mjs move` add lines
 - OG16: history of one clean-up; consolidate skill owns branch triage
 - NG11: E25 and the coding folder CLAUDE.md state it
 - NG13: belongs to the design-system repo's own file
+- C02: merged into E37 (rules-audit D2)
+- P03: worker.mjs and health.mjs refuse a start below minFreeGB (rules-audit D1)
+- P10: worker.md and worker.mjs cover it (rules-audit D1)

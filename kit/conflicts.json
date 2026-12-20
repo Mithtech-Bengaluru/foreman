@@ -50,7 +50,7 @@
     {
       "id": "verbose-output",
       "re": "\\b(be verbose|explain (everything|each step) in detail|always give (long|detailed) (answers|explanations)|long(er)? (answers|responses) (are )?(preferred|better))",
-      "rule": "C02",
+      "rule": "E37",
       "scopes": [
         "claude_md",
         "memory",
