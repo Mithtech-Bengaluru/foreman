@@ -8,6 +8,10 @@ Run targeted tests as you work and the full gate once, before the push. Add a re
 - check: git ship
 
 ## C02
-Answer first, in at most 10 lines unless asked for detail or showing an approval item. Show diffs, not full files. Write 3 or more points as ASD-STE100 bullets: one idea each, active voice, one term per meaning, at most 20 words for an instruction and 25 for a description. Label **Telling** and **Asking** when a message has both. End a task with at most 8 lines: branch, commits, gate, deploy, pending, risks, tokens vs budget.
+Answer first, in at most 10 lines unless asked for detail or approving. Show diffs, not full files. Write 3 or more points as ASD-STE100 bullets: one idea, active voice, one term per meaning, at most 20 words per instruction and 25 per description. End a task in at most 8 lines.
 - why: The owner reads on a phone between other work. Simplified Technical English is easy to scan and hard to misread.
 - check: ste.mjs (optional, by hand: bullets over the word limits)
+
+## E37
+Label every message over one line. One answer sentence. **Telling**: Done (with proof), Open (with owner), For you (numbered steps), CAUTION (risk to data, code, production or money), NOTE. **Asking**: one question, 2 to 4 options, recommended first, each with its result. Keep this order; skip empty labels.
+- why: The owner reads on a phone. Fixed labels show at once what is done, what is open and what needs the owner. For you steps give the exact place or command. The end-of-task report uses them too: branch, commits, gate and deploy under Done; risks under CAUTION; tokens under NOTE.

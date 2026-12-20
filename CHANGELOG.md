@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.7
+- New rule E37: every message over one line is labelled. One answer sentence, then **Telling** with Done (with proof), Open (with owner), For you (numbered steps), CAUTION and NOTE, then **Asking** (one question, 2 to 4 options, recommended first, each with its result). Empty labels are skipped. The end-of-task report uses the same labels.
+- C02 is shorter: the label text moved to E37.
+
 ## 3.0.6
 - Consolidate: new `kit/scripts/consolidate.mjs`. `stock` lists the target branch, this checkout, worktrees and every other clone of the repo on the computer (same first commit), with unpushed commits, unsaved files, stashes and sessions matched by real path (a symlinked folder counts), unmerged branches, remotes and version clashes. `finish` runs the gate, writes the gate line into the last commit, pushes to the upstream only, deletes merged branches there and runs `tidy.mjs --merged`.
 - Consolidate no longer pushes to every remote: mirrors such as the GitHub copy follow their sync job, and a dead remote is reported. Two branches or clones that set the same version, or one at or below the target's, get the next free version. STATUS.md is updated before the push.
