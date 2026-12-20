@@ -1,34 +1,29 @@
 # Foreman: status
 
+## Continue on new account
+- Resume: `ORCHESTRATE resume rules-audit` in `/Volumes/bay/Coding/foreman` (state: `docs/programs/rules-audit/`, tracker lists what is left).
+- Left from the rules audit (3.0.8): orchestrate SKILL.md is 1,369 words (target about 1,050); frappe-dev 829 (target about 710); the E26 desktop hint check is not built; lessons RG09, OG26, OG10 have no destination file; N03 retires once the Next.js template names it.
+- The consolidate session for the account move deletes the finished audit sessions; this repo has no other open work.
+
 ## Now
-- 3.0.4 (2026-12-20, not pushed): the account Instructions step comes from `kit/lib/account.mjs` and fits the OS (macOS Cmd+, in the Claude app; Windows Ctrl+, with the full path; Linux claude.ai). Shown by the installer, the setup screen and Foreman's Instructions list. Windows and Linux text not checked on a real computer.
-- 3.0.3 to 3.0.7 (2026-12-20): repo and folders renamed to `foreman`; consolidate script (3.0.6); rule E37 (3.0.7). On the Mac mini the kit lives only in `/Volumes/bay/Coding/foreman`, installed from there (owner). Owner still renames the three remote repos; then `git remote set-url origin https://git.po5.in/mithtech/foreman.git`. The MacBook Air needs its own move: `docs/programs/foreman-rename/air-steps.md`.
-- 3.0.2 (route guard, 2026-12-19): every session gets at least Sonnet unless its route is light or intake; a start above the caller's model or effort is blocked. Other computers need `install.mjs` to rebuild the hook. Windows and Linux are untested.
-- Wireframe `docs/programs/foreman/wireframe-screens.html` (five screens and Settings) is committed; not yet approved for building.
+- 3.0.8 (2026-12-20): rules audit done (98 rules; findings in `docs/programs/rules-audit/findings/`). Global rules 17 to 16 (C02 into E37); P03, P10 retired; stack and workflow text fixed; 8 report-only checks in `check-changed.mjs`; guard asks less on `git checkout`, `worktree remove --force`, `rm -r $VAR`; route guard follows an effort change in the same turn; protected sites only in the local config. Words loaded: 6,353 to 5,480.
+- 3.0.3 to 3.0.7 (2026-12-20): repo renamed to `foreman`; consolidate script; rule E37. Owner still renames the remote repos, then `git remote set-url origin https://git.po5.in/mithtech/foreman.git`. MacBook Air move: `docs/programs/foreman-rename/air-steps.md`.
+- 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- **Next program `foreman-next`** (owner requests 2026-12-16, relayed from a side chat; size L; owner 2026-12-16: goes to the next developer; instruction set `docs/programs/foreman-next/prompt.md`, the next developer first installs the Linux version of Foreman, then runs it): (1) self-improving instructions: Claude switches off a working instruction that causes problems, reversibly, with reason, evidence and a proposed edit; never the guard, permissions, secrets, push, deploy, production or limits on Claude, where it only proposes; Inbox, re-enable, audit log, guard log feeds proposals; (2) Claude always asks in the session too, not only in Foreman; (3) Claude suggests MCP servers and tools, the user approves each install; (4) a local Foreman MCP server or CLI so Claude edits Foreman without computer use; (5) optional Claude Code and MiniMax installer steps with consent per download; (6) one rule source with generators per AI agent (Claude files untouched; AGENTS.md and others), a coverage table, and hook alternatives where an agent has none, after researching each agent's real hook support. Points 3 and 4 touch the MCP servers the owner parked on 2026-12-15: confirm first.
-- Owner: choose from the open suggestions at the end of `docs/programs/kit-rules-review/second-cut.md` (per-rule table in `sorting.md`).
-- Developer tools: measure again on 2026-12-29; run the install once on a Windows computer (tool setup is untested there); restic is installed but has no backup target yet; GlitchTip and Uptime Kuma need hosting choices: `docs/programs/dev-tools/plan.md`.
-- Frappe apps get no worked-out gate until `devSites` names one dev site in the local config.
-- TonalDepth screen generator: owner wants it to cover everything (all platforms, page types, phones and devices). Prompt: `docs/programs/tonaldepth-screen-generator/prompt-extend.md`; run it in the tonaldepth repo. Foreman screen merges (wireframe `docs/programs/foreman/wireframe-merge.html`) are parked until then.
-- TonalDepth screen generator: plan approved 2026-12-15 (branch `air/screen-generator-plan-df2108` in the `tonaldepth` repo); building runs on the Mac mini; no code pushed yet. When its page templates exist, change U01: approve each template once, then only a screenshot check, no wireframe.
-- Owner: push `main` to the private GitHub copy if wanted.
-- Owner: 2.x and 3.x releases have no tags and the kit has no signing key, so `update.mjs --apply` refuses and `--rollback` goes to 1.6.6. Tag and sign, or cut the updater.
-- Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md. Needs a yes per repo.
-- Guard: `echo '…git push --force…' | xargs echo` is blocked though harmless. A package file edit plus a plain install passes the new-dependency ask. `pkill`, `gh pr merge`, a plain push and a local `mysqldump` get no check.
-- Not verified live: `worker.mjs` on Windows, a real pause across coordinators.
-- Owner: name them, then set `devNamespaces` and `localDatabases` in this Mac's local config, or Kubernetes and Medusa writes keep asking.
-- Owner, four script ideas, proposed by extending what exists: `programs.mjs pending` as "what needs me" and a report-only project check in `install.mjs --doctor` (both small); one release step shared with `maintain.mjs`, and one command to update all computers (both need the tag and signing decision).
-- Owner: 88 links inside projects still point to the Mac mini's drive (frappe16 63, Polemarch_app 21, 000-marketing 4). Change nothing until the owner says whether the frappe16 bench runs on this Mac. Idea: show broken links in Foreman Work or Clean up.
-- Overlap review 2026-12-15: 11 of 15 done. The coding folder CLAUDE.md no longer repeats E32, E28 and E25, and kit commits use the GitHub noreply address in this repo's git config. Open: Foreman screen merges, parked behind the screen generator.
-- Phones and other devices: cloud sessions are parked (owner 2026-12-15: none planned soon). `install.mjs --cloud` and the setup script in `docs/cloud-sessions.md` stay ready; plugin hooks in cloud sessions are not verified. Phone notifications use Claude push through Remote Control only (owner's choice 2026-12-15): a failed gate and a waiting program ask for one PushNotification. Still open: screen checks lack iOS simulator and Android emulator captures; no Android rule or skill.
-- Parked by the owner 2026-12-15: MCP servers from the kit (proposal: context7 for all, mlx-whisper and audio-analysis optional, infisical flagged against E10).
-- Next: rules audit with a coordinator and parallel sessions (prompt given to the owner 2026-12-20), started in `/Volumes/bay/Coding/foreman`.
-- Audit 2026-12-20, owner to decide: outside skills overlap kit rules (impeccable, refero-design and design-taste-frontend against TonalDepth-only screens; the `run` skill against Offload); two project files repeat E25 and two are over 1,300 words (Foreman, Instructions); old Claude project folders for removed paths.
-- **Foreman**: built and pushed (bac78d2, 2026-12-15): Work, AI and models, Instructions (sources, filters, Fix, hooks and blockers, a view per type), What Claude reads here, Analytics, removal of outside skills, plugins and MCP servers, a start shortcut, "Out of date" and "Twice" problems. Tested on macOS only. Open: the Claude tagging pass (needs the owner's go-ahead), update and release (needs the tag and signing decision). Plan: `docs/programs/foreman/plan.md`.
+- **`foreman-next`** (L, goes to the next developer): `docs/programs/foreman-next/prompt.md`. Points 3 and 4 touch the MCP servers parked 2026-12-15: confirm first.
+- Owner: open suggestions in `docs/programs/kit-rules-review/second-cut.md` not taken up by the rules audit; outside skills overlapping kit rules (impeccable, refero-design, design-taste-frontend, `run` against Offload); old Claude project folders for removed paths.
+- Owner: tag and sign 2.x and 3.x, or cut the updater (`update.mjs --apply` refuses; `--rollback` goes to 1.6.6).
+- Owner: name `devNamespaces`, `localDatabases` and one `devSites` entry in the local config (Kubernetes and Medusa writes keep asking; Frappe has no worked-out gate).
+- Owner: 88 links in frappe16, Polemarch_app and 000-marketing point to the Mac mini drive; change nothing until the owner says where the frappe16 bench runs.
+- Guard gaps: `pkill`, `gh pr merge`, a local `mysqldump` get no check; `xargs echo` of a force-push text is blocked.
+- Developer tools: measure again 2026-12-29; Windows install untested; restic has no target; GlitchTip and Uptime Kuma need hosting (`docs/programs/dev-tools/plan.md`).
+- TonalDepth screen generator: plan approved 2026-12-15, runs in the `tonaldepth` repo (`docs/programs/tonaldepth-screen-generator/prompt-extend.md`); Foreman screen merges wait for it.
+- Other repos: merge HANDOFF.md and `pending_work/` into STATUS.md, one yes per repo. Owner: four script ideas (`programs.mjs pending`, project check in doctor, shared release step, update all computers).
+- Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-20 (rules audit, review page): a `/ship` the owner types in the session chat is the E07 push yes; lesson sources name stacks, not projects; protected sites live only in the local config; C02, P03, P10 retired.
 - 2026-12-20: the kit has one folder per computer, inside the coding folder (`/Volumes/bay/Coding/foreman` on the Mac mini); no second clone in the home folder.
 - 2026-12-20: the repo, remotes and folders are named `foreman`; the company name Mithtech stays (catalogue, package scope, Forgejo org).
 - 2026-12-16: phone access to Foreman is not needed; Foreman and approval pages stay on 127.0.0.1 (owner, relayed from a side chat).

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.8
+- Rules audit (all 98 rules; findings in `docs/programs/rules-audit/findings/`). Global rules 17 to 16: C02 merged into E37. P03 and P10 retired (scripts enforce them). Reworded core, stack and workflow rules; F21 names `IntegrationTestCase`; Medusa rules tell v1 from v2.
+- Orchestrate, creative and frappe-dev skills shorter; most P and V rules moved to reference files. Lessons merged and retired; lesson sources name stacks, not projects.
+- Guard: `git checkout -- <paths>` asks only when a path has uncommitted changes; `worktree remove --force` only for a dirty or unpushed worktree; `rm -r $VAR` expands the variable first. Every ask ends with the E20 line. Node and Rust hooks match (503 parity cases).
+- Route guard: a `set_session_effort` or `set_session_model` on the session itself counts at once, not from the next turn.
+- `check-changed.mjs`: eight report-only checks (F13, F28, M10, R01, R02, R05, E25, V02). `ste.mjs` also reads lessons and patterns. `rules.mjs --check` reports a retired id still cited.
+- Protected sites live only in the local config; `guard-rules.json` holds none.
+- Words loaded by the global block and skills: 6,353 to 5,480.
+
 ## 3.0.7
 - New rule E37: every message over one line is labelled. One answer sentence, then **Telling** with Done (with proof), Open (with owner), For you (numbered steps), CAUTION and NOTE, then **Asking** (one question, 2 to 4 options, recommended first, each with its result). Empty labels are skipped. The end-of-task report uses the same labels.
 - C02 is shorter: the label text moved to E37.
