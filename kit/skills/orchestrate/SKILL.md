@@ -16,9 +16,9 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - When the repo has its own workflow, map this skill onto its files. Never create a second workflow.
 
 ## 2. One approval (size L)
-- Confirm the points first: list every point, then scope in and out, placement, assumptions and done when, and ask: Correct / Change something. Headless: print them with the question, then stop.
+- Confirm the points first. List every point, scope in and out, placement, assumptions and done when. Ask: Correct / Change something. Headless: print them with the question, then stop.
 - Then write G0, G1, G2 and G3 for every module without stopping. Read `gates.md` in this skill folder for the pack contents.
-- The user approves the whole program once, on the review page: run `node <kit>/review.mjs <slug>` in the background from the project root and give the user its localhost URL. Never treat chat as approval for L gates.
+- The user approves the whole program once, on the review page. Run `node <kit>/review.mjs <slug>` in the background from the project root. Give the user its localhost URL. Never treat chat as approval for L gates.
 - When the program stops to wait for the user's approval or answer, send one PushNotification: "<slug>: waits for your approval".
 - That approval covers every wave, its sessions and the merges into `feat/<slug>`. It covers no push, publish, deploy or production change.
 - After it the plan is frozen. A change request re-opens only the affected pack and brief.
@@ -33,21 +33,21 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 - Put the plan in G3 as a table: unit | wave | owned files | model/effort | reason | token estimate | owner. Start no session before the program approval.
 
 ## 4. Run workers
-- Visible session: units on a `critical` route (money, permissions, security, sync), units that hold user decisions, long units (250k tokens or more) and UI units the user wants to watch. Headless worker: all other units.
+- Use a visible session for a `critical` route (money, permissions, security, sync), for user decisions, for 250k tokens or more, and for UI the user wants to watch. Use a headless worker for all other units.
 - Start a visible unit with `mcp__ccd_session__start_session` (ToolSearch first), `initiation: "user_asked"`, `context: "fresh"`. Call `mark_chapter` with the wave name first. Pass the `model` and `effort` from route.mjs. Put in each prompt: the brief path, owned files, gate command, and the Route, Floor and Program lines. Tell the session to run `git worktree add ../<repo>-worktrees/<unit> -b unit/<slug>/<unit> feat/<slug>` and work only there.
 - If the route guard blocks a start, raise this session with `set_session_model` and `set_session_effort` (the app asks the user), then start again. Do not use subagents for units.
 - Headless, or no session tool: run `node <kit>/scripts/worker.mjs <slug> <unit>` in the background from the project root. It creates the worktree and `owns.txt`, routes the model, and refuses a start that breaks a limit. The guard and deny rules still apply.
 - A worker never talks to the user. It writes questions to `.claude/tasks/<slug>/questions.md`. Ask them one at a time, and send each answer back with `worker.mjs <slug> <unit> --answer "<text>"`.
-- worker.mjs pauses a unit at 150% of its token estimate, unless `.claude/tasks/<slug>/nocap` exists or the local config lists the repo in `noTokenCap`. Then ask: Continue / Simplify / Stop.
+- worker.mjs pauses a unit at 150% of its token estimate. A `.claude/tasks/<slug>/nocap` file or `noTokenCap` in the local config turns this off. Then ask: Continue / Simplify / Stop.
 - worker.mjs retries, raises or parks a failed unit by itself. For a visible session, run `node <kit>/scripts/route.mjs --escalate <model>/<effort> --failures N` and apply the result.
 
 ## 5. Integrate, check, ship
-- For each finished unit: run `node <kit>/dupcheck.mjs --base feat/<slug>` in its worktree, and the checker agent when P09 asks for it (a visible session for high-effort floors). Merge into `feat/<slug>`, connect the seams, run `node <kit>/scripts/test-changed.mjs`, then update `tracker.md` (requirement ID -> brief -> owner -> test -> status). Merge nothing outside an approved pack, and no requirement ID without code and a test.
+- For each finished unit, run `node <kit>/dupcheck.mjs --base feat/<slug>` in its worktree. Run the checker agent when P09 asks for it (a visible session for high-effort floors). Merge into `feat/<slug>`, connect the seams, run `node <kit>/scripts/test-changed.mjs`, then update `tracker.md` (requirement ID -> brief -> owner -> test -> status). Merge nothing outside an approved pack, and no requirement ID without code and a test.
 - A UI unit follows its approved wireframe. Show the user only screens that differ from it.
 - Only you run tests on a shared bench site or test database. Give drift fixes to the unit that changed the behaviour.
-- After the last unit: run the full gate once and report in at most 3 lines what merged and what is left.
+- After the last unit, run the full gate once. Report in at most 3 lines what merged and what remains.
 - Cleanup: when consolidate does not follow, ask once to remove the merged units' worktrees, branches and sessions. After a yes, run `node <kit>/scripts/tidy.mjs --merged --into feat/<slug>`.
-- Ship: merge the remote main into `feat/<slug>` (keep the approved version), run `gate.mjs --reuse`, then ask for the push yes (E07). A `/ship` the user types in this chat counts as that yes. Push, open a PR with the gate result, and deploy to staging if the project's CLAUDE.md defines it; production follows E08.
+- Ship: merge the remote main into `feat/<slug>` (keep the approved version), run `gate.mjs --reuse`, then ask for the push yes (E07). A `/ship` the user types in this chat counts as that yes. Push and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it. Production follows E08.
 - At program end, record the lessons yourself, as the checker agent's file describes. Then run the consolidate skill; if the user did not ask to close the program, offer it.
 - Add tokens used against the budget (sum of `tokens.log`) to the final report.
 
@@ -55,7 +55,7 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 <!-- kit-rules:parallel:start -->
 - P01: Run full test suites and Rust builds inside a heavy slot: `node <kit>/scripts/slot.mjs run --label <unit> -- <command>`. `gate.mjs` takes its own slot. Wait on lock files, never on a process-name search.
 - P06: Stop only processes you started, by process id or your own port. Never kill by name pattern. Keep scripts and temp files in your own worktree.
-- P09: Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps: the worker tests its changed files, a merge gets the affected tests, and the batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
+- P09: Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps. The worker tests its changed files. A merge gets the affected tests. The batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
 - P12: Run `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no session and queue the units. At pause (exit 2), follow the order it prints. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md`. Resume one unit at a time, oldest first, when the check is ok.
 - P16: Use one session for most work. Start parallel sessions only for large parts that share no files. Run at most 3 at once, each in its own worktree, within P01, P08 and P12. Plan at most 2 waves: the shared base first, then everything else.
 - More: 12 rare rules in `reference.md` in this skill folder (P02, P03, P04, P05, P07, P08, P10, P11, P13, P15, P17, P18). Read it when the task touches them.

@@ -3,7 +3,7 @@
 - skill: none
 
 ## E08
-Deploy without asking only when the project's SSH key is in its folder and `gate.mjs` has a fresh pass on this commit. A push still needs the E07 yes. Get approval before every production data change.
+Deploy without asking only when the project's SSH key is in its folder and `gate.mjs` passed on this commit. A push still needs the E07 yes. Get approval before every production data change.
 - why: The owner wants finished, tested work on the server without a prompt; data changes cannot be taken back.
 - check: guard (deploy gate; ask)
 

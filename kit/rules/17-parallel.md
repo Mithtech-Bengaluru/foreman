@@ -47,12 +47,12 @@ Give every shared resource (shared site or stack, design system, production site
 - ref: true
 
 ## P09
-Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps: the worker tests its changed files, a merge gets the affected tests, and the batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
+Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps. The worker tests its changed files. A merge gets the affected tests. The batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
 - why: Owner, 2026-12-15: a full run and a checker per unit were the longest waits. The batch gate still runs before any push.
 - check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
 
 ## P10
-Workers commit early, run their tests in the foreground before ending a turn, and resume their own session after a token cap. Headless workers start lean, without MCP servers.
+Resume a worker's own session after a token cap. The commit and test habits are in `<kit>/agents/worker.md`.
 - why: Workers spent up to 1.2M tokens and committed nothing; background test runs finished after the worker stopped; fixed start-up context was 58 percent of one program's tokens.
 - check: worker.mjs (leanWorkers, default on)
 - ref: true
