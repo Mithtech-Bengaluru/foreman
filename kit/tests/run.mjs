@@ -11,6 +11,8 @@ import { validate } from '../lib/inbox.mjs';
 import { validateRegistry } from '../lib/skills.mjs';
 import * as R from '../lib/route.mjs';
 import { gitTests } from './git.mjs';
+import { checksAuditTests } from './checks-audit.mjs';
+import { consolidateAuditTests } from './consolidate-audit.mjs';
 import { stampGate } from '../lib/git.mjs';
 import { makeTmp, removeStale } from './tmp.mjs';
 
@@ -557,6 +559,8 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   fs.rmSync(path.join(repo, 'a.sync-conflict-20261117-1.md'));
   t('guard allows git add -A when no conflict file', bash('git add -A', repo).code === 0);
   await gitTests(t, tmp, env);
+  await checksAuditTests(t, tmp, env);
+  await consolidateAuditTests(t, tmp, env);
 }
 
 // tidy --apply: removes only safe things, only after a yes, only with a person at the terminal
