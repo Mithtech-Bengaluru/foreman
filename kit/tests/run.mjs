@@ -684,6 +684,22 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('foreman: a removed memory also leaves the index', !fs.existsSync(path.join(fh, 'projects/-p/memory/a.md')) && fs.readFileSync(path.join(fh, 'projects/-p/memory/MEMORY.md'), 'utf8').trim() === '- [B](b.md) y');
   const bad = [await rq('POST', '/api/run', { script: 'rm' }), await rq('POST', '/api/run', { script: 'sync', project: 'shop', site: 'a; rm -rf /' }), await rq('POST', '/api/run', { script: 'screens', project: 'shop', url: 'http://example.com' }), await rq('POST', '/api/run', { script: 'gate', project: '../x' })].map((r) => r.s);
   t('foreman: runs only listed scripts with checked input', bad.join() === '400,400,400,400', bad.join());
+  { // Read view: whole sets, the owner's mark, and a mark that notices a change
+    const s0 = (await rq('GET', '/api/sets')).j.sets, g0 = s0.find((x) => x.id === 'rules:git'), cf = path.join(fh, 'foreman', 'checked.json');
+    t('foreman sets: every rule and lesson is in exactly one set, none fails to read', !s0.some((x) => x.error) && ['Rule', 'Lesson'].every((ty) => list.filter((x) => x.type === ty).length === s0.filter((x) => x.id.startsWith(ty === 'Rule' ? 'rules:' : 'lessons:')).reduce((n, x) => n + x.items.length, 0)));
+    const no1 = await rq('POST', '/api/checkSet', { id: g0.id, on: true, base: 'old' }), yes = await rq('POST', '/api/checkSet', { id: g0.id, on: true, base: g0.hash }), g1 = (await rq('GET', '/api/sets')).j.sets.find((x) => x.id === g0.id);
+    t('foreman sets: a mark needs the text you saw, and is kept', no1.s === 400 && yes.s === 200 && g1.state === 'checked' && Date.parse(g1.at) > 0, JSON.stringify([no1, yes]));
+    const ck = JSON.parse(fs.readFileSync(cf, 'utf8')); ck[g0.id].hash = 'x'; ck[g0.id].items.E07 = 'old words'; fs.writeFileSync(cf, JSON.stringify(ck));
+    const g2 = (await rq('GET', '/api/sets')).j.sets.find((x) => x.id === g0.id); await rq('POST', '/api/checkSet', { id: g0.id, on: false }); const g3 = (await rq('GET', '/api/sets')).j.sets.find((x) => x.id === g0.id);
+    t('foreman sets: a changed set shows old and new text; the mark can go', g2.state === 'changed' && g2.diff.length === 1 && g2.diff[0].old === 'old words' && /force-push/.test(g2.diff[0].now) && g3.state === 'not', JSON.stringify(g2.diff));
+    const SE = await import(pathToFileURL(path.join(KIT, 'lib', 'sets.mjs')).href), sk = path.join(tmp, 'setskit', 'kit'), w = (f, x) => { fs.mkdirSync(path.dirname(path.join(sk, f)), { recursive: true }); fs.writeFileSync(path.join(sk, f), x); };
+    w('rules/01-a.md', '# A\n- group: a\n- skill: none\n- purpose: What A is for.\n\n## A01\nRun `x. Y` first. Then stop.\n- title: Run x first\n- check: run by hand\n'); w('rules/02-b.md', 'no title here'); w('hooks/guard-rules.json', '{'); w('settings.kit.json', '{"permissions":{"deny":["Bash(x)"]}}');
+    const b = SE.buildSets(sk), a1 = b.find((x) => x.id === 'rules:a');
+    t('foreman sets: title and purpose are shown, code is not split, a by-hand check is not a program', a1.purpose === 'What A is for.' && a1.items[0].title === 'Run x first' && a1.items[0].bullets.join('|') === 'Run `x. Y` first.|Then stop.' && a1.checked === 0, JSON.stringify(a1));
+    t('foreman sets: a file that cannot be read is its own row', b.filter((x) => x.error).map((x) => x.file).sort().join() === 'kit/hooks/guard-rules.json,kit/rules/02-b.md', JSON.stringify(b.filter((x) => x.error)));
+    const RS1 = await import(pathToFileURL(path.join(KIT, 'lib', 'rulesrc.mjs')).href);
+    t('rules: a group keeps its purpose and titles when it is saved', RS1.groupText({ id: 'a', title: 'A', skill: null, purpose: 'P.', rules: [{ id: 'A01', text: 'T.', title: 'N' }] }) === '# A\n- group: a\n- skill: none\n- purpose: P.\n\n## A01\nT.\n- title: N\n');
+  }
   const rule = list.find((x) => x.type === 'Rule' && x.key === 'E07'); t('foreman: a safety rule needs its number typed', (await rq('POST', '/api/rule', { action: 'retire', id: rule.id, base: 'x', reason: 'r' })).j.error.includes('Type E07'));
   const wkd = (await rq('GET', '/api/work')).j, sp = wkd.projects?.find((x) => x.name === 'shop');
   t('work: a project shows Now, Next, what waits for the owner, its sessions and what can go', !!sp && sp.kit && sp.now[0] === 'Returns module built.' && sp.next.join() === 'Coupons.' && sp.ask[0] === 'Owner: approve the wireframe.' && sp.sessions[0]?.title === 'Returns module' && sp.sessions[0]?.prompt === 'run the gate' && sp.merged.join() === 'done-work' && sp.cleanup.n === 1, JSON.stringify(sp));
@@ -1172,7 +1188,7 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
 {
   const RS = await import(pathToFileURL(path.join(KIT, 'lib', 'rulesrc.mjs')).href);
   const files = (d) => fs.readdirSync(d).filter((f) => f.endsWith('.md') && !/^[A-Z]/.test(f)).map((f) => path.join(d, f));
-  const rt = [...files(RS.RULES_DIR).map((f) => [f, ['why', 'check', 'ref', 'was']]), ...files(RS.LESSONS_DIR).map((f) => [f, ['source', 'added']])]
+  const rt = [...files(RS.RULES_DIR).map((f) => [f, RS.RULE_KEYS]), ...files(RS.LESSONS_DIR).map((f) => [f, RS.LESSON_KEYS])]
     .filter(([f, keys]) => { const s = fs.readFileSync(f, 'utf8'); return RS.serialize(RS.parse(s, f), keys) !== s; });
   t('rules: every rule and lesson file round-trips', !rt.length, rt.map(([f]) => path.basename(f)).join(', '));
   let bad = ''; try { RS.parse('# T\n- group: x\n\n## A01\ntext\n- why: w\nmore text\n', 'x'); } catch (e) { bad = e.message; }

@@ -26,6 +26,7 @@ import * as U from './lib/usage.mjs';
 import { reads, TASKS, pathRules, matchFiles } from './lib/reads.mjs';
 import { proposals } from './lib/lessons.mjs';
 import { similar } from './lib/inbox.mjs';
+import { sets, markSet } from './lib/sets.mjs';
 import { pending as programsPending } from './lib/programs.mjs';
 import { codingRoots, liveRoots, projectDirs, projectPath, addFolders, removeFolder, ignoreFolders } from './lib/folders.mjs';
 
@@ -223,6 +224,7 @@ const api = {
   job: (q) => { const j = jobs.get(q.id); if (!j) throw new Error('This run is gone.'); const { stop, ...x } = j; return x; },
   insights: (q) => numbers(q.fresh === '1'),
   folders: () => { const all = projectDirs(), c = localConfig(); return { ignored: c.ignoredFolders || [], pins: c.pins || [], hidden: c.hiddenProjects || [], folders: codingRoots().map((f) => ({ path: f, there: exists(f), projects: all.filter((p) => p === f || p.startsWith(f + path.sep)).length })), auto: !!localConfig().autoScan }; },
+  sets: () => sets(path.join(data().source || path.dirname(KIT), 'kit')),
   suggestions: () => ({ items: Sug.list(), levels: Sug.LEVELS }),
   tools: async () => { const o = await child([process.execPath, path.join(KIT, 'scripts', 'devtools.mjs')]).catch((e) => String(e.message)), off = localConfig().toolsExclude || []; const D = readJSON(path.join(KIT, 'devtools.json')); return { tools: D.tools.map((t) => ({ id: t.id, version: (t.npm || t.cargo || t.uv || '').split('@').pop() })), off, out: o }; },
   work: (q) => workData(q.fresh === '1'),
@@ -257,6 +259,7 @@ const post = {
   run: (b) => start(b.script, b), stop: (b) => { jobs.get(String(b.id))?.stop(); return { ok: true }; },
   suggestion: (b) => ({ ok: true, item: Sug.setState(b.id, b.state, b.note) }),
   clean: async (b) => ({ done: JSON.parse(await child([process.execPath, path.join(KIT, 'scripts', 'tidy.mjs'), '--pick', '--dir', projectDir(b.project)], (b.ids || []).join('\n'))) }),
+  checkSet: (b) => markSet(path.join(data().source || path.dirname(KIT), 'kit'), { id: String(b.id || ''), on: !!b.on, base: String(b.base || '') }),
   lesson: (b) => { const L = (proposals({}).find((x) => x.id === b.id)) || (() => { throw new Error('No such lesson.'); })();
     if (b.action === 'retire') return rules('retire', L.id, String(b.why || 'not looked up in 60 days (Foreman)'));
     const t = b.action === 'path' ? { title: `Make lesson ${L.id} a path rule`, change: `Turn lesson ${L.id} into a path rule loaded for ${L.glob} in the ${L.stack} projects, then retire the lesson. Lesson: ${L.text}` } : { title: `Make lesson ${L.id} a check`, change: `Add a pattern for lesson ${L.id} to check-changed.mjs, with a test, then retire the lesson. Lesson: ${L.text}` };

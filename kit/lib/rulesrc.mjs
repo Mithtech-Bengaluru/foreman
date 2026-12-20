@@ -3,9 +3,11 @@
 //   # <title>
 //   - group: <id>
 //   - skill: <skill name, or none>
+//   - purpose: <one line for people; shown in Foreman, never loaded by Claude>
 //
 //   ## <rule id>
 //   <rule text; several lines are joined with one space>
+//   - title: <short name for people; shown in Foreman, never loaded by Claude>
 //   - why: <reason>
 //   - check: <hook, script or checker>
 //   - ref: true
@@ -16,8 +18,8 @@ import { KIT } from './common.mjs';
 
 export const RULES_DIR = path.join(KIT, 'rules');
 export const LESSONS_DIR = path.join(KIT, 'lessons');
-const RULE_KEYS = ['why', 'check', 'ref', 'was'];
-const LESSON_KEYS = ['source', 'added'];
+export const RULE_KEYS = ['title', 'why', 'check', 'ref', 'was'];
+export const LESSON_KEYS = ['source', 'added'];
 
 // parse one file into { title, meta, items: [{ id, text, ...keys }] }
 export function parse(text, file = 'file') {
@@ -63,7 +65,7 @@ export function loadRules() {
     const p = parse(fs.readFileSync(path.join(RULES_DIR, f), 'utf8'), `kit/rules/${f}`);
     if (!p.meta.group) throw new Error(`kit/rules/${f}: missing "- group:" line`);
     const skill = !p.meta.skill || p.meta.skill === 'none' ? null : p.meta.skill;
-    return { id: p.meta.group, title: p.title, skill, rules: p.items, file: f };
+    return { id: p.meta.group, title: p.title, skill, ...(p.meta.purpose ? { purpose: p.meta.purpose } : {}), rules: p.items, file: f };
   });
   const lessons = mdFiles(LESSONS_DIR).flatMap((f) => {
     const p = parse(fs.readFileSync(path.join(LESSONS_DIR, f), 'utf8'), `kit/lessons/${f}`);
@@ -73,7 +75,7 @@ export function loadRules() {
 }
 
 export function groupText(g) {
-  return serialize({ title: g.title, meta: { group: g.id, skill: g.skill || 'none' }, items: g.rules.map(({ id, text, ...r }) => ({ id, text, ...r })) }, RULE_KEYS);
+  return serialize({ title: g.title, meta: { group: g.id, skill: g.skill || 'none', ...(g.purpose ? { purpose: g.purpose } : {}) }, items: g.rules.map(({ id, text, ...r }) => ({ id, text, ...r })) }, RULE_KEYS);
 }
 
 export function lessonText(stack, title, lessons) {

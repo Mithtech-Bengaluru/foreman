@@ -33,7 +33,7 @@ const GROUPS = [['type', 'Type'], ['cat', 'Category'], ['topic', 'Topic'], ['pro
 const SOURCES = [['kit', 'Kit'], ['computer', 'This computer'], ['project', 'Projects']];
 const F0 = { fw: 'Any time', fprob: false, frecent: false, fplans: false };
 const SAFE = /^(E07|E08|E09|E10|E28|E35|F16|F17|F22|B0[1-4])$/;
-const S = { wfs: [], src: 'project', fw: 'Any time', fprob: false, frecent: false, fplans: false, tab: 'inbox', sheet: '', ptab: 'Overview', ntab: 'Time and tokens', ib: 'All', ix: 0, pins: [], hidden: [], drive: 'All drives', stack: 'All stacks', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
+const S = { view: DEMO ? 'edit' : 'read', rq: '', rshow: 'Everything', ropen: new Set(), wfs: [], src: 'project', fw: 'Any time', fprob: false, frecent: false, fplans: false, tab: 'inbox', sheet: '', ptab: 'Overview', ntab: 'Time and tokens', ib: 'All', ix: 0, pins: [], hidden: [], drive: 'All drives', stack: 'All stacks', proj: '', by: 'type', at: 'Rule', sel: null, mode: '', max: 60, hits: null, kind: '', show: 'new', site: '', wf: 'all' };
 const ago = (t) => { if (!t) return 'never'; const m = (Date.now() - new Date(t)) / 6e4; return m < 60 ? `${Math.max(1, Math.round(m))} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const plural = (n, a, b) => `${num(n)} ${n === 1 ? a : b || `${a}s`}`;
 const check = (label, on, sub) => { const l = el('label', 'ck'), i = el('input'), s = el('span'); i.type = 'checkbox'; i.checked = !!on; s.append(el('b', '', label)); if (sub) s.append(el('small', 'path', sub)); l.append(i, s); return [l, i]; };
@@ -75,7 +75,7 @@ const PROB = () => new Set(P.items.map((p) => p.id));
 const passes = (e, bad = PROB()) => mine(e) && (!S.hits || S.hits.has(e.id)) && (S.fplans || e.type !== 'Plan or brief') && (S.fw === 'Any time' || WHEN[e.when] === S.fw) && (!S.fprob || bad.has(e.id)) && (!S.frecent || e.mtime > Date.now() - 6048e5);
 const seen = () => { const bad = PROB(); return L.entries.filter((e) => e.source === S.src && passes(e, bad)); };
 async function load(fresh) { if (!TDS) TDS = await import('/td/select.mjs').catch(() => null); let F; [st, L, P, F] = await Promise.all([get('state'), get('list', fresh ? { fresh: 1 } : {}), get('problems'), get('folders').catch(() => ({}))]); S.pins = F.pins || []; S.hidden = F.hidden || []; }
-const open = (by, at, id) => { const e = id && L.entries.find((x) => x.id === id), k = by === 'problem' && P.items.find((p) => p.kind === at); Object.assign(S, F0, { tab: 'list', by, at, sel: id || null, mode: '', max: 60, hits: null, fprob: by === 'problem', fplans: e?.type === 'Plan or brief' }); if (e) S.src = e.source; else if (k) S.src = L.entries.find((x) => x.id === k.id)?.source || S.src; else { const c = {}; for (const x of L.entries) if ((by === 'type' && x.type === at) || (by === 'cat' && x.cat === at)) c[x.source] = (c[x.source] || 0) + 1; S.src = Object.keys(c).sort((a, b) => c[b] - c[a])[0] || S.src; } $('q').value = ''; return draw(); };
+const open = (by, at, id) => { const e = id && L.entries.find((x) => x.id === id), k = by === 'problem' && P.items.find((p) => p.kind === at); Object.assign(S, F0, { tab: 'list', view: 'edit', by, at, sel: id || null, mode: '', max: 60, hits: null, fprob: by === 'problem', fplans: e?.type === 'Plan or brief' }); if (e) S.src = e.source; else if (k) S.src = L.entries.find((x) => x.id === k.id)?.source || S.src; else { const c = {}; for (const x of L.entries) if ((by === 'type' && x.type === at) || (by === 'cat' && x.cat === at)) c[x.source] = (c[x.source] || 0) + 1; S.src = Object.keys(c).sort((a, b) => c[b] - c[a])[0] || S.src; } $('q').value = ''; return draw(); };
 const openRule = (k) => { const e = L.entries.find((x) => x.type === 'Rule' && x.key === k); return e ? open('cat', e.cat, e.id) : say(`Rule ${k} is not here.`); };
 
 function bars(list, name, value, text) { const d = el('div'), top = Math.max(1, ...list.map(value)); for (const x of list) { const r = el('div', 'barrow'), b = el('span'), i = el('i'); i.style.width = `${(value(x) / top) * 100}%`; b.append(i); r.append(el('span', '', name(x)), b, el('span', '', text(x))); d.append(r); } return d; }
@@ -263,14 +263,17 @@ const V = {
   },
 
   list(m) {
+    const inProject = S.tab === 'projects' && S.proj;
+    if (!inProject && S.view === 'read') return readView(m);
     const all = seen(), g = el('div', 'three'), pl = el('div', 'card places'), n = new Map();
     for (const e of all) for (const k of keys(e)) n.set(k, (n.get(k) || 0) + 1);
     if (!n.has(S.at)) { S.at = [...n.keys()][0] || ''; }
     m.append(title(S.hits ? `Search: ${$('q').value.trim()}` : 'Instructions', 'Three sources, never mixed. The filters combine; plans and briefs stay hidden unless you ask for them.'));
-    if (!(S.tab === 'projects' && S.proj)) {
+    if (!inProject) {
+      m.append(viewBar());
       const views = el('div', 'seg'), now = S.fprob ? 'Problems' : S.by === 'type' && S.at === 'Hook' ? 'Hooks and blockers' : S.by === 'type' && S.at === 'Memory' ? 'Memories' : S.by === 'type' && S.at === 'Lesson' ? 'Lessons' : 'All';
       for (const [n, f] of [['All', () => Object.assign(S, F0, { by: 'type', at: 'Rule', src: 'kit', sel: null })], ['Problems', () => Object.assign(S, F0, { fprob: true, at: '', sel: null, src: L.entries.find((e) => e.id === P.items[0]?.id)?.source || S.src })], ['Hooks and blockers', () => open('type', 'Hook')], ['Memories', () => open('type', 'Memory')], ['Lessons', () => open('type', 'Lesson')]]) { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', String(now === n)); b.onclick = () => { if (!f()?.then) draw(); }; views.append(b); }
-      const b = el('div', 'btns'); b.append(btn('What Claude reads here', () => { S.tab = 'reads'; draw(); }), btn('Suggestions', () => { S.tab = 'sug'; draw(); }));
+      const b = el('div', 'btns'); b.append(btn('Suggestions', () => { S.tab = 'sug'; draw(); }));
       m.append(views, b);
     }
     const bad = PROB(), src = el('div', 'seg'); src.setAttribute('aria-label', 'Source');
@@ -521,6 +524,71 @@ function openSheet(name) {
 }
 function closeSheet() { if (!$('sheet')) return false; $('sheet').remove(); S.sheet = ''; frame(); return true; }
 
+// ---------- Instructions, Read: whole sets for a person, one row each ----------
+const viewBar = () => { const s = el('div', 'seg'); s.setAttribute('aria-label', 'View'); for (const [n, on, f] of [['Read', S.view === 'read', () => { S.view = 'read'; }], ['Edit and fix', S.view === 'edit', () => { S.view = 'edit'; }], ['What Claude reads here', false, () => { S.tab = 'reads'; }]]) { const b = el('button', '', n); b.type = 'button'; b.setAttribute('aria-pressed', String(on)); b.onclick = () => { f(); draw(); }; s.append(b); } return s; };
+const SHOW = { Everything: () => true, 'Not checked yet': (s) => s.state === 'not', 'Changed since I checked': (s) => s.state === 'changed', 'Claude only, no program': (s) => s.checked < s.items.length && ['always', 'work'].includes(s.group), 'Over the word limit': (s) => s.items.some((i) => i.long) };
+const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+// text with `code` drawn as code and the searched word marked
+function rich(tag, text, q) {
+  const n = el(tag), low = q.toLowerCase();
+  const put = (to, s) => { let i = 0, j; while (low && (j = s.toLowerCase().indexOf(low, i)) >= 0) { to.append(s.slice(i, j), el('mark', '', s.slice(j, j + low.length))); i = j + low.length; } to.append(s.slice(i)); };
+  for (const part of String(text).split(/(`[^`]+`)/)) { if (/^`[^`]+`$/.test(part)) { const c = el('code'); put(c, part.slice(1, -1)); n.append(c); } else put(n, part); }
+  return n;
+}
+// where a set is changed: the Edit and fix view at the same place
+const editSet = (s) => { const [k, id] = s.id.split(':'); return k === 'rules' ? open('cat', s.name) : open('type', k === 'lessons' ? 'Lesson' : id === 'settings' ? 'Permission' : k === 'program' ? 'Hook' : { skills: 'Skill', commands: 'Command', agents: 'Agent', patterns: 'Recipe', templates: 'Template' }[id]); };
+function readView(m) {
+  m.append(title('Instructions', 'Every instruction of the kit, one set per row. Open a set to read it.'), viewBar());
+  const bar = el('div', 'filters noprint'), q = el('input', 'field find'), show = choose('Show', Object.keys(SHOW), S.rshow), box = el('div', 'stack');
+  q.type = 'search'; q.placeholder = 'Find a word in any instruction'; q.setAttribute('aria-label', q.placeholder); q.value = S.rq;
+  m.append(bar, box);
+  const load1 = () => wait(box, get('sets'), (d) => {
+    const hit = (s) => { const w = S.rq.trim().toLowerCase(); return !w || [s.name, s.purpose, ...s.items.flatMap((i) => [i.key, i.title, ...i.bullets, i.why])].some((x) => x.toLowerCase().includes(w)); };
+    const isOpen = (s) => S.ropen.has(s.id) || !!S.rq.trim();
+    const paint = () => {
+      const list = d.sets.filter((s) => s.error || (SHOW[S.rshow](s) && hit(s))); box.replaceChildren();
+      if (!list.length) box.append(card('', el('p', 'sub', 'Nothing matches.'), btn('Clear', () => { S.rq = ''; S.rshow = 'Everything'; draw(); })));
+      for (const g of d.groups) {
+        const ss = list.filter((s) => s.group === g.id); if (!ss.length) continue;
+        const c = card(g.name), t = el('table', 'sets'), h = el('tr'); c.append(el('p', 'sub', `${cap(g.about)}. ${plural(ss.length, 'set')}, ${plural(ss.reduce((n, s) => n + s.items.length, 0), 'item')}.`));
+        for (const x of ['Set', 'What it is for', 'Who makes sure', 'Items', 'You checked it']) { const th = el('th', '', x); th.scope = 'col'; h.append(th); } t.append(h);
+        for (const s of ss) t.append(...setRows(s, isOpen(s), S.rq.trim(), (id) => { S.ropen.has(id) ? S.ropen.delete(id) : S.ropen.add(id); paint(); box.querySelector(`[data-set="${CSS.escape(id)}"]`)?.focus(); }, again));
+        c.append(t); box.append(c);
+      }
+    };
+    const again = async (id) => { const y = scrollY; d = await get('sets'); paint(); scrollTo(0, y); box.querySelector(`[data-set="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); };
+    q.oninput = () => { S.rq = q.value; paint(); }; show.addEventListener('change', () => { S.rshow = show.value; paint(); });
+    const all = btn('Open all', () => { const any = d.sets.some((s) => !S.ropen.has(s.id)); S.ropen = new Set(any ? d.sets.map((s) => s.id) : []); all.textContent = any ? 'Close all' : 'Open all'; paint(); }); if (d.sets.every((s) => S.ropen.has(s.id))) all.textContent = 'Close all';
+    bar.replaceChildren(q, show, all, btn('Print or save', () => { if (!d.sets.some(isOpen)) { S.ropen = new Set(d.sets.map((s) => s.id)); all.textContent = 'Close all'; paint(); } window.print(); }));
+    paint();
+  });
+  load1();
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+function setRows(s, on, q, toggle, again) {
+  const r = el('tr'), td = (label, ...k) => { const c = el('td'); c.dataset.label = label; c.append(...k); r.append(c); };
+  if (s.error) { const c = el('td'); c.colSpan = 5; c.append(line(s.name, `${s.file}: ${s.error}`, el('span', 'tag bad', 'Cannot be read'))); r.append(c); return [r]; }
+  const b = el('button', 'setname'), id = `set-${s.id.replace(/\W/g, '-')}`; b.type = 'button'; b.dataset.set = s.id; b.setAttribute('aria-expanded', String(on)); b.append(rich('span', s.name, q)); b.onclick = () => toggle(s.id);
+  const n = s.items.length, who = s.group === 'lesson' || s.group === 'helper' ? 'Claude only' : s.checked === n ? 'A program: all' : s.checked ? `A program: ${s.checked} of ${n}` : 'Claude only';
+  td('Set', b); td('What it is for', rich('span', s.purpose, q)); td('Who makes sure', who); td('Items', num(n));
+  td('You checked it', s.state === 'checked' ? el('span', 'tag good', day(s.at)) : s.state === 'changed' ? el('span', 'tag warn', `Changed since ${day(s.at)}`) : 'Not yet');
+  if (!on) return [r];
+  b.setAttribute('aria-controls', id);
+  const o = el('tr', 'setopen'), c = el('td'), box = el('div', 'setbody'); o.id = id; c.colSpan = 5; c.append(box); o.append(c);
+  for (const i of s.items) {
+    const x = el('section', 'instr'), h = el('h3'); h.append(rich('span', i.title, q)); if (/^[A-Z]+\d+$/.test(i.key)) h.append(el('span', 'num', i.key)); if (i.long) h.append(el('span', 'tag warn', 'Over the word limit')); x.append(h);
+    if (i.bullets.length) { const u = el('ul'); for (const y of i.bullets) u.append(rich('li', y, q)); x.append(u); }
+    for (const [k, v] of [['Why', i.why], ['Who makes sure', i.by || (s.id.startsWith('rules:') ? 'Claude only, no program checks it' : '')]]) if (v) { const p = rich('p', v, q); p.className = 'instrnote'; p.prepend(el('b', '', `${k}: `)); x.append(p); }
+    box.append(x);
+  }
+  const was = el('div'), acts = el('div', 'btns noprint');
+  acts.append(btn(s.state === 'checked' ? 'Remove my mark' : 'I checked this set', async () => { await send('checkSet', { id: s.id, on: s.state !== 'checked', base: s.hash }); await again(s.id); }, s.state !== 'checked'));
+  if (s.diff?.length) acts.append(btn('Show what changed', () => { was.replaceChildren(...(was.childElementCount ? [] : s.diff.flatMap((x) => { const w = el('div', 'doc'); if (x.old) w.append(el('div', 'del', x.old)); w.append(el('div', 'add', x.now || '(removed)')); return [el('h3', '', x.key), w]; }))); }));
+  if (s.id === 'program:guard') acts.append(btn('Try a command', () => open('type', 'Hook')));
+  acts.append(btn('Edit', () => editSet(s))); box.append(acts, was);
+  return [r, o];
+}
+
 // ---------- a view per type of instruction ----------
 const table = (head, rows) => { const t = el('table', 'grid'), h = el('tr'); for (const x of head) h.append(el('th', '', x)); t.append(h); for (const r of rows) { const tr = el('tr'); for (const c of r) { const td = el('td'); td.append(c instanceof Node ? c : document.createTextNode(String(c ?? ''))); tr.append(td); } t.append(tr); } const w = el('div', 'tablewrap'); w.append(t); return w; };
 const TYPEVIEW = {
@@ -654,7 +722,7 @@ window.addEventListener('popstate', () => { closeSheet(); fromHash(); S.mode = '
 async function draw() { frame(); const y = document.querySelector('.places')?.scrollTop, m = $('main'), n = el('div'); m.replaceChildren(n); V[S.tab](n); const p = document.querySelector('.places'); if (p && y) p.scrollTop = y; sheetBody(); }
 // ---------- Go to: one box for screens, projects and instructions ----------
 let qT, QP = { items: [], at: 0 };
-const goSearch = async (q) => { S.hits = new Set((await get('search', { q })).ids); S.tab = 'list'; S.at = ''; S.sel = null; S.mode = ''; closeQ(); draw(); };
+const goSearch = async (q) => { S.hits = new Set((await get('search', { q })).ids); S.tab = 'list'; S.view = 'edit'; S.at = ''; S.sel = null; S.mode = ''; closeQ(); draw(); };
 const closeQ = () => { $('qp').hidden = true; $('q').setAttribute('aria-expanded', 'false'); $('q').removeAttribute('aria-activedescendant'); };
 function showQ() {
   const ul = $('qp'); ul.replaceChildren(); let last = '';

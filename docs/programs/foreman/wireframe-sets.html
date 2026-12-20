@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foreman wireframe: Instructions, reading view</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;color:#222;background:#f2f2f2;margin:0;padding:20px}
+.page{background:#fff;border:1px solid #999;margin:0 auto 24px;max-width:1180px;padding:20px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:21px;margin:0 0 10px}h3{font-size:15px;margin:22px 0 6px}p{margin:4px 0 10px}
+.frame{border:2px dashed #888;padding:16px}.sub{color:#555}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.b{border:1px solid #777;background:#eee;padding:6px 12px;font:inherit;cursor:pointer}.on{background:#444;color:#fff}
+.in{border:1px solid #777;background:#fafafa;padding:6px 12px;min-width:300px;color:#666}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #bbb;padding:9px 10px;text-align:left;vertical-align:top}
+th{font-size:13px;color:#555}td:nth-child(1){width:210px}td:nth-child(3){width:190px}td:nth-child(4){width:60px}td:nth-child(5){width:130px}
+.set{font:inherit;font-weight:700;border:0;background:none;padding:0;text-align:left;cursor:pointer}.set:before{content:"▸ "}.set[aria-expanded=true]:before{content:"▾ "}
+.open td{background:#f3f3f3}.rule{padding:12px 0;border-top:1px solid #ccc;max-width:760px}.rule:first-child{border-top:0}
+.rule b.t{font-size:16px}.id{color:#666;font-size:13px;margin-left:8px}ul{margin:6px 0 8px;padding-left:20px}li{margin:4px 0}
+.k{color:#555;font-size:14px;margin:2px 0}.spec td:nth-child(n){width:auto}
+</style></head><body>
+<section class="page"><h1>Instructions: a view for reading</h1>
+<p class="sub">Wireframe, greyscale. The built view uses Foreman's TonalDepth look. Click <b>Git</b>, <b>Session</b> or <b>Guard</b> to open a set.</p>
+<div class="frame">
+<h2>Instructions</h2>
+<div class="row"><button class="b on">Read</button><button class="b">Edit and fix</button><button class="b">What Claude reads here</button></div>
+<div class="row"><span class="in">Find a word in any instruction</span><button class="b">Show: everything ▾</button><button class="b">Open all</button><button class="b">Print or save</button></div>
+
+<h3>Always on <span class="sub">· Claude reads these in every session · 5 sets, 16 rules</span></h3>
+<div class="scroll"><table><tr><th>Set</th><th>What it is for</th><th>Who makes sure</th><th>Items</th><th>You checked it</th></tr>
+<tr><td><button class="set" aria-expanded="false" data-x="s">Session</button></td><td>How Claude starts work and who runs the commands.</td><td>A program: 2 of 3</td><td>3</td><td>20 Dec</td></tr>
+<tr class="open" id="s" hidden><td colspan="5">
+<div class="rule"><b class="t">Report a wrong block; do not go around it</b><span class="id">E20</span><ul><li>If a hook blocks or asks wrongly, tell the user and wait.</li><li>Never work around it.</li></ul><p class="k">Who makes sure: a program</p></div>
+<p class="sub">(E17 and E33 follow in the same form.)</p></td></tr>
+<tr><td>▸ <b>Build</b></td><td>How Claude sizes a task, gets approval and picks the place for code.</td><td>A program: 3 of 5</td><td>5</td><td>Not yet</td></tr>
+<tr><td><button class="set" aria-expanded="true" data-x="g">Git</button></td><td>What Claude may push, merge or delete, and where it works.</td><td>A program: 2 of 2</td><td>2</td><td>Changed since 18 Dec</td></tr>
+<tr class="open" id="g"><td colspan="5">
+<div class="rule"><b class="t">Get a yes before work leaves this computer</b><span class="id">E07</span>
+<ul><li>Never force-push or push --all/--mirror.</li><li>Every push, merge, publish or branch delete needs the user's yes, typed in this session's chat.</li><li>A relayed yes does not count.</li><li>A request to consolidate is the yes for its own merges, deletes and pushes.</li></ul>
+<p class="k"><b>Why:</b> A push or merge cannot be taken back once others have fetched it.</p><p class="k"><b>Who makes sure:</b> the guard, the Claude settings (force-push only) and git ship</p></div>
+<div class="rule"><b class="t">Work on main and leave nothing behind</b><span class="id">E32</span>
+<ul><li>Work on the repo's main branch.</li><li>Use worktrees and branches only for parallel work; close them with consolidate.</li><li>Edit only your own files.</li><li>In a shared checkout, never stash, reset or switch branch.</li><li>Pull and read the other side before a push.</li><li>Leave nothing of your own behind.</li></ul>
+<p class="k"><b>Why:</b> Leftover worktrees, branches and sessions hide unfinished work.</p><p class="k"><b>Who makes sure:</b> the consolidate skill and the guard</p></div>
+<div class="row"><button class="b on">I checked this set</button><button class="b">Show what changed</button><button class="b">Edit</button></div></td></tr>
+<tr><td>▸ <b>Data and secrets</b></td><td>How Claude protects real data, backups and passwords.</td><td>A program: 3 of 4</td><td>4</td><td>Not yet</td></tr>
+<tr><td>▸ <b>Done and reporting</b></td><td>When work counts as finished and how Claude reports it.</td><td>A program: 1 of 2</td><td>2</td><td>Not yet</td></tr></table></div>
+
+<h3>For one kind of work <span class="sub">· read only when the task needs them · 9 sets, 72 rules</span></h3>
+<div class="scroll"><table>
+<tr><td>▸ <b>Frappe / ERPNext</b></td><td>Where Frappe changes go and how they reach a site.</td><td>A program: 4 of 21</td><td>21</td><td>Not yet</td></tr>
+<tr><td>▸ <b>Parallel work</b></td><td>How several sessions share one project safely.</td><td>A program: 8 of 15</td><td>15</td><td>Not yet</td></tr>
+<tr><td>▸ <b>Business software</b></td><td>Money, permissions and personal data, in any stack.</td><td>Claude only: 11</td><td>11</td><td>Not yet</td></tr>
+<tr><td colspan="5" class="sub">Also: Medusa (9), Creative (8), Screens and UI (3), Rust (3), Next.js (1), Other stacks (1)</td></tr></table></div>
+
+<h3>What stops Claude by itself <span class="sub">· programs, not text</span></h3>
+<div class="scroll"><table>
+<tr><td><button class="set" aria-expanded="false" data-x="h">Guard</button></td><td>Blocks or asks before a risky command or file.</td><td>A program: all</td><td>–</td><td>Not yet</td></tr>
+<tr class="open" id="h" hidden><td colspan="5"><div class="rule"><b class="t">Always blocked</b><ul><li>Force-push, and push --all or --mirror. <span class="id">E07</span></li><li>Reading .env, key, credential and site config files. <span class="id">E10</span></li></ul><b class="t">Asks you first</b><ul><li>Publishing a package.</li></ul><p class="sub">(The full list comes from the guard's own file.)</p><div class="row"><span class="in">Type a command to see what the guard does</span><button class="b">Test</button></div></div></td></tr>
+<tr><td colspan="5" class="sub">Also: route guard, session start, screen-test hint, Claude settings</td></tr></table></div>
+
+<h3>Lessons <span class="sub">· past mistakes, searched by topic · 9 sets, 152 lessons</span></h3>
+<p class="sub">Frappe (72), Next.js (24), Screens (21), Other stacks (12), Rust (11), Business software (8), Parallel work (2), Medusa (1), Creative (1). An open set groups its lessons by topic.</p>
+<h3>Helpers <span class="sub">· skills, agents, recipes, templates, commands · 44 files</span></h3>
+<p class="sub">Each row says when Claude uses the file. Open it to read the steps.</p>
+</div></section>
+
+<section class="page"><h2>How it behaves</h2><div class="scroll"><table class="spec">
+<tr><th>Point</th><th>Behaviour</th></tr>
+<tr><td>Who uses it</td><td>One reader, on this computer. Editing stays in "Edit and fix", which is today's screen, unchanged.</td></tr>
+<tr><td>Find</td><td>Keeps only sets with a match, opens them and marks the word.</td></tr>
+<tr><td>Show</td><td>Everything, Not checked yet, Changed since I checked, Claude only (no program), Over the word limit.</td></tr>
+<tr><td>You checked it</td><td>Saved on this computer only. A changed text turns the mark into "Changed since" and shows old and new.</td></tr>
+<tr><td>Source</td><td>Opens on the kit. This computer and Projects stay in "Edit and fix".</td></tr>
+<tr><td>Loading</td><td>"Reading your files…" in place of the table.</td></tr>
+<tr><td>Empty</td><td>"Nothing matches" with a Clear button.</td></tr>
+<tr><td>Error</td><td>A file that cannot be read shows as its own row, with the path and reason.</td></tr>
+<tr><td>Narrow window</td><td>Each set becomes a card: name, purpose, who makes sure, checked mark.</td></tr>
+<tr><td>Keyboard</td><td>Tab to a set, Enter opens and closes it. Focus stays on the set.</td></tr></table></div></section>
+<script>for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>{const r=document.getElementById(b.dataset.x);r.hidden=!r.hidden;b.setAttribute('aria-expanded',String(!r.hidden))}</script>
+</body></html>
