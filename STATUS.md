@@ -2,7 +2,7 @@
 
 ## Now
 - 3.0.4 (2026-12-20, not pushed): the account Instructions step comes from `kit/lib/account.mjs` and fits the OS (macOS Cmd+, in the Claude app; Windows Ctrl+, with the full path; Linux claude.ai). Shown by the installer, the setup screen and Foreman's Instructions list. Windows and Linux text not checked on a real computer.
-- 3.0.3 (2026-12-20, program `foreman-rename`): repo and folders renamed to `foreman` (Forgejo `mithtech/foreman`, GitHub `Mithtech-Bengaluru/foreman` and `suparikoli/foreman`, `~/foreman`). `~/mithtech-kit` is a symlink until 3.1.0. The MacBook Air still needs its own move: `docs/programs/foreman-rename/air-steps.md`.
+- 3.0.3 to 3.0.7 (2026-12-20): repo and folders renamed to `foreman`; consolidate script (3.0.6); rule E37 (3.0.7). On the Mac mini the kit lives only in `/Volumes/bay/Coding/foreman`, installed from there (owner). Owner still renames the three remote repos; then `git remote set-url origin https://git.po5.in/mithtech/foreman.git`. The MacBook Air needs its own move: `docs/programs/foreman-rename/air-steps.md`.
 - 3.0.2 (route guard, 2026-12-19): every session gets at least Sonnet unless its route is light or intake; a start above the caller's model or effort is blocked. Other computers need `install.mjs` to rebuild the hook. Windows and Linux are untested.
 - Wireframe `docs/programs/foreman/wireframe-screens.html` (five screens and Settings) is committed; not yet approved for building.
 
@@ -24,11 +24,12 @@
 - Overlap review 2026-12-15: 11 of 15 done. The coding folder CLAUDE.md no longer repeats E32, E28 and E25, and kit commits use the GitHub noreply address in this repo's git config. Open: Foreman screen merges, parked behind the screen generator.
 - Phones and other devices: cloud sessions are parked (owner 2026-12-15: none planned soon). `install.mjs --cloud` and the setup script in `docs/cloud-sessions.md` stay ready; plugin hooks in cloud sessions are not verified. Phone notifications use Claude push through Remote Control only (owner's choice 2026-12-15): a failed gate and a waiting program ask for one PushNotification. Still open: screen checks lack iOS simulator and Android emulator captures; no Android rule or skill.
 - Parked by the owner 2026-12-15: MCP servers from the kit (proposal: context7 for all, mlx-whisper and audio-analysis optional, infisical flagged against E10).
-- Next, owner 2026-12-20: rework the consolidate skill (`kit/skills/consolidate/SKILL.md`).
-- Audit 2026-12-20, owner to decide: two kit clones on the Mac mini (`~/foreman` installed, `/Volumes/bay/Coding/foreman` source) drift apart (the source was 41 commits behind); outside skills overlap kit rules (impeccable, refero-design and design-taste-frontend against TonalDepth-only screens; the `run` skill against Offload); two project files repeat E25 and two are over 1,300 words (Foreman, Instructions); old Claude project folders for removed paths.
+- Next: rules audit with a coordinator and parallel sessions (prompt given to the owner 2026-12-20), started in `/Volumes/bay/Coding/foreman`.
+- Audit 2026-12-20, owner to decide: outside skills overlap kit rules (impeccable, refero-design and design-taste-frontend against TonalDepth-only screens; the `run` skill against Offload); two project files repeat E25 and two are over 1,300 words (Foreman, Instructions); old Claude project folders for removed paths.
 - **Foreman**: built and pushed (bac78d2, 2026-12-15): Work, AI and models, Instructions (sources, filters, Fix, hooks and blockers, a view per type), What Claude reads here, Analytics, removal of outside skills, plugins and MCP servers, a start shortcut, "Out of date" and "Twice" problems. Tested on macOS only. Open: the Claude tagging pass (needs the owner's go-ahead), update and release (needs the tag and signing decision). Plan: `docs/programs/foreman/plan.md`.
 
 ## Decided
+- 2026-12-20: the kit has one folder per computer, inside the coding folder (`/Volumes/bay/Coding/foreman` on the Mac mini); no second clone in the home folder.
 - 2026-12-20: the repo, remotes and folders are named `foreman`; the company name Mithtech stays (catalogue, package scope, Forgejo org).
 - 2026-12-16: phone access to Foreman is not needed; Foreman and approval pages stay on 127.0.0.1 (owner, relayed from a side chat).
 - 2026-12-15: cloud sessions load the kit through one environment setup script, not per-repo settings (cloud sessions skip repo marketplaces). Cloud sessions parked: no use planned soon. Phone notifications: Claude push only, no ntfy. Kit commits: GitHub noreply, kit repo only; old commits keep Gmail.
