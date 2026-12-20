@@ -29,6 +29,7 @@ import { helperList } from './scripts/gh-credential.mjs';
 import { makeShortcut, removeShortcut } from './lib/shortcut.mjs';
 import { migrate, unmigrate } from './lib/migrate.mjs';
 import { codingRoots, scan, pickFolders, ignoreFolders, expand } from './lib/folders.mjs';
+import { accountStep } from './lib/account.mjs';
 
 const args = process.argv.slice(2);
 const has = (k) => args.includes(k);
@@ -505,10 +506,7 @@ function step(id, work, bad = () => false) {
     return !failed;
   } catch (e) { emit({ type: 'step', id, status: 'failed', detail: firstLine(e.message) }); return false; }
 }
-const accountLines = (dir) => {
-  const shown = dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir).split(path.sep).join('/')}` : dir.replace(/\\/g, '/');
-  return ['Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/foreman).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
-};
+const accountEvent = (dir) => ({ type: 'account', ...accountStep(dir, { home: HOME }) });
 // Runs the kit folder's own installer, so the plugin points at that folder.
 function handOver(dir) {
   const script = path.join(dir, 'kit', 'install.mjs'), pass = readText(script).includes('--from-app');
@@ -521,7 +519,7 @@ function handOver(dir) {
     if (r.code !== 0) throw new Error(r.out.split('\n').find((l) => l.startsWith('FAIL')) || r.err || r.out);
     return `installed from ${dir}`;
   });
-  if (ok) emit({ type: 'account', lines: accountLines(dir) });
+  if (ok) emit(accountEvent(dir));
   emit({ type: 'done', ok, kit: dir });
   return ok ? 0 : 1;
 }
@@ -581,7 +579,7 @@ function fromApp() {
   step('skills', skillSync, (t) => /sync problem/.test(t));
   step('tools', devTools, (t) => /^FAILED/m.test(t));
   const ok = results.every(Boolean);
-  if (ok) emit({ type: 'account', lines: accountLines(dir) });
+  if (ok) emit(accountEvent(dir));
   emit({ type: 'done', ok, kit: dir });
   return ok ? 0 : 1;
 }
@@ -611,17 +609,17 @@ else {
 }
 if (!quiet || out.some((l) => l.startsWith('FAIL'))) console.log(out.join('\n'));
 if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--update-projects') && !quiet && !cloud) {
-  const shown = REPO.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, REPO).split(path.sep).join('/')}` : kitPathFwd;
+  const a = accountStep(REPO, { home: HOME });
   console.log([
     '',
     'ONE STEP FOR YOU: Foreman cannot edit your account instructions.',
-    'Open the Claude app: Settings > Your Claude > Instructions. Remove any older Mithtech kit or Foreman lines there, then paste these two lines:',
+    `Where: ${a.place}.`,
+    `${a.before} Then paste these two lines:`,
     '',
-    '    Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/foreman).',
-    `    If they are missing, ask me to run: node ${shown}/kit/install.mjs`,
+    ...a.lines.map((l) => `    ${l}`),
     '',
-    'That page is shared by all your computers (Mac, Windows, Linux). If another computer keeps the kit in a different folder, add one "ask me to run" line per computer.',
-    'Then restart Claude Code.',
+    a.shared,
+    a.after,
   ].join('\n'));
 }
 process.exit(out.some((l) => l.startsWith('FAIL')) ? 1 : 0);

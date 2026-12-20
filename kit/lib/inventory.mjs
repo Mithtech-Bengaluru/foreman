@@ -8,6 +8,7 @@ import { KIT, HOME, CLAUDE_DIR, exists, readText, readJSON, localConfig, git } f
 import { secretWhy } from './guard.mjs';
 import { liveRoots, projectDirs, projectName } from './folders.mjs';
 import { parse } from './rulesrc.mjs';
+import { accountStep } from './account.mjs';
 
 export const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
 export const words = (s) => s.split(/\s+/).filter(Boolean).length;
@@ -109,7 +110,7 @@ export function inventory({ cfg = localConfig() } = {}) {
   for (const [ev, l] of Object.entries(set.hooks || {})) for (const [i, h] of l.entries()) add('Hook', 'machine', `${ev}: ${h.matcher || 'everything'}`, path.join(CLAUDE_DIR, 'settings.json'), { text: `Runs a program before or after a step. ${h.hooks?.length || 0} command(s).`, key: `${ev}${i}`, by: 'Claude Code' });
   if (set.outputStyle) add('Setting', 'start', `Output style: ${set.outputStyle}`, path.join(CLAUDE_DIR, 'settings.json'), { text: 'The style text is built into Claude Code or a plugin.', key: 'style' });
   add('Setting', 'machine', 'Kit settings of this computer', path.join(CLAUDE_DIR, 'foreman.local.json'), { text: Object.keys(localConfig()).filter((k) => k !== '_doc').join(', '), note: 'Names only.' });
-  add('Claude app', 'start', 'Your personal instructions', '', { place: 'Claude app, Settings, Your Claude, Instructions', text: '', note: 'This page cannot read them. Open the Claude app.' });
+  { const a = accountStep(cfg.kitPath ? path.resolve(cfg.kitPath) : path.dirname(KIT)); /* the installed kit, which install.mjs re-runs */ add('Claude app', 'start', 'Your personal instructions', '', { place: a.place, text: a.lines.join('\n'), key: 'account', note: `This page cannot read them. ${a.before} Paste these lines there. ${a.after}` }); }
   const uf = userFiles(cfg);
   for (const u of uf.filter((x) => x.scope === 'skill')) add('Skill', 'needed', u.name, u.file, { note: 'Installed from outside. An update would undo a change.' });
   for (const u of uf.filter((x) => x.scope === 'output_style')) add('Setting', 'needed', `Output style file: ${path.basename(u.file, '.md')}`, u.file, { edit: true, note: 'Read only when this style is chosen.' });

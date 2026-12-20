@@ -20,7 +20,7 @@ Check the install with `node ~/foreman/kit/install.mjs --doctor`. Remove it with
 The installer adds the `foreman` plugin (skills, agents, hooks) from your local clone, merges permission rules into `~/.claude/settings.json` and writes the kit block in `~/.claude/CLAUDE.md`. It reports rules and memories that contradict the kit (log `~/.claude/foreman-conflicts.log`) and changes none of them. It also removes what older kits left behind: the live sync job and its files, and a marketplace entry that points at another clone. Machine settings live in `~/.claude/foreman.local.json` (never committed).
 
 ### Account instructions (Settings > Your Claude > Instructions)
-The kit cannot read or edit this page. The installer prints the exact two lines for this computer at the end of every run:
+The kit cannot read or edit this page. The installer (at the end of every run), the Foreman setup screen and Foreman's Instructions list ("Your personal instructions") show where the page is on this computer's system and the exact two lines. On macOS: Claude menu > Settings (Cmd+,). On Windows: Settings (Ctrl+,), and the kit path is written in full. On Linux: claude.ai in a browser. The macOS lines:
 ```
 Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/foreman).
 If they are missing, ask me to run: node ~/foreman/kit/install.mjs

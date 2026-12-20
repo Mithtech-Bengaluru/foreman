@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.4
+- The account Instructions step now comes from one place (`kit/lib/account.mjs`) and fits the system Foreman runs on: on macOS, Claude menu > Settings (Cmd+,); on Windows, Settings (Ctrl+,) with the kit path written in full; on Linux, claude.ai in a browser.
+- The installer, the Foreman setup screen and Foreman's Instructions list ("Your personal instructions", with a Copy lines button) show the same place and lines. The list names the installed kit, not the source clone.
+- The lines name `mithtech/foreman` and, on macOS and Linux, a `~/` path; on Windows the full path.
+
 ## 3.0.3
 - The repo and folders are now named `foreman`: Forgejo `mithtech/foreman`, GitHub `Mithtech-Bengaluru/foreman` and `suparikoli/foreman`, folder `~/foreman`. The old addresses redirect.
 - The installer, `clean-install.mjs` and the app's first run use `~/foreman`. A clone in `~/mithtech-kit` is still found; on the owner's Macs it is a link to `~/foreman` until 3.1.0.

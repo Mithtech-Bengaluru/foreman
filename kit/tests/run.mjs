@@ -280,6 +280,18 @@ t('inbox rejects long text', !validate({ ...base, lesson: 'x '.repeat(120) }).ok
 // conflict scan: real contradictions match; memory links and file names do not
 const C = JSON.parse(fs.readFileSync(path.join(KIT, 'conflicts.json'), 'utf8'));
 const { scanConflicts } = await import('../lib/conflicts.mjs');
+{
+  const A = await import('../lib/account.mjs');
+  const mac = A.accountStep('/Users/me/foreman', { home: '/Users/me', platform: 'darwin' });
+  const win = A.accountStep('C:\\Users\\me\\foreman', { home: 'C:\\Users\\me', platform: 'win32' });
+  const lin = A.accountStep('/home/me/code/foreman', { home: '/home/me', platform: 'linux' });
+  const other = A.accountStep('/opt/kit', { home: '/home/me', platform: 'linux' });
+  t('account step: macOS names the Claude app, Cmd+, and a ~ path', /Mac/.test(mac.place) && /Cmd\+,/.test(mac.place) && mac.lines[1].endsWith('node ~/foreman/kit/install.mjs'));
+  t('account step: Windows names Ctrl+, and the full path with forward slashes', /Windows/.test(win.place) && /Ctrl\+,/.test(win.place) && win.lines[1].endsWith('node C:/Users/me/foreman/kit/install.mjs'));
+  t('account step: Linux points to claude.ai in a browser and a ~ path', /claude\.ai/.test(lin.place) && lin.lines[1].endsWith('node ~/code/foreman/kit/install.mjs'));
+  t('account step: a kit outside home keeps its full path', other.lines[1].endsWith('node /opt/kit/kit/install.mjs'));
+  t('account step: every OS names the same page and the same first line', [mac, win, lin].every((a) => /Your Claude > Instructions/.test(a.place) && a.lines[0] === mac.lines[0] && a.lines.length === 2) && /installed from mithtech\/foreman\)/.test(mac.lines[0]));
+}
 const memDir = path.join(env.CLAUDE_CONFIG_DIR, 'projects', 'p', 'memory');
 fs.mkdirSync(memDir, { recursive: true });
 fs.writeFileSync(path.join(memDir, 'bad.md'), '---\nname: bad\n---\nAlways run prod operations yourself, never ask me to run them.\n');
@@ -1167,6 +1179,7 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   const done = ev.filter((x) => x.type === 'step' && x.status === 'done').map((x) => x.id);
   t('from-app install: copies the kit, installs from the copy and prints step lines', r1.status === 0 && last?.type === 'done' && last.ok && ['copy', 'plugin', 'permissions', 'rules', 'tools'].every((x) => done.includes(x)) && fs.existsSync(path.join(appKit, 'kit', 'install.mjs')) && fs.existsSync(path.join(appKit, '.claude-plugin', 'marketplace.json')), r1.stdout + r1.stderr);
   t('from-app install: the account lines name the copy and no shortcut is made', ev.find((x) => x.type === 'account')?.lines[1].includes('~/.foreman/kit/kit/install.mjs') && !/ONE STEP FOR YOU/.test(r1.stdout) && !fs.existsSync(path.join(home, 'Desktop')), r1.stdout);
+  t('from-app install: the account event says where the page is on this OS', /Your Claude > Instructions/.test(ev.find((x) => x.type === 'account')?.place || ''));
   t('from-app detect: installed after the run', events(app('--detect'))[0].installed === true);
 
   fs.writeFileSync(path.join(appKit, 'kit', 'VERSION'), '0.0.1\n');

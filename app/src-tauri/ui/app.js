@@ -128,7 +128,8 @@ function kitEvent(e) {
   } else if (e.type === 'account') {
     const text = e.lines.join('\n');
     const copy = button('Copy', () => navigator.clipboard.writeText(text).then(() => { copy.firstChild.textContent = 'Copied'; }));
-    setup.account = [el('b', '', 'One step for you'), el('p', '', 'Open the Claude app: Settings > Your Claude > Instructions. Remove older Mithtech kit or Foreman lines there, then paste these lines. Then restart Claude Code.'), el('pre', 'td-well', text), box('row', copy)];
+    const where = e.place || 'Claude app: Settings > Your Claude > Instructions'; // an older kit sends lines only
+    setup.account = [el('b', '', 'One step for you'), el('p', '', `Where: ${where}.`), el('p', '', `${e.before || 'Remove any older Mithtech kit or Foreman lines there first.'} Then paste these lines.`), el('pre', 'td-well', text), box('row', copy), el('p', '', [e.shared, e.after || 'Then restart Claude Code.'].filter(Boolean).join(' '))];
   } else if (e.type === 'done') {
     if (!e.ok) return failed('A step failed. Its first line is beside it.');
     setup.extra.hidden = false;

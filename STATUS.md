@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.0.4 (2026-12-20, not pushed): the account Instructions step comes from `kit/lib/account.mjs` and fits the OS (macOS Cmd+, in the Claude app; Windows Ctrl+, with the full path; Linux claude.ai). Shown by the installer, the setup screen and Foreman's Instructions list. Windows and Linux text not checked on a real computer.
 - 3.0.3 (2026-12-20, program `foreman-rename`): repo and folders renamed to `foreman` (Forgejo `mithtech/foreman`, GitHub `Mithtech-Bengaluru/foreman` and `suparikoli/foreman`, `~/foreman`). `~/mithtech-kit` is a symlink until 3.1.0. The MacBook Air still needs its own move: `docs/programs/foreman-rename/air-steps.md`.
 - 3.0.2 (route guard, 2026-12-19): every session gets at least Sonnet unless its route is light or intake; a start above the caller's model or effort is blocked. Other computers need `install.mjs` to rebuild the hook. Windows and Linux are untested.
 - Wireframe `docs/programs/foreman/wireframe-screens.html` (five screens and Settings) is committed; not yet approved for building.
