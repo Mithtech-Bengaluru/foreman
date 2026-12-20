@@ -91,3 +91,10 @@ export function saveLessons(lessons) {
     fs.writeFileSync(f, lessonText(s, title, lessons.filter((l) => l.stack === s)));
   }
 }
+
+// [file, text] pairs -> "file: ID" for each retired id the text still names (report only)
+export function citedRetired(files, retiredIds) {
+  const out = [];
+  for (const [f, text] of files) for (const id of retiredIds) if (new RegExp(`\\b${id}\\b`).test(text)) out.push(`${f}: ${id}`);
+  return out;
+}

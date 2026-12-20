@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, REPO, readText } from '../lib/common.mjs';
-import { loadRules, saveGroup, RULES_DIR, LESSONS_DIR, lessonText, parse } from '../lib/rulesrc.mjs';
+import { loadRules, saveGroup, RULES_DIR, LESSONS_DIR, lessonText, parse, citedRetired } from '../lib/rulesrc.mjs';
 
 const argv = process.argv.slice(2);
 const EDIT = ['add', 'edit', 'rename', 'move', 'retire', 'show'].includes(argv[0]); // `--check` after add is its label option
@@ -99,6 +99,15 @@ for (const g of src.groups) for (const r of g.rules) if (r.check) for (const par
   if (!name || (ENFORCERS[name] && !fs.existsSync(path.join(KIT, ENFORCERS[name])))) unknown.push(`${r.id}: "${part.trim()}"`);
 }
 if (unknown.length) { const m = `check labels with no known enforcer: ${unknown.join(', ')}`; if (strict) die(m); else if (cmd !== 'show') console.error(`warning: ${m}`); }
+
+// report-only: a retired id still cited in kit/ points at a rule that is gone (citedRetired is in lib/rulesrc.mjs)
+if (check) {
+  const skip = (f) => /(^|\/)(node_modules|\.git|tests)\//.test(f) || /RETIRED\.md$/.test(f) || /kit\/rules\/[^/]*\.md$/.test(f) || /\/(reference|CHANGELOG)\.md$/.test(f);
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'node_modules' || e.name === '.git' ? [] : walk(path.join(d, e.name))) : [path.join(d, e.name)]));
+  const files = walk(KIT).filter((f) => /\.(md|mjs|json|js)$/.test(f) && !skip(f.split(path.sep).join('/'))).map((f) => [path.relative(path.dirname(KIT), f), readText(f)]);
+  const hits = citedRetired(files, Object.keys(retired()));
+  if (hits.length) console.error(`note: retired ids still cited in kit/ (report only): ${hits.slice(0, 20).join('; ')}${hits.length > 20 ? ` ... ${hits.length - 20} more` : ''}`);
+}
 
 const md = [
   '# Mithtech development rules',
