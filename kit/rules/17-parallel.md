@@ -42,7 +42,7 @@ Give every shared resource (shared site or stack, design system, production site
 - ref: true
 
 ## P09
-Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps. The worker tests its changed files. A merge gets the affected tests. The batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more. Never switch branches in a shared checkout.
+Merge one unit at a time into the program branch. The program approval covers these merges. Test in three steps. The worker tests its changed files. A merge gets the affected tests. The batch gets one full gate. A unit with a money or permissions floor also gets its own full run, by the checker. A checker reviews only units with a floor (money, permissions, production, contracts) or 250k tokens or more.
 - why: Owner, 2026-12-15: a full run and a checker per unit were the longest waits. The batch gate still runs before any push.
 - check: test-changed.mjs; gate.mjs (reuses a fresh pass on the same commit)
 
@@ -53,7 +53,7 @@ Estimate a cross-cutting rebuild at three times a feature unit and split it in t
 
 ## P12
 Run `node <kit>/scripts/health.mjs` before you start a session and after each unit ends. At hold (exit 1), start no session and queue the units. At pause (exit 2), follow the order it prints. Never stop a session during a merge, migrate or commit. A coordinator pauses only its own sessions; the director pauses across coordinators. Write each paused unit and its last commit in `status.md`. Resume one unit at a time, oldest first, when the check is ok.
-- why: Seventeen sessions ran at once on one Mac with nothing that watched memory; heavy slots and the disk floor do not stop memory pressure or swap.
+- why: Seventeen sessions ran at once on one Mac and nothing watched memory. Heavy slots and the disk floor do not stop swap.
 - check: health.mjs; worker.mjs refuses a start at hold or pause
 - ref: true
 
@@ -64,7 +64,7 @@ Allow at most two fix rounds for each unit. Then the coordinator gives the direc
 
 ## P15
 A coordinator messages the director only for merges, rulings and user questions. The director sends the user one summary per hour or milestone. It may batch up to 4 program questions, recommended answer first.
-- why: Each report was copied three times, and single questions waited for hours.
+- why: Three layers copied each report, and single questions waited for hours.
 - ref: true
 
 ## P16
@@ -74,10 +74,10 @@ Use one session for most work. Start parallel sessions only for large parts that
 
 ## P17
 Finish a rename before feature work starts. One lead runs it; each other app makes its own change. Merge or park every unit that overlaps the renamed files first. Steps: `<kit>/patterns/rename-across-apps.md`.
-- why: Owner rule from the framith-unify program: a half-done rename breaks every app that still uses the old name.
+- why: Owner rule from an earlier rename program: a half-done rename breaks every app that still uses the old name.
 - ref: true
 
 ## P18
 Finish the apps a target app depends on first, only as far as it needs, and pause everything else.
-- why: Owner rule from the framith-unify program: work on an app stalls when the apps under it are not ready.
+- why: Owner rule from an earlier rename program: work on an app stalls when the apps under it are not ready.
 - ref: true

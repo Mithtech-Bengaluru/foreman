@@ -14,5 +14,5 @@ Run commands yourself; hand one to the user only when you cannot run it, and say
 
 ## E20
 If a hook blocks or asks wrongly, tell the user and wait; never work around it.
-- why: A wrong block is fixed in the kit, not bypassed.
+- why: The kit fixes a wrong block; a bypass hides it.
 - check: guard (every deny says so)

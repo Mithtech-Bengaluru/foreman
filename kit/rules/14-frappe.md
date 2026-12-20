@@ -70,7 +70,7 @@ Reuse one demo or dev site. Create a new site only when the work conflicts with 
 
 ## F27
 Before you plan an M or L task on a Frappe app (ERPNext and HRMS included), run `node <kit>/scripts/frappe-docs.mjs search <term>`, then read only its pages with `get <url>`. Never plan from memory. Skip this for S. Name the pages and the installed Frappe version in the plan. If core or an installed app has the feature, reuse it (E01). If docs.frappe.io is unreachable, use the bench source and say so.
-- why: A session planned its own AI agent layer without knowing that Frappe 16.60 ships Flow, and mixed it up with our own flow engine app.
+- why: A session planned its own AI agent layer. It did not know Frappe 16.60 ships Flow, and it confused Flow with our flow engine app.
 
 ## F28
 Never call `frappe.init` or connect by hand. Run probes only under `run-tests`, and count the rows before and after.
