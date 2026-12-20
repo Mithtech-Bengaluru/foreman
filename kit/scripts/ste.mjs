@@ -2,7 +2,7 @@
 // Optional ASD-STE100 check for bullets (rule C02). Not part of the gate; run it by hand on a file.
 // It lists bullet sentences that break a rule: more than 20 words for an instruction or 25 for a
 // description, passive voice, or a word from a short banned list. It is a heuristic, not the STE dictionary.
-//   node kit/scripts/ste.mjs [files...]     (default: kit/rules/ rules and every skill's SKILL.md)
+//   node kit/scripts/ste.mjs [files...]     (default: kit/rules/ rules, lessons, patterns and every skill's SKILL.md)
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, readText } from '../lib/common.mjs';
@@ -61,12 +61,20 @@ export function findings(bullets) {
   return out;
 }
 
+// kit/patterns/*.md: numbered steps count as bullets. Report only, like the rest of this script.
+function patternFiles() {
+  const dir = path.join(KIT, 'patterns');
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => path.join(dir, f)) : [];
+}
+
 function defaults() {
   const rules = loadRules();
   const skillDir = path.join(KIT, 'skills');
   const md = fs.readdirSync(skillDir).map((d) => path.join(skillDir, d, 'SKILL.md')).filter((f) => fs.existsSync(f));
   return [
     { name: 'kit/rules/', bullets: rules.groups.flatMap((g) => g.rules.map((r) => r.text)) },
+    { name: 'kit/lessons/', bullets: (rules.lessons || []).map((l) => l.text) },
+    ...patternFiles().map((f) => ({ name: path.relative(path.dirname(KIT), f), bullets: bulletsOf(readText(f)) })),
     ...md.map((f) => ({ name: path.relative(path.dirname(KIT), f), bullets: bulletsOf(readText(f)) })),
   ];
 }
