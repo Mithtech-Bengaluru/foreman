@@ -13,6 +13,7 @@ import * as R from '../lib/route.mjs';
 import { gitTests } from './git.mjs';
 import { checksAuditTests } from './checks-audit.mjs';
 import { consolidateAuditTests } from './consolidate-audit.mjs';
+import { guardAuditTests } from './guard-audit.mjs';
 import { stampGate } from '../lib/git.mjs';
 import { makeTmp, removeStale } from './tmp.mjs';
 
@@ -20,6 +21,9 @@ const quiet = process.argv.includes('--quiet'), IS_WIN_T = process.platform === 
 const tmp = makeTmp();
 const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), FOREMAN_NO_BACKGROUND: '1', FOREMAN_SLOT_DIR: path.join(tmp, 'slots-env'), FOREMAN_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) };
 fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
+// protected sites are machine-specific: they live in the local config, never in guard-rules.json
+const PSITE = 'real-data.localhost';
+fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), JSON.stringify({ protectedSites: [PSITE] }));
 const results = [];
 const t = (name, ok, detail = '') => results.push({ name, ok, detail });
 
@@ -156,7 +160,7 @@ t('plain command allowed', bash('ls -la').code === 0 && !bash('ls -la').out);
   const asks = (r) => r.code === 0 && /"permissionDecision":"ask"/.test(r.out);
   const allows = (r) => r.code === 0 && /"permissionDecision":"allow"/.test(r.out);
   const silent = (r) => r.code === 0 && !r.out;
-  const P = 'new-mithtech-polemarch.localhost';
+  const P = PSITE;
   t('protected site: migrate blocked', bash(`bench --site ${P} migrate`).code === 2);
   t('protected site: run-tests blocked', bash(`bench --site ${P} run-tests --app erpnext`).code === 2);
   t('protected site: --site= form blocked', bash(`bench --site=${P} execute frappe.ping`).code === 2);
@@ -206,7 +210,7 @@ t('plain command allowed', bash('ls -la').code === 0 && !bash('ls -la').out);
   t('git clean -fd asks', asks(bash('git clean -fd', repo)));
   t('git clean -n silent', silent(bash('git clean -n', repo)));
   t('git branch -D asks', asks(bash('git branch -D feat/x', repo)));
-  t('git checkout -- file asks', asks(bash('git checkout -- src/a.ts', repo)));
+  t('git checkout -- clean file silent (RA-02; dirty case in guard-audit)', silent(bash('git checkout -- src/a.ts', repo)));
   t('git checkout -b silent', silent(bash('git checkout -b feat/y', repo)));
   t('git restore asks', asks(bash('git restore src/a.ts', repo)));
   t('git restore --staged silent', silent(bash('git restore --staged src/a.ts', repo)));
@@ -230,7 +234,7 @@ t('session start prints the worker limit first', /^worker session:/.test(ss.out)
   const fb = path.join(tmp, 'fbench');
   fs.mkdirSync(path.join(fb, 'apps'), { recursive: true }); fs.mkdirSync(path.join(fb, 'sites'));
   const sb = hook('session-start.mjs', { cwd: fb, hook_event_name: 'SessionStart' });
-  t('session start in a bench names the protected sites first', /^protected sites \(real data, never touch\): new-mithtech-polemarch\.localhost/.test(sb.out) && /stack: frappe bench/.test(sb.out), sb.out);
+  t('session start in a bench names the protected sites first', /^protected sites \(real data, never touch\): real-data\.localhost/.test(sb.out) && /stack: frappe bench/.test(sb.out), sb.out);
 }
 {
   let s = {};
@@ -561,6 +565,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
   await checksAuditTests(t, tmp, env);
   await consolidateAuditTests(t, tmp, env);
+  guardAuditTests(t, tmp, hook);
 }
 
 // tidy --apply: removes only safe things, only after a yes, only with a person at the terminal
@@ -946,7 +951,10 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const d = tc(fa, ['--site', 'test.localhost', '--dry-run']);
   t('test-changed maps a DocType file to its test module', /--site test\.localhost run-tests --app framith_x --module framith_x\.mod\.doctype\.thing\.test_thing/.test(d.stdout), d.stdout + d.stderr);
   t('test-changed refuses a site that is not a dev site', tc(fa, ['--site', 'erp.example.com']).status === 2 && tc(fa).status === 2);
-  t('test-changed refuses a protected site', /protected/.test(tc(fa, ['--site', JSON.parse(fs.readFileSync(path.join(KIT, 'hooks', 'guard-rules.json'), 'utf8')).protectedSites[0]]).stderr));
+  { const lc = path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), had = fs.existsSync(lc) ? fs.readFileSync(lc, 'utf8') : null;
+    fs.writeFileSync(lc, JSON.stringify({ ...(had ? JSON.parse(had) : {}), protectedSites: [PSITE] }));
+    t('test-changed refuses a protected site', /protected/.test(tc(fa, ['--site', PSITE]).stderr));
+    if (had === null) fs.rmSync(lc, { force: true }); else fs.writeFileSync(lc, had); }
   const wt = path.join(tmp, 'tcwt'); gg(fa, 'worktree', 'add', '-q', wt, '-b', 'w'); put(wt, 'framith_x/mod/doctype/thing/thing.py', '3');
   t('test-changed refuses a worktree the bench does not run', /not this checkout|bench would test/.test(tc(wt, ['--site', 'test.localhost']).stderr));
 }

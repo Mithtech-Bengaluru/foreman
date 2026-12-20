@@ -1,8 +1,6 @@
 {
   "_doc": "Rules for guard.mjs (regexes are case-insensitive). deny = always refused; ask = forces a confirmation prompt. guard.mjs parses each command word by word and ignores quoted text, so a search for the word \".env\" is not a read of that file. secretPaths are matched against file paths only (tool paths and command arguments). secretRaw and gitPushRaw are used only for commands that run text again (sh -c, eval, ssh). Machine-specific names go in ~/.claude/foreman.local.json (prodPatterns, devSites, protectedSites), never here. local = the kind of command that runs unasked when it only touches local development (localDev in guard.mjs decides, one command at a time).",
-  "protectedSites": [
-    "new-mithtech-polemarch.localhost"
-  ],
+  "protectedSites": [],
   "devSitePattern": "(\\.localhost|\\.local|\\.test)$|(^|[.-])(dev|test|sandbox)([.-]|$)",
   "secretPaths": [
     {
