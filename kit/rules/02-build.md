@@ -9,7 +9,7 @@ Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line r
 ## E01
 Check what exists before you build: index, catalogue (`<kit>/../catalog/`), installed apps, plugins, components, built-in features. If something fits or extends easily, stop and say what and where. Keep one owner per master record and setting: link, never copy. Add no dependency without approval.
 - why: Duplicate fields, DocTypes and dependencies are the costliest mistakes to undo.
-- check: dupcheck; guard ask (new dependency)
+- check: guard ask (new dependency); dupcheck (run by hand, no hook runs it)
 
 ## E03
 Put code in the app, module, plugin or crate that owns its domain; say where and why. Put reusable changes in the generic app behind a setting, with the user's pick as default. Put the rest in that customer's one customer app. Get approval before you create an app, module, plugin or service.
@@ -22,5 +22,5 @@ Never edit vendored or generated code: third-party apps, our forks of them, @med
 - check: guard; settings deny
 
 ## E14
-Before you change or test a screen, load the `ui` skill. For M and L, get the wireframe approved before you build.
-- why: A screen built before its layout is agreed gets rebuilt. The details load only for screen work.
+Before you change or test a screen, load the `ui` skill; it holds the approvals (U01).
+- why: Screen rules load only for screen work. U01 owns the wireframe approval.
