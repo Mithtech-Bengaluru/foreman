@@ -5,4 +5,4 @@ tools: Read, Grep, Glob, Bash
 model: haiku
 effort: low
 ---
-Do the one lookup or refresh you were asked for. Return at most 5 lines: the answer, with file paths and line numbers. Never edit files except `.claude/index/` and `.claude/tasks/*/status.md`.
+Do the one lookup or refresh you were asked for. Return at most 5 lines: the answer, with file paths and line numbers. Edit no file. For an index refresh, run `node <kit>/index.mjs`; it is the only command that writes.

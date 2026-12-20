@@ -1,6 +1,6 @@
 # Using Foreman
 
-This guide covers Foreman 3.0.0. It is for anyone who builds with Claude Code at Mithtech.
+This guide covers Foreman 3.0. It is for anyone who builds with Claude Code at Mithtech.
 In the commands, `<kit>` is the `kit` folder inside your clone, for example `<clone>/kit`; `<clone>` is the folder you cloned the kit into.
 
 ## 1. What the kit does
@@ -210,6 +210,7 @@ Claude loads these by itself. To load one by hand, type `/foreman:<name>`.
 | `orchestrate` | Large or parallel work |
 | `consolidate` | Closing out a project |
 | `tidy` | Cleaning up; only you can start it |
+| `suggest` | Add faster-work suggestions to Foreman; only you can start it |
 
 Third-party skills are listed in [SKILLS.md](../SKILLS.md).
 
@@ -261,7 +262,7 @@ git -C <clone> pull --ff-only
 node <clone>/kit/install.mjs --update
 ```
 
-- **Do not use `update.mjs --apply` or `install.mjs --rollback` yet.** No 2.x release has a tag, so the daily check announces nothing and a rollback goes to 1.6.6. The kit also holds no signing key, so `--apply` refuses releases.
+- **Do not use `update.mjs --apply` or `install.mjs --rollback` yet.** No 2.x or 3.x release has a tag, so the daily check announces nothing and a rollback goes to 1.6.6. The kit also holds no signing key, so `--apply` refuses releases.
 - **Lessons:** Claude saves them on your computer. Entries name the project. To send them to the team:
 
 ```bash

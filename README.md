@@ -39,14 +39,14 @@ Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).
 - Any task: just ask. Claude sizes it (S/M/L), checks reuse first and follows the gates.
 - Large or parallel work: write `ORCHESTRATE <request>`. Review gates on one page: `node <kit>/review.mjs <slug>`.
 - Frappe docs: `node <kit>/scripts/frappe-docs.mjs search <term>` lists same-name apps on the bench and matching docs pages; `get <url>` prints one page (rule F27).
-- Many programs at once: one director session starts a coordinator per program and registers it with `node <kit>/scripts/programs.mjs register`; `programs.mjs pending` lists every program's waiting approvals. Heavy jobs queue on machine-wide slots: `node <kit>/scripts/slot.mjs run -- <command>` (`heavySlots`, default 2); new units stop below `minFreeGB` (default 30) and at machine health hold or pause (`node <kit>/scripts/health.mjs`; thresholds in `health` in the local config: `holdFreePct` 20, `pauseFreePct` 10, `resumeFreePct` 30, `swapHoldMB` 0, `swapGrowMB` 64, `maxLoadPerCore` 2). No cap on parallel sessions (`maxParallel` 0).
+- Many programs at once: one director session starts a coordinator per program and registers it with `node <kit>/scripts/programs.mjs register`; `programs.mjs pending` lists every program's waiting approvals. Heavy jobs queue on machine-wide slots: `node <kit>/scripts/slot.mjs run -- <command>` (`heavySlots`, default 2); new units stop below `minFreeGB` (default 30) and at machine health hold or pause (`node <kit>/scripts/health.mjs`; thresholds in `health` in the local config: `holdFreePct` 20, `pauseFreePct` 10, `resumeFreePct` 30, `swapHoldMB` 0, `swapGrowMB` 64, `maxLoadPerCore` 2). At most 3 parallel workers by default (`maxParallel`; 0 means no cap).
 - Close out parallel work: write `CONSOLIDATE <project>`. It merges every branch, worktree and other clone into `main`, removes them, deletes finished sessions and pushes.
 - Deploys: run `node <kit>/scripts/gate.mjs` in the project. A deploy then runs without a prompt when the project's SSH key is in its folder (rule E08).
 - Checks without tokens: `node <kit>/dupcheck.mjs` (duplicate fields/DocTypes/models), `node <kit>/driftcheck.mjs <site>` (site-only Frappe customisations), `node <kit>/index.mjs` (reuse index).
 
 ## Updates and contributions
 - Updates never install themselves. Once a day a SessionStart hook checks for a newer release tag and tells you. Install it with `node <kit>/scripts/update.mjs --apply`; it shows the changes first and refuses unsigned tags. Go back with `node <kit>/install.mjs --rollback`. A plain `git pull` plus `node kit/install.mjs` also works.
-- The repo has one working branch, `main`. Lessons and catalogue entries are saved on your Mac by `node <kit>/scripts/contribute.mjs ...` and sent to the `inbox` branch only with `contribute.mjs flush`.
+- The repo has one working branch, `main`. Lessons and catalogue entries are saved on this computer by `node <kit>/scripts/contribute.mjs ...` and sent to the `inbox` branch only with `contribute.mjs flush`.
 - Maintainer only: `node kit/maintain.mjs` merges the `inbox` branch, validates the entries, shows a summary, accepts nothing without a yes, then releases.
 - Skills have their own daily sync (see Skills below).
 
