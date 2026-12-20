@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.0.11
+- The self-updater is gone (owner): `update.mjs`, the daily release check at session start, `install.mjs --rollback` and Foreman's "Go back a version". It never worked for 2.x or 3.x: no release has a signed tag. Update with a pull and `install.mjs --update`; go back by checking out an earlier commit first.
+
 ## 3.0.10
 - Foreman: Instructions opens on a new Read view. One row per set, opened in place: plain titles, bullets, reason, who makes sure. Search, filters, print, and "I checked this set", which notices later changes. Today's screen stays as "Edit and fix".
 - Rule sources take `title:` (rule) and `purpose:` (group) for people. All 88 rules and 14 groups have them. Claude never loads them.

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// SessionStart: print the last self-update result once, start a background update check
-// (at most once a day), then the safety lines (never cut), at most 5 lines about the current project and
+// SessionStart: start the skill sync (at most once a day), then the safety lines (never cut), at most 5 lines about the current project and
 // its STATUS.md. A worker session (.claude/owns.txt) gets no STATUS.md: its brief holds what it needs.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,16 +16,10 @@ const safety = [];  // always printed, first
 const notes = [];   // kit messages, printed last when there is room
 
 const st = readJSON(STATE, {});
-if (st.message && !st.shown) { notes.push(`kit: ${st.message}`); st.shown = true; writeJSON(STATE, st); }
 if (st.skillsMessage && !st.skillsShown) { notes.push(st.skillsMessage); st.skillsShown = true; writeJSON(STATE, st); }
 // FOREMAN_NO_BACKGROUND: the tests set it, so no detached child outlives them and refills their temp folder.
 const background = !process.env.FOREMAN_NO_BACKGROUND;
-if (background && (!st.lastCheck || Date.now() - Date.parse(st.lastCheck) > 24 * 3600e3)) {
-  st.lastCheck = new Date().toISOString(); writeJSON(STATE, st);
-  const child = spawn(process.execPath, [path.join(KIT, 'scripts', 'update.mjs'), '--background'], { detached: true, stdio: 'ignore' });
-  child.unref();
-}
-// skill sync (own daily timer; reads the master list from main, never needs a release tag)
+// skill sync, once a day; reads the master list from main
 if (background && (!st.lastSkillSync || Date.now() - Date.parse(st.lastSkillSync) > 24 * 3600e3)) {
   st.lastSkillSync = new Date().toISOString(); writeJSON(STATE, st);
   const sk = spawn(process.execPath, [path.join(KIT, 'scripts', 'skills.mjs'), 'sync', '--background'], { detached: true, stdio: 'ignore' });

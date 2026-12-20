@@ -262,7 +262,7 @@ git -C <clone> pull --ff-only
 node <clone>/kit/install.mjs --update
 ```
 
-- **Do not use `update.mjs --apply` or `install.mjs --rollback` yet.** No 2.x or 3.x release has a tag, so the daily check announces nothing and a rollback goes to 1.6.6. The kit also holds no signing key, so `--apply` refuses releases.
+- **Go back:** check out an earlier commit in the clone, then run the second command again.
 - **Lessons:** Claude saves them on your computer. Entries name the project. To send them to the team:
 
 ```bash

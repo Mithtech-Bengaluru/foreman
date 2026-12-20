@@ -73,7 +73,7 @@ fn read_dir_sorted(d: &str) -> Vec<String> {
     v
 }
 
-/// What the hook prints, and the update jobs it wants started (script name and arguments under kit/scripts).
+/// What the hook prints, and the background jobs it wants started (script name and arguments under kit/scripts).
 pub struct Session {
     pub text: String,
     pub background: Vec<[&'static str; 2]>,
@@ -90,17 +90,15 @@ pub fn run(input: &Value) -> Session {
 
     let state = env::claude_dir().join("foreman.state.json");
     let mut st = env::read_json(&state).filter(Value::is_object).unwrap_or_else(|| json!({}));
-    for (msg, shown, prefix) in [("message", "shown", "kit: "), ("skillsMessage", "skillsShown", "")] {
-        if truthy(st.get(msg)) && !truthy(st.get(shown)) {
-            notes.push(format!("{prefix}{}", js::string(&st[msg])));
-            st[shown] = json!(true);
-            env::write_json(&state, &st);
-        }
+    if truthy(st.get("skillsMessage")) && !truthy(st.get("skillsShown")) {
+        notes.push(js::string(&st["skillsMessage"]));
+        st["skillsShown"] = json!(true);
+        env::write_json(&state, &st);
     }
     // FOREMAN_NO_BACKGROUND: the tests set it, so no detached child outlives them
     let mut background = Vec::new();
     if env::foreman("NO_BACKGROUND").is_none() {
-        for (stamp, job) in [("lastCheck", ["update.mjs", "--background"]), ("lastSkillSync", ["skills.mjs", "sync"])] {
+        for (stamp, job) in [("lastSkillSync", ["skills.mjs", "sync"])] {
             let due = !truthy(st.get(stamp))
                 || st
                     .get(stamp)

@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Foreman installer. Zero tokens, about a minute, safe to re-run.
 //   node kit/install.mjs                install or repair
-//   node kit/install.mjs --update       after a pull (also run by the self-updater)
+//   node kit/install.mjs --update       after a pull
 //   node kit/install.mjs --doctor [--probe-models]   checks and fixes new conflicts
 //   node kit/install.mjs --uninstall    remove the kit and restore backups
-//   node kit/install.mjs --rollback     go back to the previous release tag and re-install it
 //   node kit/install.mjs --update-projects [--dry-run] [--adopt <CLAUDE.md>]   refresh the kit block in project CLAUDE.md files
 //   Every run also syncs skills with the master list (kit/registry/skills.json on main).
 //   node kit/install.mjs --cloud        cloud session setup script (claude.ai/code): plugin, settings, rules, skills; no machine setup
@@ -27,7 +26,7 @@ import { checkRouting } from './lib/route.mjs';
 import * as LS from './lib/git.mjs';
 import { helperList } from './scripts/gh-credential.mjs';
 import { makeShortcut, removeShortcut } from './lib/shortcut.mjs';
-import { migrate, unmigrate } from './lib/migrate.mjs';
+import { migrate } from './lib/migrate.mjs';
 import { codingRoots, scan, pickFolders, ignoreFolders, expand } from './lib/folders.mjs';
 import { accountStep } from './lib/account.mjs';
 
@@ -66,7 +65,7 @@ function ensureLocalConfig() {
     benchPath: cfg.benchPath || null, allowFable: cfg.allowFable ?? false,
     // --shared-root auto (or no value ever set): use <Syncthing "default" folder>/0000.codesync
     sharedRoot: val('--shared-root') === 'auto' ? undefined : val('--shared-root') || cfg.sharedRoot || undefined,
-    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'allowUnsignedUpdates', 'skillsFromMain', 'tools', 'toolsExclude', 'autoScan', 'lastScan', 'ignoredFolders', 'pins', 'hiddenProjects', 'health', 'minimax']),
+    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'skillsFromMain', 'tools', 'toolsExclude', 'autoScan', 'lastScan', 'ignoredFolders', 'pins', 'hiddenProjects', 'health', 'minimax']),
   };
   // the app passes --auto-scan when the user chose folders from a scan: later scans add new projects by themselves
   if (has('--auto-scan')) { next.autoScan = true; next.lastScan = new Date().toISOString(); }
@@ -427,21 +426,6 @@ function uninstall() {
   return [`kit removed: plugin, ${Object.values(m.added || {}).flat().length} permission rule(s), CLAUDE.md block. No older settings file is restored.`, 'Backups (*.bak-<date>) are kept. Restart Claude Code.'];
 }
 
-// ---------- rollback: the previous release tag, then its own installer ----------
-function rollback() {
-  const cur = `v${kitVersion()}`;
-  const tags = git(REPO, 'tag', '--list', 'v*').out.split('\n').filter((t) => /^v\d+\.\d+\.\d+$/.test(t)).sort(semverCmp);
-  const prev = tags.filter((t) => semverCmp(t, cur) < 0).at(-1);
-  if (!prev) return [`FAIL no release tag older than ${cur} in ${REPO}`];
-  if (git(REPO, 'status', '--porcelain', '--untracked-files=no').out) return [`FAIL ${REPO} has uncommitted changes; commit or stash them first`];
-  if (dry) return [`rollback: would move ${cur} -> ${prev} and re-install`];
-  if (semverCmp(prev, 'v3.0.0') < 0) unmigrate({ claude }); // a 2.x installer reads the old names
-  const co = git(REPO, 'checkout', '--quiet', '--detach', prev);
-  if (co.code !== 0) return [`FAIL checkout ${prev}: ${co.err.split('\n')[0]}`];
-  const inst = run(process.execPath, [path.join(REPO, 'kit', 'install.mjs'), '--update', '--quiet'], { timeout: 120000 });
-  return [inst.code === 0 ? `rolled back ${cur} -> ${prev}. Restart Claude Code. Return to the newest release with: node kit/scripts/update.mjs --apply` : `FAIL files are at ${prev}, but its installer failed: run node kit/install.mjs --update`];
-}
-
 // ---------- developer tools (kit/devtools.json), macOS and Windows ----------
 // A failed tool never fails the kit install. Off: --no-tools, or tools: false in the local config. The tests set FOREMAN_NO_BACKGROUND.
 function devTools() {
@@ -592,7 +576,7 @@ if (!exists(CLAUDE_DIR)) fs.mkdirSync(CLAUDE_DIR, { recursive: true });
 
 let out = [];
 if (has('--uninstall')) { migrate({ dry, claude }); out = uninstall(); }
-else if (has('--rollback')) out = rollback();
+else if (has('--rollback')) out = ['FAIL there is no --rollback. To go back: git checkout <an earlier commit> in the kit folder, then node kit/install.mjs --update'];
 else if (has('--update-projects')) out = updateProjects();
 else if (has('--doctor')) { ensureLocalConfig(); out = doctor(); }
 else {

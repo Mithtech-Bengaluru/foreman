@@ -150,7 +150,6 @@ const SCRIPTS = {
   usage: { name: 'Cost per day', what: 'Dollars by day, from ccusage. Token counts are under Time and tokens.', group: 'computer', cmd: () => ['ccusage', 'daily'] },
   oldkit: { name: 'Preview: replace an old kit', what: 'Shows what a clean install would remove. Changes nothing. The install itself runs in a terminal.', group: 'computer', cmd: () => S('scripts/clean-install.mjs') },
   update: { name: 'Update this install', what: 'Installs the kit of its folder again, with the plugin, rules and skills.', group: 'upkeep', cmd: () => S('install.mjs', '--update') },
-  rollback: { name: 'Go back a version', what: 'The previous release tag of the kit folder, then its installer.', group: 'upkeep', ask: 'Go back to the previous version?', cmd: () => S('install.mjs', '--rollback') },
   blocks: { name: 'Project kit blocks', what: 'Updates the kit block in each project CLAUDE.md.', group: 'upkeep', cmd: () => S('install.mjs', '--update-projects') },
   cleanapply: { name: 'Remove the old kit and install', what: 'Look at the list first. A copy of everything removed is kept.', group: 'upkeep', ask: 'Remove the old kit and install Foreman? Look at the list first.', input: 'yes\n', cmd: () => S('scripts/clean-install.mjs', '--apply') },
   tools: { name: 'Install missing tools', what: 'Installs what the list below misses.', group: 'tools', cmd: () => S('scripts/devtools.mjs', 'setup') },

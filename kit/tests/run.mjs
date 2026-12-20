@@ -239,7 +239,13 @@ t('session start prints the worker limit first', /^worker session:/.test(ss.out)
 {
   let s = {};
   try { s = JSON.parse(fs.readFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.state.json'), 'utf8')); } catch {}
-  t('session start starts no background child in tests', !s.lastCheck && !s.lastSkillSync);
+  t('session start starts no background child in tests', !s.lastSkillSync);
+  // the self-updater is gone (owner, 2026-12-20): an old notice stays unread, nothing checks for a release, and --rollback installs nothing
+  const uc = path.join(tmp, 'noupd'); fs.mkdirSync(uc, { recursive: true }); fs.writeFileSync(path.join(uc, 'foreman.state.json'), JSON.stringify({ message: 'kit v9.9.9 is available', shown: false, lastSkillSync: new Date().toISOString() }));
+  const us = hook('session-start.mjs', { cwd: tmp, hook_event_name: 'SessionStart' }, { ...env, CLAUDE_CONFIG_DIR: uc });
+  t('session start shows no release notice and starts no update check', us.code === 0 && !/v9\.9\.9/.test(us.out) && !JSON.parse(fs.readFileSync(path.join(uc, 'foreman.state.json'), 'utf8')).lastCheck && !fs.existsSync(path.join(KIT, 'scripts', 'update.mjs')), us.out);
+  const ur = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--rollback'], { env: { ...env, CLAUDE_CONFIG_DIR: uc }, encoding: 'utf8' });
+  t('install --rollback says how to go back and installs nothing', ur.status === 1 && /no --rollback/.test(ur.stdout) && !fs.existsSync(path.join(uc, 'settings.json')), ur.stdout + ur.stderr);
 }
 
 {
@@ -1497,7 +1503,7 @@ else t('foreman-hook is built from the current app/crates sources', false, `${PR
   await a.call('mark', { kind: 'pin', path: '/p/one', on: false }); await a.call('allowFolder', { path: '/x/y' });
   const f2 = await a.call('folders'), st1 = await a.call('state');
   t('foreman: pins, hidden projects and allow again are kept', f1.pins.join() === '/p/one' && f1.hidden.join() === '/p/two' && f1.ignored.join() === '/x/y' && !!bad.error && f2.pins.length === 0 && f2.ignored.length === 0, JSON.stringify([f1, f2, bad]));
-  t('foreman in a browser: no app rights, and the upkeep actions ask first', st1.app === false && !/ipc:/.test(a.page.headers.get('content-security-policy')) && ['update', 'rollback', 'blocks', 'cleanapply'].every((id) => st1.scripts.some((x) => x.id === id && x.group === 'upkeep')) && !!st1.scripts.find((x) => x.id === 'cleanapply').ask, JSON.stringify(st1.scripts.map((x) => x.id)));
+  t('foreman in a browser: no app rights, and the upkeep actions ask first', st1.app === false && !/ipc:/.test(a.page.headers.get('content-security-policy')) && !st1.scripts.some((x) => x.id === 'rollback') && ['update', 'blocks', 'cleanapply'].every((id) => st1.scripts.some((x) => x.id === id && x.group === 'upkeep')) && !!st1.scripts.find((x) => x.id === 'cleanapply').ask, JSON.stringify(st1.scripts.map((x) => x.id)));
   a.end();
   const b = await start({ FOREMAN_APP: '1' });
   t('foreman inside the app: says so, and lets the page reach the app bridge', (await b.call('state')).app === true && /connect-src 'self' ipc: http:\/\/ipc\.localhost/.test(b.page.headers.get('content-security-policy')));

@@ -13,7 +13,7 @@ Purpose: the Foreman, the Claude Code kit (rules, hooks, skills, installer). Thi
 - `kit/rules/*.md` (one group per file) and `kit/lessons/*.md`: the one source of every rule and lesson; format and commands in `kit/rules/README.md`. Use `node kit/scripts/rules.mjs add|move|retire|show`, or edit a file and run `node kit/scripts/rules.mjs`; never edit `RULES.md`, the global template or skill rule blocks by hand.
 - Enable the pre-commit check once per clone: `git config core.hooksPath .githooks`.
 - `kit/hooks/`, `kit/lib/guard.mjs`, `kit/hooks/guard-rules.json`: the guard. Every guard change needs a test in `kit/tests/run.mjs`.
-- `kit/install.mjs`: installer, doctor, uninstall, rollback.
+- `kit/install.mjs`: installer, doctor, uninstall.
 
 ## Project hard rules
 - One branch, `main`. Remote: Forgejo `mithtech/foreman`. Push only with the owner's yes.

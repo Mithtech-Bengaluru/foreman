@@ -1,6 +1,6 @@
 // Moves an install made under the old name (the Mithtech kit, up to 2.x) to Foreman. install.mjs runs it on
 // every install, update and uninstall; on a computer without the old names it does nothing. Originals are
-// copied to ~/.claude/foreman-old/<time> first. Also the way back, for a rollback to a 2.x release.
+// copied to ~/.claude/foreman-old/<time> first.
 import fs from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_DIR, HOME, exists, readJSON, writeJSON, readText, backup } from './common.mjs';
@@ -71,13 +71,4 @@ export function migrate({ dry = false, claude }) {
       : cur.replace(/<!-- mithtech-kit:(start|end) -->/g, '<!-- foreman:$1 -->'));
   }
   return what.length ? [`renamed to Foreman: moved ${what.join(', ')}; originals are in ${at('foreman-old')}`] : [];
-}
-
-// Before a rollback to a 2.x release: give that installer the settings under the names it reads.
-export function unmigrate({ claude }) {
-  for (const [o, n] of FILES) if (exists(at(n))) fs.cpSync(at(n), at(o), { recursive: true });
-  const md = at('CLAUDE.md'), cur = readText(md);
-  if (cur.includes('<!-- foreman:start -->')) { backup(md); fs.writeFileSync(md, cur.replace(/<!-- foreman:(start|end) -->/g, '<!-- mithtech-kit:$1 -->')); }
-  claude('plugin', 'uninstall', 'foreman@foreman', '--scope', 'user', '-y');
-  claude('plugin', 'marketplace', 'remove', 'foreman');
 }

@@ -228,10 +228,7 @@ fn session_hook(input: &Value) -> i32 {
     let s = session::run(input);
     if let Some(kit) = kit() {
         for job in s.background {
-            spawn_detached(
-                &kit.join("scripts").join(job[0]),
-                if job[0] == "skills.mjs" { &["sync", "--background"] } else { &["--background"] },
-            );
+            spawn_detached(&kit.join("scripts").join(job[0]), &[job[1], "--background"]);
         }
     }
     if js::unsure() {
@@ -240,7 +237,7 @@ fn session_hook(input: &Value) -> i32 {
     say(&s.text);
     0
 }
-/// An update job that outlives the hook.
+/// A background job that outlives the hook.
 fn spawn_detached(script: &Path, args: &[&str]) {
     for node in nodes() {
         let mut c = Command::new(node);

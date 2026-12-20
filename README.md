@@ -45,7 +45,7 @@ Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).
 - Checks without tokens: `node <kit>/dupcheck.mjs` (duplicate fields/DocTypes/models), `node <kit>/driftcheck.mjs <site>` (site-only Frappe customisations), `node <kit>/index.mjs` (reuse index).
 
 ## Updates and contributions
-- Updates never install themselves. Once a day a SessionStart hook checks for a newer release tag and tells you. Install it with `node <kit>/scripts/update.mjs --apply`; it shows the changes first and refuses unsigned tags. Go back with `node <kit>/install.mjs --rollback`. A plain `git pull` plus `node kit/install.mjs` also works.
+- Updates never install themselves. Pull, then run `node <kit>/install.mjs --update`. To go back, check out an earlier commit and run the same command.
 - The repo has one working branch, `main`. Lessons and catalogue entries are saved on this computer by `node <kit>/scripts/contribute.mjs ...` and sent to the `inbox` branch only with `contribute.mjs flush`.
 - Maintainer only: `node kit/maintain.mjs` merges the `inbox` branch, validates the entries, shows a summary, accepts nothing without a yes, then releases.
 - Skills have their own daily sync (see Skills below).
@@ -90,4 +90,4 @@ Built-in commands to use instead of a kit tool: `/doctor prompt-audit` (instruct
 The kit lives on Forgejo (`git.po5.in`). Use no paid host features (rule E07). Kit tests: `node kit/tests/run.mjs`.
 
 ## Security
-The kit's code runs on every developer's machine. `main` gets finished work through `git ship` or consolidate (rules E07 and E32). No force-push and no deletion of `main` (repository ruleset). Any org member with write access can push or merge, so read every diff you pull; only maintainers create release tags; the updater refuses tags whose commit is not on main. No hostnames, IPs, customer names, registry URLs or secrets in this repo: those go in each machine's local config. The clone addresses in this README and the guide are the one exception.
+The kit's code runs on every developer's machine. `main` gets finished work through `git ship` or consolidate (rules E07 and E32). No force-push and no deletion of `main` (repository ruleset). Any org member with write access can push or merge, so read every diff you pull; only maintainers create release tags. No hostnames, IPs, customer names, registry URLs or secrets in this repo: those go in each machine's local config. The clone addresses in this README and the guide are the one exception.
