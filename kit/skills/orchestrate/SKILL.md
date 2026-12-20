@@ -12,11 +12,11 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 ## 1. State lives in files, not chat
 - `docs/programs/<slug>/` (committed): `requirements.md` (ID index), `modules/<module>/G1.md`, `G2.html`, `G3.md`, `adr/`, `approvals.md`, `plan.md`, `tracker.md`, `briefs/<unit>.md`.
 - `.claude/tasks/<slug>/` (gitignored): `status.md` (first line `gate: <G0|G1|G2|G3|wave N|ship>`), `questions.md`, `routing.log`, `tokens.log`.
-- Read these files, not old chat. Start fresh between gates and waves. On `ORCHESTRATE resume <slug>`, read status.md, tracker.md and questions.md, then continue.
+- Read these files, not old chat. Start fresh at each gate and wave. On `ORCHESTRATE resume <slug>`, read status.md, tracker.md and questions.md, then continue.
 - If the repo has its own workflow, map this skill onto its files. Never create a second one.
 
 ## 2. One approval (size L)
-- First confirm the points: every point, scope in and out, placement, assumptions, done when. Ask: Correct / Change something. Headless: print them with the question, then stop.
+- First confirm the points: every point, scope in and out, placement, assumptions, done when. Ask: Correct / Change something. Headless: print them, then stop.
 - Then write G0 to G3 for every module without stopping (pack contents: `gates.md`).
 - The user approves the whole program once, on the review page: run `node <kit>/review.mjs <slug>` in the background from the project root and give the localhost URL. Chat is never approval for L gates.
 - While waiting, send one PushNotification: "<slug>: waits for your approval".
