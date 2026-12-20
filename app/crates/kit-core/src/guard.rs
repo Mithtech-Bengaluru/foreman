@@ -22,7 +22,10 @@ fn deny(why: impl AsRef<str>) -> Decision {
     }
 }
 fn ask(why: impl AsRef<str>) -> Decision {
-    Decision { kind: Kind::Ask, reason: format!("Foreman: {}.", why.as_ref()) }
+    Decision {
+        kind: Kind::Ask,
+        reason: format!("Foreman: {}. If this block is wrong, tell the user and wait; do not work around it.", why.as_ref()),
+    }
 }
 fn allow(why: impl AsRef<str>) -> Decision {
     Decision { kind: Kind::Allow, reason: format!("Foreman: {}.", why.as_ref()) }
@@ -46,6 +49,13 @@ struct Guard {
 struct Cmd {
     w: Vec<String>,
     dir: String,
+    /// NAME=value set earlier on the same command line (plain values only)
+    vars: std::collections::HashMap<String, String>,
+}
+/// `git -C dir …` with its exit status: None when git fails.
+fn git_ok(dir: &str, args: &[&str]) -> Option<String> {
+    let o = std::process::Command::new("git").args(["-C", dir]).args(args).stdin(std::process::Stdio::null()).output().ok()?;
+    o.status.success().then(|| js::trim(&String::from_utf8_lossy(&o.stdout)).to_string())
 }
 struct GitCall<'a> {
     sub: &'a str,
@@ -130,10 +140,22 @@ fn expand(p: &str, dir: &str) -> String {
 fn commands(cmd: &str, cwd: &str) -> Vec<Cmd> {
     let mut out = Vec::new();
     let mut dir = cwd.to_string();
+    let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for seg in Re::new(SPLIT, "").split(&structural(cmd)) {
         let mut w = js::words(seg);
+        if w.first().is_some_and(|x| x == "export") && w.get(1).is_some_and(|x| assignment(x)) {
+            w.remove(0);
+        }
         let skip = w.iter().take_while(|x| assignment(x) || WRAPPERS.contains(&x.as_str())).count();
-        w.drain(..skip);
+        for x in w.drain(..skip) {
+            if let Some((name, val)) = x.split_once('=').filter(|(n, _)| assignment(&format!("{n}="))) {
+                if !val.is_empty() && !val.contains(['$', '`', '*', '?', '~', '\\']) && val != "''" {
+                    vars.insert(name.to_string(), val.to_string());
+                } else {
+                    vars.remove(name);
+                }
+            }
+        }
         if w.is_empty() {
             continue;
         }
@@ -145,7 +167,7 @@ fn commands(cmd: &str, cwd: &str) -> Vec<Cmd> {
             dir = resolve(&dir, &to);
             continue;
         }
-        out.push(Cmd { w, dir: dir.clone() });
+        out.push(Cmd { w, dir: dir.clone(), vars: vars.clone() });
     }
     out
 }
@@ -361,12 +383,40 @@ impl Guard {
                 return Some(ask("git branch -D deletes an unmerged branch"));
             }
             if g.sub == "checkout" && (one_of(a, &["--", "."]) || flag(r"^(-f|--force)$")) {
+                // `-- <paths>` / `<ref> -- <paths>` / `.`: ask only when a named path has uncommitted changes
+                let paths: Option<Vec<&str>> = match a.iter().position(|x| x == "--") {
+                    Some(k) => Some(a[k + 1..].iter().map(String::as_str).collect()),
+                    None if one_of(a, &["."]) && !flag(r"^(-f|--force)$") => Some(vec!["."]),
+                    None => None,
+                };
+                if let Some(p) = paths.filter(|p| !p.is_empty() && !p.iter().any(|x| x.starts_with('-') || *x == ":/" || x.contains(['$', '`']))) {
+                    let mut args = vec!["status", "--porcelain", "--untracked-files=no", "--"];
+                    args.extend(p);
+                    if git_ok(&g.dir, &args).is_some_and(|o| o.is_empty()) {
+                        return None;
+                    }
+                }
                 return Some(ask("git checkout over files discards uncommitted work"));
             }
             if g.sub == "restore" && !(one_of(a, &["--staged"]) && !one_of(a, &["--worktree"])) {
                 return Some(ask("git restore discards uncommitted work"));
             }
             if g.sub == "worktree" && first == "remove" && flag(r"^(-f|--force)$") {
+                // ask only when the worktree is dirty or its branch has commits no remote has
+                if let Some(wt) = a[1..].iter().find(|x| !x.starts_with('-')) {
+                    let wt = match wt.strip_prefix('~') {
+                        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", env::home()),
+                        _ => wt.clone(),
+                    };
+                    let dir = resolve(&g.dir, &wt);
+                    if !wt.contains(['$', '`']) && Path::new(&dir).exists() {
+                        let clean = git_ok(&dir, &["status", "--porcelain", "--untracked-files=all"]).is_some_and(|o| o.is_empty());
+                        let pushed = git_ok(&dir, &["rev-list", "--count", "HEAD", "--not", "--remotes"]).is_some_and(|o| o == "0");
+                        if clean && pushed {
+                            return None;
+                        }
+                    }
+                }
                 return Some(ask("git worktree remove --force discards uncommitted work"));
             }
             return None;
@@ -378,7 +428,16 @@ impl Guard {
         let pattern = str_of(&self.rules, "rmSafeTargets");
         let safe = (!pattern.is_empty()).then(|| Re::new(pattern, "i"));
         let here = format!("{}/", norm(&c.dir));
-        let risky = args.iter().filter(|x| !x.starts_with('-')).find(|t| {
+        let var = regex::Regex::new(r"\$\{([A-Za-z0-9_]+)\}|\$([A-Za-z0-9_]+)").unwrap();
+        let sub = |x: &String| {
+            var.replace_all(x, |m: &regex::Captures| {
+                let n = m.get(1).or_else(|| m.get(2)).map_or("", |g| g.as_str());
+                c.vars.get(n).cloned().unwrap_or_else(|| m[0].to_string())
+            })
+            .into_owned()
+        };
+        let expanded: Vec<String> = args.iter().filter(|x| !x.starts_with('-')).map(sub).collect();
+        let risky = expanded.iter().find(|t| {
             if has(r"^(\.|\.\.|\*|~|/)$", t) || has(r"(^|/)\.\.(/|$)", t) || has(r"(^|/)\.git(/|$)", t) {
                 return true;
             }

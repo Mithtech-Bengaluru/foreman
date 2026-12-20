@@ -193,14 +193,53 @@ fn caller_of(rt: &Router, file: Option<&Value>) -> Option<(String, Option<String
             text = text[i + 1..].to_string();
         }
     }
+    // set_session_model / set_session_effort on "self" in or after the newest assistant record change the setting;
+    // a call whose result is an error (the user said no) does not
+    let mut sets: Vec<(bool, Option<String>)> = Vec::new(); // (is model, value), oldest first
+    let mut failed: Vec<String> = Vec::new();
     for l in text.split('\n').rev() {
         let Ok(o) = serde_json::from_str::<Value>(l) else { continue };
-        if o.get("type").and_then(Value::as_str) != Some("assistant") {
+        let ty = o.get("type").and_then(Value::as_str);
+        let parts: &[Value] = o.get("message").and_then(|m| m.get("content")).and_then(Value::as_array).map_or(&[], Vec::as_slice);
+        if ty == Some("user") {
+            for p in parts {
+                if p.get("type").and_then(Value::as_str) == Some("tool_result") && p.get("is_error").and_then(Value::as_bool) == Some(true) {
+                    if let Some(id) = p.get("tool_use_id").and_then(Value::as_str).filter(|i| !i.is_empty()) {
+                        failed.push(id.to_string());
+                    }
+                }
+            }
             continue;
         }
+        if ty != Some("assistant") {
+            continue;
+        }
+        for p in parts.iter().rev() {
+            let name = p.get("name").and_then(Value::as_str).unwrap_or("");
+            if p.get("type").and_then(Value::as_str) != Some("tool_use") || !(name.ends_with("set_session_model") || name.ends_with("set_session_effort")) {
+                continue;
+            }
+            let Some(ti) = p.get("input") else { continue };
+            let id = p.get("id").and_then(Value::as_str).unwrap_or("");
+            if ti.get("session_id").and_then(Value::as_str) == Some("self") && !failed.iter().any(|f| f == id) {
+                let v = ["model", "effort", "value"].iter().filter_map(|k| ti.get(*k)).find(|v| !v.is_null());
+                sets.insert(0, (name.ends_with("model"), v.and_then(Value::as_str).map(String::from)));
+            }
+        }
         if let Some(a) = o.get("message").and_then(|m| m.get("model")).and_then(Value::as_str).and_then(|m| rt.to_alias(m)) {
-            let effort = o.get("effort").and_then(Value::as_str).filter(|e| has_str(rt.efforts(), e)).map(String::from);
-            return Some((a, effort));
+            let mut alias = a;
+            let mut effort = o.get("effort").and_then(Value::as_str).filter(|e| has_str(rt.efforts(), e)).map(String::from);
+            for (is_model, v) in &sets {
+                let Some(v) = v else { continue };
+                if *is_model {
+                    if let Some(n) = rt.to_alias(v) {
+                        alias = n;
+                    }
+                } else if has_str(rt.efforts(), v) {
+                    effort = Some(v.clone());
+                }
+            }
+            return Some((alias, effort));
         }
     }
     None
