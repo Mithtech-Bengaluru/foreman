@@ -3,12 +3,12 @@
 
 ## FG01
 Run deletes in bench console and call frappe.db.commit(). bench execute did not commit a frappe.client.delete.
-- source: kit pilot
+- source: kit
 - added: 2026-11-08
 
 ## FG02
 Drop the database column yourself after you delete a test Custom Field on a dev site. Frappe keeps the column.
-- source: kit pilot
+- source: kit
 - added: 2026-11-08
 
 ## FG03
@@ -17,7 +17,7 @@ Name the controller class exactly as the DocType, without spaces and with acrony
 - added: 2026-11-17
 
 ## FG04
-Guard engine-only fields with a higher permlevel or a validate check. Frappe does not enforce read-only fields on the server, so the REST API can change them.
+Guard engine-only fields and acting-user fields with a higher permlevel or a validate check, and prove each with a test. Frappe does not enforce read-only fields on the server, so the REST API can change them. Frappe 16 refuses only an owner change on save.
 - source: inbox
 - added: 2026-11-17
 
@@ -43,11 +43,6 @@ Take the row lock first in the transaction, or read balances with locking reads.
 
 ## FG09
 Load the same app checkout for every bench call on a site. Clear the site cache after a call that did not. Redis caches the module map per site.
-- source: inbox
-- added: 2026-11-17
-
-## FG11
-Read dict hooks per app in install order; Frappe merges them into lists of values. In hook tests, assert on the doctype keys and add a positive control.
 - source: inbox
 - added: 2026-11-17
 
@@ -78,152 +73,147 @@ Patch shared dicts once in the main thread, around the worker threads. mock.patc
 
 ## FG17
 Look for a missing ready line in the error log, force-stop the hung server, let launchd restart it. Then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-24
 
 ## FG19
 Share a guest's own DocType with them, and edit custom DocTypes in the DocType form. Custom DocPerm rows never apply to DocType, and Customize Form refuses custom DocTypes.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-24
 
 ## FG20
 Make per-visitor DocTypes at sign-in. Migrate shared dev sites from one checkout. The Desk router learns DocTypes at page load. A bench migrate from a worktree deletes DocTypes held only by another branch.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-24
 
 ## FG21
-Rehearsals render every public route (home links, catalogue, product, cart) on the migrated copy before the window. A server rehearsal that checked migrate and figures missed a storefront 500 caused by a removed upstream helper (commera beta.6).
-- source: a Frappe customer app
+Rehearsals render every public route (home links, catalogue, product, cart) on the migrated copy before the window. A server rehearsal that checked migrate and figures missed a storefront 500 caused by a removed upstream helper.
+- source: frappe
 - added: 2026-11-25
 
 ## FG22
 Run the whole window as one server-side script, from maintenance on to maintenance off. Finish all prep and uploads first. Turning maintenance mode on before a multi-step remote sequence left a production site offline for 8 hours. Later steps did not run straight away.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-25
 
 ## FG24
-Make one landed cost voucher per receipt by hand with each line's duty, then compare with valuation rates. India Compliance voucher from Bill of Entry is wrong when one invoice has two Bills of Entry. This happens when receipts come from the invoice.
-- source: a Frappe customer app
+Make one landed cost voucher per receipt by hand with each line's duty, then compare with valuation rates. The India Compliance voucher from a Bill of Entry is wrong when one invoice has two Bills of Entry.
+- source: frappe
 - added: 2026-11-25
 
 ## FG25
 After each upgrade, switch that access off on every public site and prove from outside that it is gone. A Frappe upgrade can switch AI client access on, so anonymous demo visitors, who are desk users, gain it too.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-26
 
 ## FG26
 Return an explicit yes when no rule applies, and test record-level reads as the restricted user. Frappe reads a permission hook that returns nothing for no rule as a denial. Restricted users then lose every record read.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-28
 
 ## FG27
 Before a gate, put each bench app copy at the tested version, rebuild, clear the cache and restart the worker. Branch tests miss background jobs: the bench worker runs the bench copy of the app, not the branch under test.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-28
 
 ## FG28
 Refuse a link to a parent the user may not edit. Only recalculate the parent when a user cancels a child. Hooks that copy a child into its parent let a user write into a parent they cannot edit. This holds even on cancel.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-28
 
 ## FG29
-run-tests under env -u for the URL and secret vars passes the affected tests. Container env vars win over site_config, so a rehearsal stack's URL, secret and release vars cause false unit test failures.
-- source: a Frappe customer app
+Run run-tests under env -u for the URL, secret and release vars. Container env vars win over site_config, so a rehearsal stack's URL, secret and release vars cause false unit test failures.
+- source: frappe
 - added: 2026-11-28
 
 ## FG30
 Lift the cap inside the test or scope the query to the test's own records. Leftover rows on a shared test site push new records past capped lists and oldest-first sweeps, failing unrelated tests.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-28
 
 ## FG31
 Before a release, check the live ref is an ancestor of the release branch. A guest-facing release must start from the live branch, or it silently removes journeys that are live today.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-29
 
 ## FG32
 Rehearse every demo release on a copy of live data with the live apps before switching. Apps on the live demo changed new user roles in ways the test bench never showed.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-29
 
 ## FG34
 Probe every whitelisted method that takes a record name as a second user. Test reads and writes, with commits and mail blocked, then roll back. Repeat the probe in the rehearsal on a copy of production data. Methods that check only a role let a user read or change any record. Tests of lists and forms miss it.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-01
 
 ## FG36
 Check Link and Dynamic Link targets on save, and test a standard insert as a second user. Scope hooks limit reads only: a user's own record could still link to another user's.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-01
 
 ## FG37
 Compare the live site config with the last rehearsal, and set test limits on the throwaway copy only. A copied site inherits live rate limits, so an end to end test from one address can fail part way.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-01
 
 ## FG38
 Pipe a one-line runner that calls exec on the script file with a fresh globals dict. Piping a multi-line script into the bench console breaks function bodies at blank lines.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-17
 
 ## FG39
 Create interview types with their skills first, then link each interview to a type. In Frappe HR version sixteen, interview rounds are gone. Each interview links to an interview type with expected skills.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-17
 
 ## FG40
 Turn on provident fund and professional tax for the company, and set the employment state on each salary assignment. India Payroll computes provident fund and professional tax itself. Both stay zero until its statutory settings are on.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-17
 
 ## FG41
 Build documents that controllers treat as new with frappe.new_doc(doctype) then update(), not frappe.get_doc(dict). Frappe.get_doc(dict).is_new() is False (no __islocal), so HRMS Appraisal put KRAs in the wrong table and scored 0.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-17
 
 ## FG42
-Play every new FlowMentor journey in a browser before calling it done. Pass start records as a doctype and name pair, not a document. Server-side journey smoke passed while the browser failed. Client mandatory checks on child rows and website route fields only show in the Desk.
-- source: a Frappe customer app
+Play every new journey in a browser before calling it done. Pass start records as a doctype and name pair, not a document. Server-side journey smoke passed while the browser failed. Client mandatory checks on child rows and website route fields only show in the Desk.
+- source: frappe
 - added: 2026-11-17
 
 ## FG43
 Use the bench env python (`<bench>/env/bin/python`) for compile or lint checks. System python3 cannot compile framith apps: they use Python 3.14 unparenthesized except clauses (PEP 758).
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-18
 
 ## FG45
 Claim unsorted, and loop until a page is empty. Flag rows by primary key, use one transaction per page and retry on a deadlock. On MariaDB 11.8 a sorted, limited claim that skips locked rows can return fewer rows than are free. A short page is not the end of the queue.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-29
 
 ## FG46
 End the open transaction before changing the isolation level, and claim rows inside a fresh read. In a background job, changing the isolation level has no effect once the job has read anything. Later locking reads fail.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-29
 
 ## FG48
 Clear a shared cache after commit, never inside the open transaction. Store a rebuilt cache only if a build on a fresh connection agrees. Also require that the token that each clear renews stays unchanged (WATCH). Another worker can refill a shared Redis cache with old rows, even after the clear.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-11-30
 
 ## FG49
 Keep one app-managed role that alone reads level 1, synced on settings and user changes and by a patch. A static level-1 role row cannot hide a field for users holding any of a configurable set of masked roles.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-02
 
 ## FG50
 Give class only through the allowed classes option and leave it out of the attributes. The nh3 cleaner panics when class is both an allowed attribute and in allowed classes for one tag.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-02
 
 ## FG51
 A DocShare grants access after has_permission hooks run, so a hook cannot narrow it. Re-check content in a doc_events validate hook. Remove the share right from scoped roles, or refuse shares to users the hook denies. Test sharing in every permission matrix.
-- source: a Frappe customer app
-- added: 2026-12-02
-
-## FG52
-Prove owner and read-only claims with a test before rating them. Guard fields that pick an acting user in the controller. Frappe 16 refuses an owner change on save, but ordinary read-only fields stay writable through REST.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-02
 
 ## FG53
@@ -233,130 +223,135 @@ Keep each print template in the app. Make every Print Format record a stub that 
 
 ## FG54
 Bump the modified stamp in the JSON, and test the synced record, not only the file. A changed workspace or sidebar JSON does not sync on migrate unless you bump its modified stamp.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-03
 
 ## FG55
 Judge outside clicks by the composed path, read error text from messages, and check CRM screens live. Widgets in a shadow root inside Frappe CRM break outside-click checks, and frappe-ui errors keep their text in messages.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-03
 
 ## FG56
 Mock the delete calls and the index drop in uninstall tests and assert on the mocks. A test that runs an uninstall hook must mock every destructive call. Index DDL commits and makes deletes stick on a shared test site.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-03
 
 ## FG57
 Restart the MariaDB service before any drop or migrate, and do not read those errors as lost data. If MariaDB data sits on an external drive that remounts, the server keeps a dead handle and every site fails as if tables were missing.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-03
 
 ## FG58
 Save a copy of the bench app list before you add an app or install requirements. Append with a leading newline, and install server dependencies app by app. Afterwards check that each entry imports, and compare the list with the copy. A new app, a joined line or a full requirements install can rewrite the list with names that do not import. That breaks every bench command.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-04
 
 ## FG62
 Create custom fields after commit or in a patch/after_migrate, never inside a save. Custom Field creation in a doc's on_update runs DDL, which commits mid-transaction and leaks test rows into the shared site.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-05
 
 ## FG63
 Check pages read-only first, copy the system files, then start once read-only with force recovery, dump everything and reload. A torn redo log after the external drive drops mid-write stops InnoDB recovery even when every data page passes its checksum.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-05
 
 ## FG64
 Run the gate on a fresh copy of the committed version and of the prepared test site. Give the copy the same installed apps as production, and carry the encryption key. A checkout with an uncommitted file, or a site with setup-rehearsal data or no key, gives false results.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-05
 
 ## FG65
 List each app's frontend compile step in its gate. Frappe asset compiling skips Vite frontends that lack a root script. After merging SPA work, compile the frontend and check the page date.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-06
 
 ## FG67
 Fetch assets.json with cache: no-cache (ETag revalidation) in any custom bundle loader. Frappe nginx serves /assets/assets.json with a one-year Cache-Control. A client that fetches it gets stale bundle names after a deploy.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-06
 
 ## FG68
 Restore the symlink before the merge, re-link it after, and copy the private package folder over from the dev computer. A tracked dependency-folder symlink to a path on the dev computer blocks git merge on the server, and private registry packages cannot install there.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-06
 
 ## FG69
-Read dict hooks as one merged dict, and unwrap list values. Test hook readers with the real Frappe loader over fake apps. Frappe merges dict-shaped app hooks into one dict and wraps each scalar value in a list. Tests that fake the hook reader hide this.
-- source: a Frappe customer app
+Read dict hooks as one merged dict, and unwrap list values. Test hook readers with the real Frappe loader over fake apps, and add a positive control. Frappe merges dict-shaped app hooks into one dict and wraps each scalar value in a list. Tests that fake the hook reader hide this.
+- source: frappe
 - added: 2026-12-07
 
 ## FG71
 Dry-run the dependency install first and pin every package version that would change before the real install. A plain dependency resolve for a third-party app on a live bench can downgrade shared packages used by every app.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-09
 
 ## FG72
 Commit a package manager config file that names the scope registry, without a token, before starting units. Test one install first. The old package manager sends the private registry token only to a known scope registry. Fresh worktrees therefore refuse private packages.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-10
 
 ## FG73
 Find the rows with an indexed read, then delete them by primary key. Prove the plan in a test with two real processes. A delete on a column with no index scans and locks the whole InnoDB table, so concurrent saves hit errors 1020 and 1213.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-10
 
 ## FG76
 Parse the normalised text again and run it only when it equals the checked tree. Frappe safe eval normalises its source again with NFKC. So a checked tree written back as text can turn an escaped fullwidth quote into a real quote.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-12
 
 ## FG77
 Record template calls with a plain callable class, never a MagicMock. A MagicMock that a Jinja template calls looks unsafe to the sandbox (unsafe_callable is truthy), so the test hid a real commit.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-13
 
 ## FG78
-Keep no stored count. Derive real attempts from the sent messages and the task status in one place. Guard that place with a scan test. A stored attempt counter that several paths add to drifts from what really happened. The Lost rules that read it moved leads with nothing sent.
-- source: a Frappe customer app
+Keep no stored count. Derive real attempts from the sent messages and the task status in one place. Guard that place with a scan test. A stored attempt counter that several paths add to drifts from what really happened. Rules that read it then moved leads with nothing sent.
+- source: frappe
 - added: 2026-12-13
 
 ## FG79
 Count every splitlines break when bounding the output of indent or wordwrap. Jinja indent and wordwrap split lines with splitlines. A size bound that counts only newline misses carriage return and other breaks.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-14
 
 ## FG80
 Size each value from its contents before it becomes text, and give each guard test a memory ceiling. In Jinja and safe_eval, turning a list, namespace or dict view into text builds it in full. This happens before any size check. An after-check hides this in tests.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-14
 
 ## FG82
 Lift the select limit before any full read, hash or comparison. The bench database shell returns at most 1000 rows, so a ledger hash covers only part of it.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-10
 
 ## FG83
 Use solid hex borders in print-format CSS. Load TTF fonts with @font-face and no format() hint. Wkhtmltopdf fades images inside table cells that have rgba() borders, and it cannot load woff2 fonts.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-11
 
 ## FG84
 Keep GET endpoints read-only. Return a flag, and do the write in a whitelisted POST method. Frappe rolls back database writes made during a GET request. It silently lost a frappe.defaults write in a GET endpoint.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-11
 
 ## FG85
 Pin every setting a test needs in setUp. Reset cache-backed counters in setUp, and restore changed Single values with addCleanup and clear_cache. Rate-cap counters in Redis and cached Single settings survive a Frappe test rollback, so tests leak into each other.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-11
 
 ## FG86
 Wrap it in Promise.resolve(frappe.call(...)) before chaining .finally. Frappe.call returns a jQuery promise: .then works but .finally does not exist.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-13
 
 ## FG88
 Keep web processes stopped during the whole install and migrate window. Adding an app to a live bench: old web processes return 500 after install, even in maintenance mode.
-- source: a Frappe customer app
+- source: frappe
 - added: 2026-12-15
+
+## OG07
+Remove every manual step before maintenance starts. Arm a server timer that rolls back and reopens without any session. A rollout held seven sites in maintenance for hours while a hook-blocked step waited on a person.
+- source: frappe
+- added: 2026-11-26

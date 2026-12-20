@@ -4,7 +4,6 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 
 ## Lessons
 - OG05: Compress float WAV masters with WavPack and integer WAVs with FLAC. Delete a WAV only when the decoded sample digests match. FLAC cannot store 32-bit float audio exactly, so float WAV masters fail a lossless check after FLAC conversion.
-- OG07: Remove every manual step before maintenance starts. Arm a server timer that rolls back and reopens without any session. A rollout held seven sites in maintenance for hours while a hook-blocked step waited on a person.
 - OG08: Pin the image tag literally in compose after an upgrade, and check the resolved images before you recreate. A stale TAG value in a server env file overrode the compose default and rolled Twenty back after a stepped upgrade.
 - OG17: Verify each upload by hash and store any file that changes in base64 form. Infisical trims trailing newlines from secret values, so whole-file secrets may not round-trip.
 - OG18: Build and run the linter with the same Go version that CI uses. An older Go linter release cannot read packages built by a newer Go release, so lint fails on typecheck.
