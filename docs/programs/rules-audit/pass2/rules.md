@@ -5,7 +5,7 @@ Method: every rule read against the code it names (guard, settings.kit.json, wor
 ## Changes (ids stable)
 | id | change | why |
 |---|---|---|
-| E14 | Text cut to "load the ui skill; it holds the approvals (U01)" | The wireframe approval is U01's; one owner. Global template 681 words (was 685+). |
+| E14 | Text cut to "load the ui skill; it holds the approvals (U01)" | The wireframe approval is U01's; one owner. Global template now 675 words. |
 | E01 | Check: "dupcheck (run by hand, no hook runs it)" | Label claimed enforcement; nothing calls dupcheck.mjs. |
 | E07 | Check says what is enforced | Guard blocks force, --all, --mirror only; plain push has no check (Decided 2026-11-18); `git ship` never pushes main. |
 | P09 | Removed "Never switch branches in a shared checkout" | Repeats E32. |
