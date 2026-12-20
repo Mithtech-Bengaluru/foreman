@@ -30,11 +30,27 @@ function callerOf(routing, file) {
     } finally { fs.closeSync(fd); }
   } catch { return null; }
   const lines = text.split('\n');
+  // set_session_model / set_session_effort on "self" in or after the newest assistant record change the setting;
+  // a call whose result is an error (the user said no) does not
+  const sets = [], failed = new Set();
   for (let i = lines.length - 1; i >= 0; i--) {
     let o; try { o = JSON.parse(lines[i]); } catch { continue; }
-    if (!o || typeof o !== 'object' || o.type !== 'assistant') continue;
+    if (!o || typeof o !== 'object') continue;
+    const parts = Array.isArray(o.message?.content) ? o.message.content : [];
+    if (o.type === 'user') { for (const p of parts) if (p?.type === 'tool_result' && p.is_error && p.tool_use_id) failed.add(p.tool_use_id); continue; }
+    if (o.type !== 'assistant') continue;
+    for (const p of parts.slice().reverse()) {
+      const ti = p?.type === 'tool_use' && /set_session_(model|effort)$/.test(p.name || '') ? p.input : null;
+      if (ti && ti.session_id === 'self' && !failed.has(p.id)) sets.unshift({ kind: /model$/.test(p.name) ? 'model' : 'effort', value: ti.model ?? ti.effort ?? ti.value });
+    }
     const m = o.message?.model, a = typeof m === 'string' ? toAlias(routing, m) : null;
-    if (a) return { alias: a, effort: typeof o.effort === 'string' && routing.effortLevels.includes(o.effort) ? o.effort : null };
+    if (!a) continue;
+    const r = { alias: a, effort: typeof o.effort === 'string' && routing.effortLevels.includes(o.effort) ? o.effort : null };
+    for (const s of sets) {
+      if (s.kind === 'model') { const n = typeof s.value === 'string' ? toAlias(routing, s.value) : null; if (n) r.alias = n; }
+      else if (typeof s.value === 'string' && routing.effortLevels.includes(s.value)) r.effort = s.value;
+    }
+    return r;
   }
   return null;
 }
