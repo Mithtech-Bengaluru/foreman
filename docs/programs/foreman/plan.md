@@ -1,5 +1,5 @@
 # Foreman: plan and handoff
-Saved 2026-12-15. Foreman is the kit's app: one product, one repo, one install (owner). The kit works the same when Foreman is closed. Technical names stay: repo `mithtech-kit`, plugin `mithtech`, commands `/mithtech:`.
+Saved 2026-12-15. Foreman is the kit's app: one product, one repo, one install (owner). The kit works the same when Foreman is closed. Technical names stay: repo `mithtech-kit`, plugin `mithtech`, commands `/mithtech:`. (Superseded: 3.0.0 renamed the plugin and commands to `foreman`, 3.0.3 the repo and folders.)
 
 ## Owner's decisions
 - Works on macOS, Windows and Linux. Runs on the user's own computer, without tokens.

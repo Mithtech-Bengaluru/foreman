@@ -128,5 +128,5 @@ List the connected browsers and check each one's sign-in before asking the user 
 
 ## OG26
 In Node, write a large answer to a pipe with process.stdout.write(text, () => process.exit(0)), never console.log then process.exit. The parent read only the first 64 KB and failed to parse the JSON.
-- source: mithtech-kit
+- source: foreman
 - added: 2026-12-15

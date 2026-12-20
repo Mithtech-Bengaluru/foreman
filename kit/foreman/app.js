@@ -230,7 +230,7 @@ const V = {
 
   reads(m) {
     m.append(title('What Claude reads here', 'Pick a project and a kind of task. Worked out from the files alone: what loads at the start, what a task adds, and the token cost. No tokens used.'));
-    const f = el('div', 'filters'), pj = choose('Project', st.projects.length ? st.projects : ['(none)'], S.proj || st.projects.find((p) => /mithtech-kit$/.test(p)) || st.projects[0]), tk = choose('Task', ['Frappe feature (DocType change)', 'Screen change', 'Bug fix', 'Money, permissions or data', 'Push to main'], S.task || 'Bug fix');
+    const f = el('div', 'filters'), pj = choose('Project', st.projects.length ? st.projects : ['(none)'], S.proj || st.projects.find((p) => /(^|\/)(foreman|mithtech-kit)$/.test(p)) || st.projects[0]), tk = choose('Task', ['Frappe feature (DocType change)', 'Screen change', 'Bug fix', 'Money, permissions or data', 'Push to main'], S.task || 'Bug fix');
     pj.addEventListener('change', () => { S.proj = pj.value; draw(); }); tk.addEventListener('change', () => { S.task = tk.value; draw(); }); f.append(pj, tk); m.append(f);
     const g = el('div', 'halves'); m.append(g);
     wait(g, get('reads', { project: pj.value, task: tk.value }), (r) => {
@@ -614,7 +614,7 @@ function detail(d, grp) {
     const dl = el('dl'), add = (k, v, c) => { const z = el('div'); z.append(el('dt', '', k), el('dd', c || '', v)); dl.append(z); };
     add('Exact place', e.place + (e.line ? `, line ${e.line}` : ''), 'path'); add('When Claude reads it', WHEN[e.when]); if (e.copy) add('Claude reads the installed copy in', e.copy, 'path'); add('Type', e.type); if (e.topics.length) add('About', e.topics.join(', ')); if (e.project) add('Project', e.project); if (e.why) add('Why it exists', e.why); if (e.by) add('Checked by', e.by);
     const b = el('div', 'btns'), mode = (x) => () => { S.mode = x; draw(); };
-    if (e.edit) { b.append(btn('Edit', mode('edit'), true)); if (e.type === 'Rule') b.append(btn('Move', mode('move')), btn('Retire', mode('retire'))); else if (e.project !== 'mithtech-kit') b.append(btn('Remove', mode('remove'))); }
+    if (e.edit) { b.append(btn('Edit', mode('edit'), true)); if (e.type === 'Rule') b.append(btn('Move', mode('move')), btn('Retire', mode('retire'))); else if (!/^(foreman|mithtech-kit)$/.test(e.project)) b.append(btn('Remove', mode('remove'))); }
     if (e.file !== undefined || !/^Claude app/.test(e.place)) b.append(btn('Open file', () => send('open', { id: e.id })), btn('Open folder', () => send('open', { id: e.id, folder: true }))); b.append(btn('Copy path', () => copy(e.place, 'Path copied.')), btn('Ask Claude', () => copy(`Look at ${e.type.toLowerCase()} "${e.name}" (${e.place}${e.line ? `, line ${e.line}` : ''}). Tell me what it does, whether it repeats or contradicts a kit rule, and how to make it shorter. Show me the diff before you change anything.`, 'Copied. Paste it in a Claude session.')));
     body.append(dl, b); undo(); return undefined;
   });

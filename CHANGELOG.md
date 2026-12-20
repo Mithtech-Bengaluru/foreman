@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.3
+- The repo and folders are now named `foreman`: Forgejo `mithtech/foreman`, GitHub `Mithtech-Bengaluru/foreman` and `suparikoli/foreman`, folder `~/foreman`. The old addresses redirect.
+- The installer, `clean-install.mjs` and the app's first run use `~/foreman`. A clone in `~/mithtech-kit` is still found; on the owner's Macs it is a link to `~/foreman` until 3.1.0.
+- The installer's "ONE STEP FOR YOU" lines name `mithtech/foreman`: change the line in the Claude app's account instructions once.
+- The desktop app's updater reads from `suparikoli/foreman`. Apps already installed follow GitHub's redirect.
+- Foreman finds the kit's own project under either folder name.
+- STATUS.md: old command names, stale 2.6 lines and the 3.0 version question removed.
+
 ## 3.0.2
 - The route guard gives every new session at least Sonnet, unless its route is `light` or `intake`. A coordinator could set Haiku for a task that later grew (a tidy became Rust and guard changes); the guard now raises it.
 - The guard also reads the calling session's effort from its transcript. A routed, floored or set effort above it is blocked, because the Claude app lowers it without a word; a default effort is capped and the log says so.

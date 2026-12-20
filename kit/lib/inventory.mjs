@@ -33,7 +33,7 @@ export function sourceKit(cfg = localConfig()) {
   const ok = (d) => d && exists(path.join(d, 'kit', 'rules', 'README.md')) && exists(path.join(d, '.git'));
   const inst = cfg.kitPath && path.resolve(cfg.kitPath);
   const here = path.dirname(KIT);
-  for (const d of [cfg.kitSource, here !== inst && here, ...liveRoots(cfg).map((r) => path.join(r, 'mithtech-kit'))]) if (ok(d)) return path.resolve(d);
+  for (const d of [cfg.kitSource, here !== inst && here, ...liveRoots(cfg).flatMap((r) => [path.join(r, 'foreman'), path.join(r, 'mithtech-kit')])]) if (ok(d)) return path.resolve(d);
   return null;
 }
 
@@ -54,6 +54,7 @@ export function userFiles(cfg = localConfig()) {
 export function inventory({ cfg = localConfig() } = {}) {
   const out = [], roots = liveRoots(cfg), root = roots[0] || null, under = (p) => roots.some((r) => p.startsWith(r + path.sep));
   const src = sourceKit(cfg), repo = src || path.dirname(KIT), kit = path.join(repo, 'kit');
+  const KP = path.basename(repo); // the kit's own project: its folder name (foreman, or mithtech-kit before 3.0.3)
   const show = (p) => (root && p.startsWith(root + path.sep) ? p.slice(root.length + 1) : p.startsWith(HOME + path.sep) ? `~${p.slice(HOME.length)}` : p).split(path.sep).join('/');
   const add = (type, when, name, file, o = {}) => {
     if (file && secretWhy(file)) return;
@@ -61,7 +62,7 @@ export function inventory({ cfg = localConfig() } = {}) {
     let size = 0; if (o.noText && file) try { size = fs.statSync(file).size; } catch { /* gone */ }
     let mtime = 0; try { mtime = file ? fs.statSync(file).mtimeMs : 0; } catch { /* gone */ }
     // source: the kit, this computer (your own files, settings, things from outside), or one project
-    const source = o.source || (file && file.startsWith(kit + path.sep) ? 'kit' : o.project && o.project !== 'mithtech-kit' ? 'project' : o.project === 'mithtech-kit' && !file?.startsWith(kit + path.sep) && type !== 'Rule' && type !== 'Lesson' ? 'project' : 'computer');
+    const source = o.source || (file && file.startsWith(kit + path.sep) ? 'kit' : o.project && o.project !== KP ? 'project' : o.project === KP && !file?.startsWith(kit + path.sep) && type !== 'Rule' && type !== 'Lesson' ? 'project' : 'computer');
     out.push({ id: hash(`${type}|${file}|${o.key || ''}|${name}`), type, when, name, file, place: o.place || show(file), line: o.line || null, words: o.noText ? Math.round(size / 6) : words(text), topics: topicsOf(text.slice(0, 20000)), edit: !!o.edit, project: o.project || '', cat: o.cat || '', by: o.by || '', why: o.why || '', note: o.note || '', nested: !!o.nested, stale: o.stale || [], copy: o.copy || '', key: o.key || '', skill: o.skill || '', source, mtime, text });
   };
 
@@ -69,19 +70,19 @@ export function inventory({ cfg = localConfig() } = {}) {
   for (const f of ls(path.join(kit, 'rules')).map((e) => e.name).filter((n) => /^\d.*\.md$/.test(n)).sort()) {
     const file = path.join(kit, 'rules', f), text = readText(file); let p; try { p = parse(text, f); } catch { continue; }
     const all = p.meta.skill === 'none', at = text.split('\n');
-    for (const r of p.items) add('Rule', all ? 'start' : 'needed', `${r.id} ${r.text.split(' ').slice(0, 9).join(' ').replace(/[.,:;]$/, '')}…`, file, { text: r.text, key: r.id, line: at.indexOf(`## ${r.id}`) + 1, cat: p.title, by: r.check || '', why: r.why || '', edit: !!src, skill: all ? '' : p.meta.skill, copy: all ? '~/.claude/CLAUDE.md' : `the ${p.meta.skill} skill`, project: 'mithtech-kit', group: p.meta.group });
+    for (const r of p.items) add('Rule', all ? 'start' : 'needed', `${r.id} ${r.text.split(' ').slice(0, 9).join(' ').replace(/[.,:;]$/, '')}…`, file, { text: r.text, key: r.id, line: at.indexOf(`## ${r.id}`) + 1, cat: p.title, by: r.check || '', why: r.why || '', edit: !!src, skill: all ? '' : p.meta.skill, copy: all ? '~/.claude/CLAUDE.md' : `the ${p.meta.skill} skill`, project: KP, group: p.meta.group });
   }
   for (const f of ls(path.join(kit, 'lessons')).map((e) => e.name).filter((n) => n.endsWith('.md'))) {
     const file = path.join(kit, 'lessons', f), text = readText(file); let p; try { p = parse(text, f); } catch { continue; }
     const at = text.split('\n');
-    for (const r of p.items) add('Lesson', 'needed', `${r.id} ${r.text.split(' ').slice(0, 9).join(' ')}…`, file, { text: r.text, key: r.id, line: at.indexOf(`## ${r.id}`) + 1, cat: p.title, edit: false, note: 'Searched by topic. Change it in the file.', project: 'mithtech-kit' });
+    for (const r of p.items) add('Lesson', 'needed', `${r.id} ${r.text.split(' ').slice(0, 9).join(' ')}…`, file, { text: r.text, key: r.id, line: at.indexOf(`## ${r.id}`) + 1, cat: p.title, edit: false, note: 'Searched by topic. Change it in the file.', project: KP });
   }
-  for (const [d, type] of [['agents', 'Agent'], ['templates', 'Template'], ['patterns', 'Recipe']]) for (const e of ls(path.join(kit, d))) if (e.isFile() && e.name !== 'global-CLAUDE.md') add(type, 'needed', e.name, path.join(kit, d, e.name), { edit: !!src, project: 'mithtech-kit' });
+  for (const [d, type] of [['agents', 'Agent'], ['templates', 'Template'], ['patterns', 'Recipe']]) for (const e of ls(path.join(kit, d))) if (e.isFile() && e.name !== 'global-CLAUDE.md') add(type, 'needed', e.name, path.join(kit, d, e.name), { edit: !!src, project: KP });
   for (const e of ls(path.join(kit, 'skills'))) for (const f of ls(path.join(kit, 'skills', e.name))) if (f.name.endsWith('.md') && f.name !== 'reference.md') {
     const file = path.join(kit, 'skills', e.name, f.name), own = /disable-model-invocation: true/.test(readText(file));
-    add(own ? 'Command' : 'Skill', 'needed', f.name === 'SKILL.md' ? `${own ? '/foreman:' : ''}${e.name}` : `${e.name}: ${f.name}`, file, { edit: !!src, project: 'mithtech-kit', note: 'Rules and lessons inside marked blocks are generated: change those under Rule.' });
+    add(own ? 'Command' : 'Skill', 'needed', f.name === 'SKILL.md' ? `${own ? '/foreman:' : ''}${e.name}` : `${e.name}: ${f.name}`, file, { edit: !!src, project: KP, note: 'Rules and lessons inside marked blocks are generated: change those under Rule.' });
   }
-  add('Hook', 'machine', 'Guard: what is blocked or asked', path.join(kit, 'hooks', 'guard-rules.json'), { edit: false, note: 'A change here needs a test. Ask Claude, or accept a suggestion.', project: 'mithtech-kit', by: 'guard' });
+  add('Hook', 'machine', 'Guard: what is blocked or asked', path.join(kit, 'hooks', 'guard-rules.json'), { edit: false, note: 'A change here needs a test. Ask Claude, or accept a suggestion.', project: KP, by: 'guard' });
 
   // this computer
   if (root) add('Project file', 'start', 'Coding folder: rules for every project in it', path.join(root, 'CLAUDE.md'), { edit: true });
@@ -101,7 +102,7 @@ export function inventory({ cfg = localConfig() } = {}) {
   }
   if (src) {
     const r = spawnSync(process.execPath, [path.join(src, 'kit', 'scripts', 'rules.mjs'), '--check'], { cwd: src, encoding: 'utf8', timeout: 20000 });
-    for (const f of ((r.stderr || '').match(/^stale: (.*?) \(run/m)?.[1] || '').split(', ').filter(Boolean)) add('Generated copy', 'needed', f, path.join(src, f), { project: 'mithtech-kit', source: 'kit', key: 'gen', stale: ['Differs from kit/rules and kit/lessons. Run node kit/scripts/rules.mjs'], note: 'Made by rules.mjs. Change kit/rules or kit/lessons, not this file.' });
+    for (const f of ((r.stderr || '').match(/^stale: (.*?) \(run/m)?.[1] || '').split(', ').filter(Boolean)) add('Generated copy', 'needed', f, path.join(src, f), { project: KP, source: 'kit', key: 'gen', stale: ['Differs from kit/rules and kit/lessons. Run node kit/scripts/rules.mjs'], note: 'Made by rules.mjs. Change kit/rules or kit/lessons, not this file.' });
   }
   const set = readJSON(path.join(CLAUDE_DIR, 'settings.json'), {}), setText = readText(path.join(CLAUDE_DIR, 'settings.json')).split('\n');
   for (const [k, n] of [['deny', 'Always blocked'], ['ask', 'Asks first'], ['allow', 'Runs without asking']]) { const l = set.permissions?.[k] || []; add('Permission', 'machine', `${n}: ${l.length} entries`, path.join(CLAUDE_DIR, 'settings.json'), { text: l.join('\n'), key: k, line: setText.findIndex((x) => x.includes(`"${k}"`)) + 1 || null, by: 'Claude Code' }); }

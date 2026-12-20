@@ -469,7 +469,7 @@ const real = (p) => { try { return fs.realpathSync(p); } catch { return path.res
 const sameDir = (a, b) => real(a) === real(b);
 const versionIn = (dir) => readText(path.join(dir, 'kit', 'VERSION')).trim();
 function findClone() {
-  for (const d of [localConfig().kitPath, path.join(HOME, 'mithtech-kit'), path.join(HOME, 'foreman')]) {
+  for (const d of [localConfig().kitPath, path.join(HOME, 'foreman'), path.join(HOME, 'mithtech-kit')]) { // ~/mithtech-kit: the folder's name before 3.0.3
     if (d && !sameDir(d, APP_KIT) && exists(path.join(d, '.git')) && exists(path.join(d, 'kit', 'install.mjs'))) return path.resolve(d);
   }
   return null;
@@ -507,7 +507,7 @@ function step(id, work, bad = () => false) {
 }
 const accountLines = (dir) => {
   const shown = dir.startsWith(HOME + path.sep) ? `~/${path.relative(HOME, dir).split(path.sep).join('/')}` : dir.replace(/\\/g, '/');
-  return ['Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
+  return ['Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/foreman).', `If they are missing, ask me to run: node ${shown}/kit/install.mjs`];
 };
 // Runs the kit folder's own installer, so the plugin points at that folder.
 function handOver(dir) {
@@ -535,7 +535,7 @@ const stopReasons = (text) => {
   return list.length ? list : [lines[i].replace(/^STOP[,:]\s*/, '')];
 };
 function cleanOld() {
-  const target = path.join(HOME, 'mithtech-kit');
+  const target = path.join(HOME, 'foreman');
   const a = [path.join(KIT, 'scripts', 'clean-install.mjs'), '--dir', target, ...(val('--repo') ? ['--repo', val('--repo')] : []), ...(has('--no-tools') ? ['--no-tools'] : [])];
   const go = (more, input) => spawnSync(process.execPath, [...a, ...more], { encoding: 'utf8', input, timeout: 1800000, maxBuffer: 64 << 20 });
   if (!has('--apply')) {
@@ -558,7 +558,7 @@ function fromApp() {
   if (has('--clean')) {
     const ok = cleanOld();
     if (!has('--apply')) return 0;
-    if (!ok) { emit({ type: 'done', ok: false, kit: path.join(HOME, 'mithtech-kit') }); return 1; }
+    if (!ok) { emit({ type: 'done', ok: false, kit: path.join(HOME, 'foreman') }); return 1; }
   }
   const clone = findClone(), dir = clone || APP_KIT;
   if (!clone && !sameDir(REPO, APP_KIT)) {
@@ -617,7 +617,7 @@ if (!has('--doctor') && !has('--uninstall') && !has('--rollback') && !has('--upd
     'ONE STEP FOR YOU: Foreman cannot edit your account instructions.',
     'Open the Claude app: Settings > Your Claude > Instructions. Remove any older Mithtech kit or Foreman lines there, then paste these two lines:',
     '',
-    '    Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/mithtech-claude-kit).',
+    '    Follow the Foreman rules in ~/.claude/CLAUDE.md (installed from mithtech/foreman).',
     `    If they are missing, ask me to run: node ${shown}/kit/install.mjs`,
     '',
     'That page is shared by all your computers (Mac, Windows, Linux). If another computer keeps the kit in a different folder, add one "ask me to run" line per computer.',

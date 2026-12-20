@@ -7,7 +7,7 @@ Approved design: `../docs/programs/kit-app/modules/shell/`.
 - `src-tauri/`: the shell (windows, tray, first run, updates). The kit's logic stays in `kit/`.
 - The app bundles `kit/` and a pinned Node 22 (`foreman-node`). Claude Code hooks still need `node` on the computer.
 - The build copies TonalDepth's published styles from the installed package into the app. The app's pages and Foreman use them.
-- The first run calls `kit/install.mjs --from-app`. A kit git clone (`kitPath`, `~/mithtech-kit` or `~/foreman`) wins; else the app keeps its copy in `~/.foreman/kit`.
+- The first run calls `kit/install.mjs --from-app`. A kit git clone (`kitPath`, `~/foreman`, or `~/mithtech-kit` from before 3.0.3) wins; else the app keeps its copy in `~/.foreman/kit`.
 - Foreman's Settings, App page sets the tray and "keep running"; only the Foreman window may call those four commands.
 - Settings: `app.json` in the app's config folder (`tray`, window size, kit path). Log: `app.log` in the app's log folder ("Show log").
 

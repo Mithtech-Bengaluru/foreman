@@ -10,10 +10,10 @@ Cloud sessions start in a fresh sandbox. They do not add the marketplaces that a
 ```bash
 #!/bin/bash
 set -e
-if [ ! -d "$HOME/mithtech-kit" ]; then
-  git clone --depth 1 https://github.com/Mithtech-Bengaluru/mithtech-claude-kit.git "$HOME/mithtech-kit"
+if [ ! -d "$HOME/foreman" ]; then
+  git clone --depth 1 https://github.com/Mithtech-Bengaluru/foreman.git "$HOME/foreman"
 fi
-node "$HOME/mithtech-kit/kit/install.mjs" --cloud --no-tools --no-shortcut --quiet
+node "$HOME/foreman/kit/install.mjs" --cloud --no-tools --no-shortcut --quiet
 ```
 
 One script serves every repo that uses this environment.

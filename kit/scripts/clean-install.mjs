@@ -2,7 +2,7 @@
 // Remove an old kit (Mithtech kit or Foreman) from this computer and install the current one. macOS, Linux, Windows.
 //   node kit/scripts/clean-install.mjs            show what would change; changes nothing
 //   node kit/scripts/clean-install.mjs --apply    ask once, then do it
-// Options: --dir <folder> (default ~/mithtech-kit), --repo <git address>, --no-tools (skip the developer tools).
+// Options: --dir <folder> (default ~/foreman), --repo <git address>, --no-tools (skip the developer tools).
 //
 // It removes only what the kit put there: its rules, permission rules, hooks, settings entries, skills and plugin.
 // Your own rules, memories, projects and the local settings file stay. Removed files and old kit folders move to
@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { CLAUDE_DIR as CLAUDE, HOME, IS_WIN, run, exists, readText, readJSON } from '../lib/common.mjs';
 import { codingRoots } from '../lib/folders.mjs';
 
-const REPOS = ['https://git.po5.in/mithtech/mithtech-claude-kit.git', 'https://github.com/Mithtech-Bengaluru/mithtech-claude-kit.git'];
+const REPOS = ['https://git.po5.in/mithtech/foreman.git', 'https://github.com/Mithtech-Bengaluru/foreman.git'];
 const NAMES = ['mithtech-kit', 'foreman']; // marker and file prefixes, old and current
 const PLUGINS = { 'mithtech@mithtech-kit': 'mithtech-kit', 'foreman@foreman': 'foreman' };
 const LEFTOVERS = ['mithtech-livesync.lock', 'mithtech-livesync.state.json', 'mithtech-livesync.log', 'mithtech-livesync.err.log', 'mithtech-kit-stignore.log', 'foreman-stignore.log'];
@@ -189,7 +189,7 @@ const ask = (q) => new Promise((res) => {
 
 if (Number(process.versions.node.split('.')[0]) < 20) stop(`STOP: Node ${process.versions.node} is too old; install Node 20 or newer: https://nodejs.org`);
 if (run('git', ['--version']).code !== 0) stop('STOP: install git first, then run this again: https://git-scm.com/downloads');
-const target = real(path.resolve((val('--dir') || path.join(HOME, 'mithtech-kit')).replace(/^~(?=$|[\\/])/, os.homedir())));
+const target = real(path.resolve((val('--dir') || path.join(HOME, 'foreman')).replace(/^~(?=$|[\\/])/, os.homedir())));
 const repos = val('--repo') ? [val('--repo')] : REPOS;
 const p = plan(target);
 show(p, target);

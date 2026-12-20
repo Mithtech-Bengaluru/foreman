@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
-const DEFAULT_URL: &str = "https://github.com/suparikoli/mithtech-claude-kit/releases/latest/download/latest.json";
+const DEFAULT_URL: &str = "https://github.com/suparikoli/foreman/releases/latest/download/latest.json";
 const PLACEHOLDER_KEY: &str = "FOREMAN_UPDATER_PUBLIC_KEY_PLACEHOLDER";
 
 #[derive(Debug, Clone, Serialize)]

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Keeps the public release channel (github.com/Mithtech-Bengaluru/mithtech-claude-kit) in step with the
-# source on Forgejo (git.po5.in/mithtech/mithtech-claude-kit). Runs every 15 minutes from launchd on the
+# Keeps the public release channel (github.com/Mithtech-Bengaluru/foreman) in step with the
+# source on Forgejo (git.po5.in/mithtech/foreman). Runs every 15 minutes from launchd on the
 # maintainer Mac (maint/in.po5.kit-github-sync.plist), with that Mac's own logins: GitHub through gh
 # (account KIT_SYNC_GH_USER, default suparikoli, a repo admin) and Forgejo through the git credential
 # store. Installs update from GitHub release tags and push lesson entries (kit/scripts/contribute.mjs)
@@ -13,8 +13,8 @@
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 export GIT_TERMINAL_PROMPT=0
-FJ="${KIT_SYNC_FORGEJO:-https://git.po5.in/mithtech/mithtech-claude-kit.git}"
-GH="${KIT_SYNC_GITHUB:-https://github.com/Mithtech-Bengaluru/mithtech-claude-kit.git}"
+FJ="${KIT_SYNC_FORGEJO:-https://git.po5.in/mithtech/foreman.git}"
+GH="${KIT_SYNC_GITHUB:-https://github.com/Mithtech-Bengaluru/foreman.git}"
 WORK="${KIT_SYNC_DIR:-$HOME/Library/Caches/kit-github-sync}"
 GH_TOKEN="$(gh auth token -u "${KIT_SYNC_GH_USER:-suparikoli}")"; export GH_TOKEN
 # GitHub login for this job only: gh's own helper reads GH_TOKEN. It replaces the Mac's github.com helper

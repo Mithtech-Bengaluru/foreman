@@ -1,11 +1,11 @@
 {
   "name": "foreman",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Foreman: orchestrate with approval gates, reuse-first stack skills, guardrail hooks, self-update.",
   "author": {
     "name": "Mithtech"
   },
-  "repository": "https://github.com/Mithtech-Bengaluru/mithtech-claude-kit",
+  "repository": "https://github.com/Mithtech-Bengaluru/foreman",
   "license": "MIT",
   "keywords": [
     "frappe",

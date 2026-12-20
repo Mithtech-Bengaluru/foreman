@@ -1,4 +1,4 @@
-# Foreman (repo mithtech-kit)
+# Foreman
 Purpose: the Foreman, the Claude Code kit (rules, hooks, skills, installer). This repo is the kit's source.
 
 ## If the user asks you to install the kit
@@ -16,6 +16,6 @@ Purpose: the Foreman, the Claude Code kit (rules, hooks, skills, installer). Thi
 - `kit/install.mjs`: installer, doctor, uninstall, rollback.
 
 ## Project hard rules
-- One branch, `main`. Remote: Forgejo `mithtech/mithtech-claude-kit`. Push only with the owner's yes.
+- One branch, `main`. Remote: Forgejo `mithtech/foreman`. Push only with the owner's yes.
 - No machine names, hostnames, customer names or secrets in this repo; they go in `~/.claude/foreman.local.json`.
 - Bump `kit/VERSION` and `kit/.claude-plugin/plugin.json` together, and add a CHANGELOG entry.

@@ -769,10 +769,10 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const fail = ci(['--apply'], 'yes\n', { CI_FAIL: '1' });
   t('clean install: a failed install puts the settings and skills back', fail.status === 1 && text(cc, 'CLAUDE.md').includes('old kit') && /statusline/.test(text(cc, 'settings.json')) && has(cc, 'skills', 'ours') && has(hm, 'mithtech-claude-kit'), fail.stdout + fail.stderr);
   reset(); const ok = ci(['--apply'], 'yes\n'), cs = JSON.parse(text(cc, 'settings.json')), cm = text(cc, 'CLAUDE.md');
-  t('clean install: old kit out, new kit in', ok.status === 0 && has(cc, 'installed') && has(hm, 'mithtech-kit', 'kit') && !has(hm, 'mithtech-claude-kit') && !cs.statusLine && !/old kit/.test(cm) && !has(cc, 'mithtech-livesync.log') && !has(cc, 'skills', 'ours') && !has(cc, 'mithtech-kit.manifest.json') && !cs.enabledPlugins['mithtech@mithtech-kit'] && !JSON.stringify(cs.hooks).includes('guard.mjs'), ok.stdout + ok.stderr);
+  t('clean install: old kit out, new kit in', ok.status === 0 && has(cc, 'installed') && has(hm, 'foreman', 'kit') && !has(hm, 'mithtech-claude-kit') && !cs.statusLine && !/old kit/.test(cm) && !has(cc, 'mithtech-livesync.log') && !has(cc, 'skills', 'ours') && !has(cc, 'mithtech-kit.manifest.json') && !cs.enabledPlugins['mithtech@mithtech-kit'] && !JSON.stringify(cs.hooks).includes('guard.mjs'), ok.stdout + ok.stderr);
   t('clean install: your own rules, hooks, settings, skills and memories stay', /my rule/.test(cm) && /my last rule/.test(cm) && cs.model === 'x' && cs.enabledPlugins['other@x'] && cs.hooks.PreToolUse[0].hooks[0].command === 'mine' && cs.permissions.allow.join() === 'Bash(mine)' && cs.permissions.deny.join() === 'Read(mine)' && has(cc, 'skills', 'theirs') && has(cc, 'projects', 'p', 'memory', 'm.md') && /devSites/.test(text(cc, 'mithtech-kit.local.json')), cm + JSON.stringify(cs));
-  t('clean install: unsaved work, unsent lessons and copies are kept', has(hm, 'used-kit', 'notes.md') && has(hm, 'mithtech-kit', 'inbox', 'pending', 'l.json') && fs.readdirSync(path.join(cc, 'foreman-old')).some((d) => has(cc, 'foreman-old', d, 'mithtech-claude-kit', 'kit') && has(cc, 'foreman-old', d, 'skills', 'ours')), ok.stdout);
-  put(hm, 'mithtech-kit/new.txt', '1'); const halt = ci(['--apply'], 'yes\n');
+  t('clean install: unsaved work, unsent lessons and copies are kept', has(hm, 'used-kit', 'notes.md') && has(hm, 'foreman', 'inbox', 'pending', 'l.json') && fs.readdirSync(path.join(cc, 'foreman-old')).some((d) => has(cc, 'foreman-old', d, 'mithtech-claude-kit', 'kit') && has(cc, 'foreman-old', d, 'skills', 'ours')), ok.stdout);
+  put(hm, 'foreman/new.txt', '1'); const halt = ci(['--apply'], 'yes\n');
   t('clean install: stops when the kit folder has unsaved work', halt.status === 1 && /STOP, nothing was changed/.test(halt.stderr), halt.stdout + halt.stderr);
 }
 
@@ -1182,20 +1182,25 @@ t('RULES.md and skill blocks in sync', rc.status === 0, rc.stderr.trim());
   t('from-app: an existing clone wins; an older installer is shown as one step', r2.status === 0 && ev2.some((x) => x.id === 'install' && x.status === 'done') && ev2.at(-1).kit === clone && !ev2.some((x) => x.id === 'copy'), r2.stdout + r2.stderr);
   fs.writeFileSync(stub, "console.log('@kit {\"type\":\"done\",\"ok\":true,\"by\":\"clone\"} --from-app');\n");
   t('from-app: a clone that knows --from-app runs its own installer', events({ stdout: app().stdout.replace(/ --from-app$/m, '') }).at(-1)?.by === 'clone');
+  const fclone = path.join(home, 'foreman'); fs.mkdirSync(path.join(fclone, '.git'), { recursive: true }); fs.mkdirSync(path.join(fclone, 'kit'));
+  fs.writeFileSync(path.join(fclone, 'kit', 'VERSION'), '9.9.9\n'); fs.writeFileSync(path.join(fclone, 'kit', 'install.mjs'), "console.log('new folder installer ran');\n");
+  const r3 = app('--no-tools');
+  t('from-app: a clone in ~/foreman wins over one in the old ~/mithtech-kit', r3.status === 0 && events(r3).at(-1)?.kit === fclone, r3.stdout + r3.stderr);
+  fs.rmSync(fclone, { recursive: true, force: true });
 
   // KA-14: the app lists first; only --apply changes anything
   const ch = path.join(tmp, 'appclean'), cc = path.join(ch, '.claude');
   fs.mkdirSync(cc, { recursive: true }); fs.writeFileSync(path.join(cc, 'CLAUDE.md'), '- mine\n<!-- mithtech-kit:start -->\nold\n<!-- mithtech-kit:end -->\n');
   const listed = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean', '--repo', path.join(tmp, 'no-repo')], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' });
   const cl = events(listed)[0];
-  t('from-app clean: the list names the old kit and changes nothing', cl?.type === 'clean-list' && cl.ok && /Will remove/.test(cl.text) && /Nothing was changed/.test(cl.text) && !/--apply/.test(cl.text) && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')) && !fs.existsSync(path.join(ch, 'mithtech-kit')), listed.stdout + listed.stderr);
-  // the owner met this: an untracked folder in ~/mithtech-kit stops the clean install, and the app showed no reason
-  const dirty = path.join(ch, 'mithtech-kit'), g = (...a) => spawnSync('git', ['-C', dirty, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  t('from-app clean: the list names the old kit and changes nothing', cl?.type === 'clean-list' && cl.ok && /Will remove/.test(cl.text) && /Nothing was changed/.test(cl.text) && !/--apply/.test(cl.text) && /mithtech-kit:start/.test(fs.readFileSync(path.join(cc, 'CLAUDE.md'), 'utf8')) && !fs.existsSync(path.join(ch, 'foreman')), listed.stdout + listed.stderr);
+  // the owner met this: an untracked folder in the kit folder stops the clean install, and the app showed no reason
+  const dirty = path.join(ch, 'foreman'), g = (...a) => spawnSync('git', ['-C', dirty, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
   fs.mkdirSync(path.join(dirty, 'kit'), { recursive: true }); fs.writeFileSync(path.join(dirty, 'kit', 'install.mjs'), '');
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'x');
   fs.mkdirSync(path.join(dirty, 'pending_work')); fs.writeFileSync(path.join(dirty, 'pending_work', 'note.md'), 'x');
   const st = events(spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--from-app', '--clean'], { env: { ...e, HOME: ch, USERPROFILE: ch, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' }))[0];
-  t('from-app clean: a stop gives its reason on its own, and leaves the folder', st?.ok === false && st.stop.length === 1 && /pending_work/.test(st.stop[0]) && /mithtech-kit:/.test(st.stop[0]) && fs.existsSync(path.join(dirty, 'pending_work', 'note.md')), JSON.stringify(st));
+  t('from-app clean: a stop gives its reason on its own, and leaves the folder', st?.ok === false && st.stop.length === 1 && /pending_work/.test(st.stop[0]) && /foreman:/.test(st.stop[0]) && fs.existsSync(path.join(dirty, 'pending_work', 'note.md')), JSON.stringify(st));
   const ui = fs.readFileSync(path.join(KIT, '..', 'app', 'src-tauri', 'ui', 'app.js'), 'utf8'), at = ui.indexOf('Cannot continue: ');
   t('app: the stop reason comes before the list, with Check again', at > 0 && ui.includes("'Check again'") && at < ui.indexOf('...(list.text ? [full] : [])'));
   fs.renameSync(dirty, `${dirty}-kept`);
