@@ -17,7 +17,7 @@ Pin the image tag literally in compose after an upgrade, and check the resolved 
 - added: 2026-11-17
 
 ## OG10
-Owner rule: save every brag or promo video in the coding root folder 000.Video, one subfolder per repo, never inside a repo. Brag and promo videos were saved inside project folders as untracked promo_video folders, up to 369 MB per repo.
+Owner rule: save every brag or promo video in the coding root folder 000.Video. Use one subfolder per repo, never inside a repo. Brag and promo videos sat inside project folders as untracked promo_video folders, up to 369 MB per repo.
 - source: two-macs
 - added: 2026-11-18
 
@@ -32,12 +32,12 @@ Build and run the linter with the same Go version that CI uses. An older Go lint
 - added: 2026-11-21
 
 ## OG19
-Derive arc flags from the arc centre in code, and check each glyph change with a silhouette IoU against the source. Hard-coded SVG arc flags can pick the mirror circle when the span nears 180 degrees and silently bloat a shape.
+Derive arc flags from the arc centre in code. Check each glyph change with a silhouette IoU against the source. Hard-coded SVG arc flags can pick the mirror circle when the span nears 180 degrees and silently bloat a shape.
 - source: an app
 - added: 2026-11-29
 
 ## OG20
-Compare costs with switches flipped on one page, repeated and interleaved, and treat build-to-build timings under load as unproven. On a shared machine, timings taken from separate page loads differed two to three times, which led a bisect to blame the wrong merge.
+Compare costs with switches flipped on one page, repeated and interleaved, and treat build-to-build timings under load as unproven. On a shared machine, timings taken from separate page loads differed two to three times. This led a bisect to blame the wrong merge.
 - source: an app
 - added: 2026-11-29
 
@@ -52,7 +52,7 @@ After moving a pixel check, view each patch and compare the smallest added defec
 - added: 2026-11-30
 
 ## OG23
-When scenery gets colliders, keep its planting off every trigger pad and run the gate line that drives through each trigger. Making scattered scenery solid in a 3D world can block triggers and paths it stands on (trees on a portal pad).
+When scenery gets colliders, keep its planting off every trigger pad and run the gate line that drives through each trigger. Making scattered scenery solid in a 3D world can block triggers and paths it stands on. One example: trees on a portal pad.
 - source: an app
 - added: 2026-11-30
 
@@ -62,7 +62,7 @@ Walk back from the end by index or use trimEnd, and test by growth ratio with tw
 - added: 2026-12-13
 
 ## OG25
-List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension was linked to two Chrome browsers, and the admin sign-in was in the browser not in use.
+List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension linked to two Chrome browsers. The admin sign-in was in the browser not in use.
 - source: an app
 - added: 2026-12-11
 

@@ -7,7 +7,7 @@ Mark Installed Application is_setup_complete=1 on the test site before serving i
 - added: 2026-12-04
 
 ## FG61
-Set the site host name to the origin the browser uses and restart the serve process, which caches site config. Signed file links built from the site host name pointed at the wrong port behind the preview pane, so the browser sent no session cookie and images failed.
+Set the site host name to the origin the browser uses and restart the serve process, which caches site config. Signed file links built from the site host name pointed at the wrong port behind the preview pane. The browser sent no session cookie, and images failed.
 - source: a Frappe customer app
 - added: 2026-12-04
 
@@ -17,17 +17,17 @@ Version Desk assets by content, and let captures wait until the network is idle.
 - added: 2026-12-06
 
 ## FG74
-Record measured facts in a report.json next to every shot set. Screenshot runs that record facts per shot (tab rows, selected tab in view, title count) catch layout faults the eye misses.
+Record measured facts in a report.json next to every shot set. Screenshot runs that record facts per shot catch layout faults the eye misses. Facts include tab rows, selected tab in view and title count.
 - source: a Frappe customer app
 - added: 2026-12-12
 
 ## FG75
-Set breadcrumbs when the page shows, and test app layout against the built core TonalDepth styles. Desk replaces page breadcrumbs set during page load, and the core TonalDepth tab rule for small screens wins over a plain app rule.
+Set breadcrumbs when the page shows, and test app layout against the built core TonalDepth styles. Desk replaces page breadcrumbs set during page load. The core TonalDepth tab rule for small screens wins over a plain app rule.
 - source: a Frappe customer app
 - added: 2026-12-12
 
 ## FG87
-Give the scratch bench its own sites/assets: per-app public symlinks plus an assets.json built from the dist files, then restart serve. A scratch bench symlinked to frappe16 serves 404 desk bundles when it reuses the shared sites/assets and its stale assets.json.
+Give the scratch bench its own sites/assets: per-app public symlinks plus an assets.json built from the dist files. Then restart serve. A scratch bench symlinked to frappe16 serves 404 desk bundles when it reuses the shared sites/assets and its stale assets.json.
 - source: a Frappe customer app
 - added: 2026-12-13
 
@@ -52,12 +52,12 @@ Fix design-system faults in core as tokens, publish a new version, then remove t
 - added: 2026-11-21
 
 ## NG10
-Place a zero-specificity reset for controls inside a field wrap after the global ring rule, and pin it with a contract test. Fields showed two focus rings: the wrap ring on focus-within plus the global focus-visible ring on the bare input.
+Place a zero-specificity reset for controls inside a field wrap after the global ring rule. Pin it with a contract test. Fields showed two focus rings: the wrap ring on focus-within plus the global focus-visible ring on the bare input.
 - source: a web app
 - added: 2026-11-21
 
 ## NG12
-Give every state of a shadow ladder the same layer order and count, and fill unused slots with zero-alpha layers, never none. Shadow tokens with different layer counts snap instead of animating between rest, hover and press.
+Give every state of a shadow ladder the same layer order and count. Fill unused slots with zero-alpha layers, never none. Shadow tokens with different layer counts snap instead of animating between rest, hover and press.
 - source: a web app
 - added: 2026-11-21
 
@@ -72,12 +72,12 @@ Add td-root to the body class and use the filled variant for the one primary act
 - added: 2026-12-05
 
 ## NG24
-Build type-coloured pills from the core badge plus the soft and soft-text tokens, and check colours on the built page, not in the component. On mith.tech the TonalDepth React Badge brand and accent variants render neutral, because site sheets restyle those badge classes inside main.
+Build type-coloured pills from the core badge plus the soft and soft-text tokens. Check colours on the built page, not in the component. On mith.tech the TonalDepth React Badge brand and accent variants render neutral. Site sheets restyle those badge classes inside main.
 - source: a web app
 - added: 2026-12-06
 
 ## NG26
-Measure every element's right edge against the viewport, give single-column grids a shrinkable track, and paint all sections before full-page shots. A page-level overflow check can pass while one grid column spills past a phone viewport, and lazily painted sections screenshot blank.
+Measure every element's right edge against the viewport, and give single-column grids a shrinkable track. Paint all sections before full-page shots. A page-level overflow check can pass while one grid column spills past a phone viewport, and lazily painted sections screenshot blank.
 - source: inbox
 - added: 2026-11-21
 
@@ -92,7 +92,7 @@ Use them in shadows only, and add a test that rejects them as a background. Tona
 - added: 2026-11-21
 
 ## OG04
-Drive hover and press with real Input mouse events, focus after a real key press, hold the button through the screenshot and crop the whole cell. Headless CDP forcePseudoState on an inner element does not give its ancestors hover or focus-within, so visual QA crops miss wrapper rings and states.
+Drive hover and press with real Input mouse events, and focus after a real key press. Hold the button through the screenshot and crop the whole cell. Headless CDP forcePseudoState on an inner element does not give its ancestors hover or focus-within. Visual QA crops then miss wrapper rings and states.
 - source: an app
 - added: 2026-11-24
 
@@ -102,6 +102,6 @@ Check every new screen in a real browser early. A circular UI import can pass un
 - added: 2026-11-30
 
 ## UG01
-Group waiting items apart with no badge or input. Show what was sent, photos as pictures, the date, and that nothing more is needed. Owner rule: anything waiting for approval must be obvious. A photo shown as a file path, or a Required now badge on a pending row, reads as broken.
+Group waiting items apart with no badge or input. Show the items sent, photos as pictures, the date, and that the item needs nothing more. Owner rule: anything waiting for approval must be obvious. A photo shown as a file path, or a Required now badge on a pending row, reads as broken.
 - source: inbox
 - added: 2026-12-12

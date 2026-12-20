@@ -32,7 +32,7 @@ Delete .next/types and .next/dev/types before the typecheck that follows a merge
 - added: 2026-11-24
 
 ## NG16
-When remapping content ids, compare step counts and labels per page and show a screenshot before merging. Swapping a short demo for a longer one broke a layout sized for few steps and put a journey under the wrong label.
+When remapping content ids, compare step counts and labels per page and show a screenshot before merging. Swapping a short demo for a longer one broke a layout sized for few steps. It also put a journey under the wrong label.
 - source: a web app
 - added: 2026-11-24
 
@@ -42,7 +42,7 @@ When a form moves, close its old API route (410) and grep for callers first. Bot
 - added: 2026-11-25
 
 ## NG18
-Time key gaps by the key event timestamp and drop a split burst. Check every flaky-test fix for a product cause. A flaky scanner test hid a real bug: gaps timed at handler time split fast scans on a busy app and rang up the wrong item.
+Time key gaps by the key event timestamp and drop a split burst. Check every flaky-test fix for a product cause. A flaky scanner test hid a real bug. Gaps timed at handler time split fast scans on a busy app and rang up the wrong item.
 - source: a web app
 - added: 2026-11-25
 
@@ -52,7 +52,7 @@ Opt React-owned rows out of the script. Load each phone screen many times and co
 - added: 2026-11-25
 
 ## NG20
-Allow that single URL value in the wording guard with a comment, and test the link's parameters against an allow-list. LinkedIn's add-to-profile link needs a fixed task code that contains a banned word, so the wording guard flagged it and the unit split the string to dodge it.
+Allow that single URL value in the wording guard with a comment, and test the link's parameters against an allow-list. LinkedIn's add-to-profile link needs a fixed task code that contains a banned word. The wording guard flagged it, and the unit split the string to dodge it.
 - source: a web app
 - added: 2026-11-26
 
@@ -92,12 +92,12 @@ Close the transport on every in-game exit path, not only on page close. Test eac
 - added: 2026-11-30
 
 ## NG31
-Before you swap a logo, grep the code for the old pixel ratio as well as the file name. Fixed-ratio 3D decal planes stretch when a logo file's aspect ratio changes, and a search for the file name misses them.
+Before you swap a logo, grep the code for the old pixel ratio as well as the file name. Fixed-ratio 3D decal planes stretch when a logo file's aspect ratio changes. A search for the file name misses them.
 - source: a web app
 - added: 2026-12-01
 
 ## NG32
-Give each WebGL gate a drawn-scene check per forced tier: no GL_INVALID console lines, enough coloured pixels. Distrust unexplained speed gains. A WebGL gate passed for days on a blank planet: no check looked at the picture, and a scene that draws nothing has great speed numbers.
+Give each WebGL gate a drawn-scene check per forced tier: no GL_INVALID console lines, enough coloured pixels. Distrust unexplained speed gains. A WebGL gate passed for days on a blank planet. No check looked at the picture, and a scene that draws nothing has great speed numbers.
 - source: a web app
 - added: 2026-12-02
 
@@ -107,7 +107,7 @@ Bundle the app once after linking a UI package and confirm one React copy. Dedup
 - added: 2026-12-04
 
 ## NG34
-Anchor those ignore lines to the repo root, then confirm the module's native files are tracked. Expo's default ignore lines for ios and android folders, without a leading slash, also hide the native code of local Expo modules.
+Anchor those ignore lines to the repo root, then confirm git tracks the module's native files. Expo's default ignore lines for ios and android folders have no leading slash. They also hide the native code of local Expo modules.
 - source: a web app
 - added: 2026-12-04
 

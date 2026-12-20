@@ -12,7 +12,7 @@ Request the local network permission in Android 17 (API 37) apps that reach priv
 - added: 2026-11-17
 
 ## RG05
-Name only existing folders as members. Mark folders that later units create as excluded. A Rust workspace member pattern that matches no folder is read as a literal path, and every build fails until that folder exists.
+Name only existing folders as members. Mark folders that later units create as excluded. Cargo reads a Rust workspace member pattern that matches no folder as a literal path. Every build then fails until that folder exists.
 - source: a Rust app
 - added: 2026-11-19
 
@@ -22,7 +22,7 @@ Keep com.sun.jna.** and uniffi.** in proguard-rules.pro. Set cdylib_name to the 
 - added: 2026-11-20
 
 ## RG07
-Remove addresses with a plain remove patch and read the identity back, read credentials from the admin identity, and accept challenges up to eight kibibytes. Ory Kratos v26 refuses the JSON Patch test operation, its session lookup carries no credentials, and Ory Hydra v26 challenges are about two kilobytes long.
+Remove addresses with a plain remove patch and read the identity back. Read credentials from the admin identity, and accept challenges up to eight kibibytes. Ory Kratos v26 refuses the JSON Patch test operation, its session lookup carries no credentials. Ory Hydra v26 challenges are about two kilobytes long.
 - source: a Rust app
 - added: 2026-11-21
 
@@ -32,7 +32,7 @@ Take the Java VM from the main webview JNI handle after the window exists, then 
 - added: 2026-11-28
 
 ## RG09
-Write every grant in both the brief owns block and the units table, and make coordinator brief edits on the work branch before merging it into the unit branch. A worker's owned-file list comes from the brief's owns block, so a grant written only in the units table never reaches the guard hook and the worker is blocked.
+Write every grant in both the brief owns block and the units table. Make coordinator brief edits on the work branch before merging it into the unit branch. A worker's owned-file list comes from the brief's owns block. A grant written only in the units table never reaches the guard hook, so the guard blocks the worker.
 - source: a Rust app
 - added: 2026-11-28
 
@@ -42,7 +42,7 @@ Give poll-until-caught-up test helpers a 60 s budget and run the gate with RUST_
 - added: 2026-11-30
 
 ## RG13
-Reach every test state only through the real install and start path, and have verifiers compare each setup step with production. Integration tests set a keychain by hand and claimed to match production, hiding that a paired device never joined.
+Reach every test state only through the real install and start path. Have verifiers compare each setup step with production. Integration tests set a keychain by hand and claimed to match production, hiding that a paired device never joined.
 - source: a Rust app
 - added: 2026-12-02
 
@@ -52,7 +52,7 @@ Build such test inputs on a temporary folder, and never read sibling folders of 
 - added: 2026-12-03
 
 ## RG16
-Compile each compile-fail block once as a plain doctest and confirm it fails with only the named error. Stable rustdoc ignores the error code on a compile-fail doctest, so a block can fail for an unrelated reason and still pass.
+Compile each compile-fail block once as a plain doctest and confirm it fails with only the named error. Stable rustdoc ignores the error code on a compile-fail doctest. A block can fail for an unrelated reason and still pass.
 - source: a Rust app
 - added: 2026-12-04
 

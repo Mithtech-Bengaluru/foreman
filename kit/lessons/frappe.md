@@ -77,7 +77,7 @@ Patch shared dicts once in the main thread, around the worker threads. mock.patc
 - added: 2026-11-17
 
 ## FG17
-Look for a missing ready line in the error log, force-stop the hung server, let launchd restart it, then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
+Look for a missing ready line in the error log, force-stop the hung server, let launchd restart it. Then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
 - source: a Frappe customer app
 - added: 2026-11-24
 
@@ -97,12 +97,12 @@ Rehearsals render every public route (home links, catalogue, product, cart) on t
 - added: 2026-11-25
 
 ## FG22
-Run the whole window as one server-side script, from maintenance on to maintenance off, after all prep and uploads are done. Turning maintenance mode on before a multi-step remote sequence left a production site offline for 8 hours when later steps did not run straight away.
+Run the whole window as one server-side script, from maintenance on to maintenance off. Finish all prep and uploads first. Turning maintenance mode on before a multi-step remote sequence left a production site offline for 8 hours. Later steps did not run straight away.
 - source: a Frappe customer app
 - added: 2026-11-25
 
 ## FG24
-Make one landed cost voucher per receipt by hand with each line's duty, then compare with valuation rates. India Compliance voucher from Bill of Entry is wrong when one invoice has two Bills of Entry and receipts come from the invoice.
+Make one landed cost voucher per receipt by hand with each line's duty, then compare with valuation rates. India Compliance voucher from Bill of Entry is wrong when one invoice has two Bills of Entry. This happens when receipts come from the invoice.
 - source: a Frappe customer app
 - added: 2026-11-25
 
@@ -112,7 +112,7 @@ After each upgrade, switch that access off on every public site and prove from o
 - added: 2026-11-26
 
 ## FG26
-Return an explicit yes when no rule applies, and test record-level reads as the restricted user. A permission hook that returns nothing for no rule is read as a denial, so restricted users lose every record read.
+Return an explicit yes when no rule applies, and test record-level reads as the restricted user. Frappe reads a permission hook that returns nothing for no rule as a denial. Restricted users then lose every record read.
 - source: a Frappe customer app
 - added: 2026-11-28
 
@@ -122,7 +122,7 @@ Before a gate, put each bench app copy at the tested version, rebuild, clear the
 - added: 2026-11-28
 
 ## FG28
-Refuse a link to a parent the user may not edit, and only recalculate the parent when a child is cancelled. Hooks that copy a child into its parent let a user write into a parent they cannot edit, even on cancel.
+Refuse a link to a parent the user may not edit. Only recalculate the parent when a user cancels a child. Hooks that copy a child into its parent let a user write into a parent they cannot edit. This holds even on cancel.
 - source: a Frappe customer app
 - added: 2026-11-28
 
@@ -147,7 +147,7 @@ Rehearse every demo release on a copy of live data with the live apps before swi
 - added: 2026-11-29
 
 ## FG34
-Probe every whitelisted method that takes a record name as a second user. Test reads and writes, with commits and mail blocked, then roll back. Repeat the probe in the rehearsal on a copy of production data. Methods that check only a role let a user read or change any record, and tests of lists and forms miss it.
+Probe every whitelisted method that takes a record name as a second user. Test reads and writes, with commits and mail blocked, then roll back. Repeat the probe in the rehearsal on a copy of production data. Methods that check only a role let a user read or change any record. Tests of lists and forms miss it.
 - source: a Frappe customer app
 - added: 2026-12-01
 
@@ -182,7 +182,7 @@ Build documents that controllers treat as new with frappe.new_doc(doctype) then 
 - added: 2026-11-17
 
 ## FG42
-Play every new FlowMentor journey in a browser before calling it done, and pass start records as a doctype and name pair rather than a document. Server-side journey smoke passed while the browser failed: client mandatory checks on child rows and website route fields only show in the Desk.
+Play every new FlowMentor journey in a browser before calling it done. Pass start records as a doctype and name pair, not a document. Server-side journey smoke passed while the browser failed. Client mandatory checks on child rows and website route fields only show in the Desk.
 - source: a Frappe customer app
 - added: 2026-11-17
 
@@ -192,17 +192,17 @@ Use the bench env python (`<bench>/env/bin/python`) for compile or lint checks. 
 - added: 2026-11-18
 
 ## FG45
-Claim unsorted, loop until a page is empty, flag rows by primary key, use one transaction per page and retry on a deadlock. On MariaDB 11.8 a sorted, limited claim that skips locked rows can return fewer rows than are free, so a short page is not the end of the queue.
+Claim unsorted, and loop until a page is empty. Flag rows by primary key, use one transaction per page and retry on a deadlock. On MariaDB 11.8 a sorted, limited claim that skips locked rows can return fewer rows than are free. A short page is not the end of the queue.
 - source: a Frappe customer app
 - added: 2026-11-29
 
 ## FG46
-End the open transaction before changing the isolation level, and claim rows inside a fresh read. In a background job, changing the isolation level has no effect once the job has read anything, and later locking reads fail.
+End the open transaction before changing the isolation level, and claim rows inside a fresh read. In a background job, changing the isolation level has no effect once the job has read anything. Later locking reads fail.
 - source: a Frappe customer app
 - added: 2026-11-29
 
 ## FG48
-Clear a shared cache after commit, never inside the open transaction. Store a rebuilt cache only if a build on a fresh connection agrees. Also require that the token renewed by each clear is unchanged (WATCH). Another worker can refill a shared Redis cache with old rows, even after the clear.
+Clear a shared cache after commit, never inside the open transaction. Store a rebuilt cache only if a build on a fresh connection agrees. Also require that the token that each clear renews stays unchanged (WATCH). Another worker can refill a shared Redis cache with old rows, even after the clear.
 - source: a Frappe customer app
 - added: 2026-11-30
 
@@ -232,7 +232,7 @@ Keep each print template in the app. Make every Print Format record a stub that 
 - added: 2026-12-02
 
 ## FG54
-Bump the modified stamp in the JSON, and test the synced record, not only the file. A changed workspace or sidebar JSON does not sync on migrate unless its modified stamp is bumped.
+Bump the modified stamp in the JSON, and test the synced record, not only the file. A changed workspace or sidebar JSON does not sync on migrate unless you bump its modified stamp.
 - source: a Frappe customer app
 - added: 2026-12-03
 
@@ -252,7 +252,7 @@ Restart the MariaDB service before any drop or migrate, and do not read those er
 - added: 2026-12-03
 
 ## FG58
-Save a copy of the bench app list before you add an app or install requirements. Append with a leading newline, and install server dependencies app by app. Afterwards check that each entry imports, and compare the list with the copy. A new app, a joined line or a full requirements install can rewrite the list with names that do not import, and that breaks every bench command.
+Save a copy of the bench app list before you add an app or install requirements. Append with a leading newline, and install server dependencies app by app. Afterwards check that each entry imports, and compare the list with the copy. A new app, a joined line or a full requirements install can rewrite the list with names that do not import. That breaks every bench command.
 - source: a Frappe customer app
 - added: 2026-12-04
 
@@ -277,7 +277,7 @@ List each app's frontend compile step in its gate. Frappe asset compiling skips 
 - added: 2026-12-06
 
 ## FG67
-Fetch assets.json with cache: no-cache (ETag revalidation) in any custom bundle loader. Frappe nginx serves /assets/assets.json with a one-year Cache-Control, so a client that fetches it gets stale bundle names after a deploy.
+Fetch assets.json with cache: no-cache (ETag revalidation) in any custom bundle loader. Frappe nginx serves /assets/assets.json with a one-year Cache-Control. A client that fetches it gets stale bundle names after a deploy.
 - source: a Frappe customer app
 - added: 2026-12-06
 
@@ -287,7 +287,7 @@ Restore the symlink before the merge, re-link it after, and copy the private pac
 - added: 2026-12-06
 
 ## FG69
-Read dict hooks as one merged dict, unwrap list values, and test hook readers with the real Frappe loader over fake apps. Frappe merges dict-shaped app hooks into one dict and wraps each scalar value in a list. Tests that fake the hook reader hide this.
+Read dict hooks as one merged dict, and unwrap list values. Test hook readers with the real Frappe loader over fake apps. Frappe merges dict-shaped app hooks into one dict and wraps each scalar value in a list. Tests that fake the hook reader hide this.
 - source: a Frappe customer app
 - added: 2026-12-07
 
@@ -297,17 +297,17 @@ Dry-run the dependency install first and pin every package version that would ch
 - added: 2026-12-09
 
 ## FG72
-Commit a package manager config file that names the scope registry, without a token, before starting units, and test one install first. The old package manager sends the private registry token only to a known scope registry, so private packages are refused in fresh worktrees.
+Commit a package manager config file that names the scope registry, without a token, before starting units. Test one install first. The old package manager sends the private registry token only to a known scope registry. Fresh worktrees therefore refuse private packages.
 - source: a Frappe customer app
 - added: 2026-12-10
 
 ## FG73
-Find the rows with an indexed read, then delete them by primary key, and prove the plan in a test with two real processes. A delete on a column with no index scans and locks the whole InnoDB table, so concurrent saves hit errors 1020 and 1213.
+Find the rows with an indexed read, then delete them by primary key. Prove the plan in a test with two real processes. A delete on a column with no index scans and locks the whole InnoDB table, so concurrent saves hit errors 1020 and 1213.
 - source: a Frappe customer app
 - added: 2026-12-10
 
 ## FG76
-Parse the normalised text again and run it only when it equals the checked tree. Frappe safe eval normalises its source again with NFKC, so a checked tree written back as text can turn an escaped fullwidth quote into a real quote.
+Parse the normalised text again and run it only when it equals the checked tree. Frappe safe eval normalises its source again with NFKC. So a checked tree written back as text can turn an escaped fullwidth quote into a real quote.
 - source: a Frappe customer app
 - added: 2026-12-12
 
@@ -317,17 +317,17 @@ Record template calls with a plain callable class, never a MagicMock. A MagicMoc
 - added: 2026-12-13
 
 ## FG78
-Keep no stored count. Derive real attempts from the sent messages and the task status in one place, and guard that place with a scan test. A stored attempt counter that several paths add to drifts from what really happened, and the Lost rules that read it moved leads with nothing sent.
+Keep no stored count. Derive real attempts from the sent messages and the task status in one place. Guard that place with a scan test. A stored attempt counter that several paths add to drifts from what really happened. The Lost rules that read it moved leads with nothing sent.
 - source: a Frappe customer app
 - added: 2026-12-13
 
 ## FG79
-Count every splitlines break when bounding the output of indent or wordwrap. Jinja indent and wordwrap split lines with splitlines, so a size bound that counts only newline misses carriage return and other breaks.
+Count every splitlines break when bounding the output of indent or wordwrap. Jinja indent and wordwrap split lines with splitlines. A size bound that counts only newline misses carriage return and other breaks.
 - source: a Frappe customer app
 - added: 2026-12-14
 
 ## FG80
-Size each value from its contents before it becomes text, and give each guard test a memory ceiling. In Jinja and safe_eval, turning a list, namespace or dict view into text builds it in full before any size check, and an after-check hides this in tests.
+Size each value from its contents before it becomes text, and give each guard test a memory ceiling. In Jinja and safe_eval, turning a list, namespace or dict view into text builds it in full. This happens before any size check. An after-check hides this in tests.
 - source: a Frappe customer app
 - added: 2026-12-14
 
@@ -342,7 +342,7 @@ Use solid hex borders in print-format CSS. Load TTF fonts with @font-face and no
 - added: 2026-12-11
 
 ## FG84
-Keep GET endpoints read-only. Return a flag, and do the write in a whitelisted POST method. Frappe rolls back database writes made during a GET request, so a frappe.defaults write in a GET endpoint was silently lost.
+Keep GET endpoints read-only. Return a flag, and do the write in a whitelisted POST method. Frappe rolls back database writes made during a GET request. It silently lost a frappe.defaults write in a GET endpoint.
 - source: a Frappe customer app
 - added: 2026-12-11
 
