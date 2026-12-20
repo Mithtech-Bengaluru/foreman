@@ -3,6 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const KIT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function guardAuditTests(t, tmp, hook) {
   const T = path.join(tmp, 'guard-audit');
@@ -73,4 +76,36 @@ export function guardAuditTests(t, tmp, hook) {
   t('route guard: a later set_session_model raises the caller model', start(model, opusAsk).code === 0);
   const other = tr('other', asst('claude-sonnet-5-5', 'medium', [{ type: 'tool_use', id: 'u4', name: 'mcp__ccd_session_mgmt__set_session_effort', input: { session_id: 'local_x', effort: 'high' } }]), res('u4'));
   t('route guard: a set on another session is ignored', start(other, ask).code === 2);
+
+  // Hooks audit, pass 2
+  // xargs that runs only echo or printf is data; xargs that runs anything else still reads the text
+  t('guard: xargs echo of force-push text runs unasked', !asks(bash('echo "git push --force" | xargs echo')) && bash('echo "git push --force" | xargs -n1 printf %s').code !== 2);
+  t('guard: xargs git push --force is still blocked', bash('echo origin | xargs git push --force').code === 2);
+  t('guard: xargs sh -c with a force-push is still blocked', bash('echo x | xargs sh -c "git push --force"').code === 2);
+  t('guard: xargs echo then a real force-push is still blocked', bash('echo x | xargs echo; git push -f').code === 2);
+  // secret readers beyond cat
+  for (const c of ['tac .env', 'rev .env.local', 'paste ~/.ssh/id_rsa', 'column .env', 'comm .env a.txt']) t(`guard: ${c} is blocked (rule E10)`, bash(c).code === 2 && /E10/.test(bash(c).err));
+  t('guard: the secret message says read or edited', /never read or edited/.test(bash('cat .env').err));
+  // DROP DATABASE inside quoted SQL
+  for (const c of ['psql -c "DROP DATABASE prod"', "mysql -e 'drop database x'", 'mariadb -e "drop schema x"']) { const r = bash(c); t(`guard: ${c} asks (rule E28)`, asks(r) && /E28/.test(reason(r)), r.out + r.err); }
+  t('guard: a commit message naming drop database runs unasked', !asks(bash('git commit --allow-empty -m "docs: drop database section"')));
+  t('guard: a publish ask names rule E07', /E07/.test(reason(bash('npm publish'))));
+  // message ids are current: no hook or guard text names a retired rule
+  const retired = new Set([...fs.readFileSync(path.join(KIT_DIR, 'rules', 'RETIRED.md'), 'utf8').matchAll(/^- ([A-Z]{1,2}\d+):/gm)].map((m) => m[1]));
+  const files = ['hooks/guard.mjs', 'hooks/route-guard.mjs', 'hooks/session-start.mjs', 'hooks/ui-hint.mjs', 'hooks/guard-rules.json', 'lib/guard.mjs'];
+  const named = files.flatMap((f) => [...fs.readFileSync(path.join(KIT_DIR, f), 'utf8').matchAll(/\b(?:rule )?([A-Z]{1,2}\d{2})\b/g)].map((m) => `${f}:${m[1]}`));
+  t('hooks: no hook or guard message names a retired rule id', !named.some((x) => retired.has(x.split(':')[1])), named.filter((x) => retired.has(x.split(':')[1])).join(' '));
+  // ui-hint (E26): once per session, only for screen tools, JSON the app reads; matcher covers the same tools
+  const cfg = path.join(T, 'uihint-cfg'); fs.mkdirSync(cfg, { recursive: true });
+  const ui = (tool, sid = 's1') => spawnSync(process.execPath, [path.join(KIT_DIR, 'hooks', 'ui-hint.mjs')], { input: JSON.stringify({ tool_name: tool, session_id: sid }), env: { ...process.env, CLAUDE_CONFIG_DIR: cfg }, encoding: 'utf8' });
+  const first = ui('mcp__computer-use__screenshot');
+  let ctx = ''; try { ctx = JSON.parse(first.stdout).hookSpecificOutput; } catch { /* checked below */ }
+  t('ui-hint: the first screen tool call gets one E26 line as additionalContext', first.status === 0 && ctx.hookEventName === 'PreToolUse' && /E26/.test(ctx.additionalContext) && !('permissionDecision' in ctx), first.stdout);
+  t('ui-hint: a later call in the same session is silent', ui('mcp__claude-in-chrome__navigate').stdout === '');
+  t('ui-hint: a non-screen tool is silent', ui('mcp__ccd_session__start_session', 's2').stdout === '' && ui('Bash', 's2').stdout === '');
+  t('ui-hint: a new session hears it again, also for the remote computer tool', /E26/.test(ui('mcp__remote-devices__computer_screenshot', 's3').stdout));
+  t('ui-hint: broken input never blocks', spawnSync(process.execPath, [path.join(KIT_DIR, 'hooks', 'ui-hint.mjs')], { input: 'not json', env: { ...process.env, CLAUDE_CONFIG_DIR: cfg } }).status === 0);
+  const m = JSON.parse(fs.readFileSync(path.join(KIT_DIR, 'hooks', 'hooks.json'), 'utf8')).hooks.PreToolUse.find((g) => g.hooks.some((h) => /ui-hint/.test(h.command))).matcher;
+  t('ui-hint: hooks.json matcher covers computer-use, Chrome and the remote computer tools, not the built-in browser', ['mcp__computer-use__app_click', 'mcp__claude-in-chrome__computer', 'mcp__remote-devices__computer_click'].every((n) => new RegExp(m).test(n)) && !new RegExp(m).test('mcp__Claude_Browser__computer'), m);
+  t('hooks.json description names ui-hint', /ui-hint/.test(JSON.parse(fs.readFileSync(path.join(KIT_DIR, 'hooks', 'hooks.json'), 'utf8')).description));
 }
