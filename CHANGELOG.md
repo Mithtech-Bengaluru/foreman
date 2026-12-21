@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.0.12
+- Route guard: a session start above the caller's own model or effort is no longer blocked (owner). It goes ahead with a WARNING in the call's reason and the routing log. The block stopped coordinators from starting sessions after a restart. Node hook and foreman-hook changed together.
+
 ## 3.0.11
 - The self-updater is gone (owner): `update.mjs`, the daily release check at session start, `install.mjs --rollback` and Foreman's "Go back a version". It never worked for 2.x or 3.x: no release has a signed tag. Update with a pull and `install.mjs --update`; go back by checking out an earlier commit first.
 

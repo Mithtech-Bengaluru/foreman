@@ -3,8 +3,8 @@
 // Fills in a missing model or effort from the routing table (PreToolUse updatedInput; the whole input is
 // passed back with the new fields). A session with no route gets sonnet/medium, and a session gets at least Sonnet
 // unless its route is light or intake. Blocks only a call that sets a value below a named floor, an unknown model or
-// effort, a Route: line the call contradicts, or a session start that needs more than the caller's own model or effort
-// (the Claude app would quietly start it lower). A fork inherits and is allowed.
+// effort, or a Route: line the call contradicts. A session start above the caller's own model or effort is allowed with a
+// warning (the Claude app may start it lower; owner decision 2026-12-21: warn, never block). A fork inherits and is allowed.
 // Exit 2 + stderr blocks the call in every permission mode. Any internal error fails open (exit 0).
 // The prompt or brief names its route and floor with lines:  Route: <route-id | model/effort | inherit>
 //                                                           Floor: money|permissions|production|contracts
@@ -113,9 +113,10 @@ function run() {
     }
     if (inherit && /Reason:\s*\S/i.test(text) && !ti.model && !ti.effort) { log('ALLOW', 'inherit', 'inherit', 'Route: inherit'); return 0; }
     const caller = callerOf(routing, input.transcript_path);
+    const notes = [];
     const er = (e) => routing.effortLevels.indexOf(e);
-    const tooHigh = (alias, model, effort) => block(`${remapAlias(routing, alias)}/${effort} is above this session's setting (${caller.alias}/${caller.effort || 'effort unknown'}): the Claude app would start it lower`, model, effort,
-      'A coordinator runs on the highest model and effort its sessions need. Raise this session first (set_session_model and set_session_effort with session_id "self", or /model; the app asks the user), then start it again.\n');
+    // warn, never block: the start goes ahead and the log and the call's reason record the gap
+    const tooHigh = (alias, effort) => notes.push(`WARNING ${remapAlias(routing, alias)}/${effort} is above this session's setting (${caller.alias}/${caller.effort || 'effort unknown'}): the Claude app may start it lower; raise this session (set_session_model or set_session_effort on "self") if the setting matters`);
     // keep what the call set; take the rest from the route (no route: sonnet/medium), raised to any named floor
     const s = ti.model && ti.effort ? null : suggestion();
     let model = ti.model || s.model, effort = ti.effort || s.effort;
@@ -127,16 +128,15 @@ function run() {
       if (low.length) return block(`${a0}/${effort} is below the ${low.join(', ')} floor`, model, effort);
       if (expected && !matches(routing, expected, model, effort)) return block(`call ${a0}/${effort} does not match route "${routeVal}" (${expected.alias}/${expected.effort})`, model, effort);
     } else if (belowFloors(routing, { alias: a0, effort }, floors).length) { const up = resolve(`${a0}/${effort}`, { floors, routing }); model = ti.model && up.alias === a0 ? ti.model : up.model; effort = up.effort; }
-    const notes = [];
     let alias = toAlias(routing, model);
     // a session does real work: at least Sonnet, unless its route is a small helper route (light, intake)
     if (remapAlias(routing, alias) === 'haiku' && expected?.alias !== 'haiku') { alias = 'sonnet'; model = idOf(routing, alias); notes.push('raised to sonnet: a session needs at least Sonnet unless its route is light or intake'); }
     if (caller) {
-      if (MODEL_ORDER.indexOf(remapAlias(routing, alias)) > MODEL_ORDER.indexOf(caller.alias)) return tooHigh(alias, model, effort);
-      if (caller.effort && er(effort) > er(caller.effort)) {
-        // only a default effort may drop to the caller's; a set effort, a route or a floor is a need
-        if (ti.effort || (routeVal && !inherit) || floors.length) return tooHigh(alias, model, effort);
-        effort = caller.effort; notes.push(`effort capped at this session's effort, ${caller.effort}`);
+      if (MODEL_ORDER.indexOf(remapAlias(routing, alias)) > MODEL_ORDER.indexOf(caller.alias)) tooHigh(alias, effort);
+      else if (caller.effort && er(effort) > er(caller.effort)) {
+        // only a default effort drops to the caller's; a set effort, a route or a floor is a need: keep it and warn
+        if (ti.effort || (routeVal && !inherit) || floors.length) tooHigh(alias, effort);
+        else { effort = caller.effort; notes.push(`effort capped at this session's effort, ${caller.effort}`); }
       }
     }
     if (!s && !notes.length) {

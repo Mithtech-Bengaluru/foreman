@@ -1,6 +1,6 @@
 {
   "name": "foreman",
-  "version": "3.0.11",
+  "version": "3.0.12",
   "description": "Foreman: orchestrate with approval gates, reuse-first stack skills, guardrail hooks, self-update.",
   "author": {
     "name": "Mithtech"

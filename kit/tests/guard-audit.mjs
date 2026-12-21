@@ -65,17 +65,18 @@ export function guardAuditTests(t, tmp, hook) {
   const start = (transcript_path, extra) => hook('route-guard.mjs', { tool_name: SS, transcript_path, cwd: tmp, tool_input: { initiation: 'user_asked', title: 'Unit', context: 'fresh', background: 'x'.repeat(90), ...extra } });
   const ask = { prompt: 'do it', model: 'claude-sonnet-5-5', effort: 'high' };
   const base = tr('base', asst('claude-sonnet-5-5', 'medium'));
-  t('route guard: a start above the caller effort is blocked', start(base, ask).code === 2);
+  const warns = (r) => r.code === 0 && /WARNING/.test(r.out), quiet = (r) => r.code === 0 && !/WARNING/.test(r.out);
+  t('route guard: a start above the caller effort warns, not blocks', warns(start(base, ask)));
   const raised = tr('raised', asst('claude-sonnet-5-5', 'medium', [call('mcp__ccd_session_mgmt__set_session_effort', { effort: 'high' }, 'u1')]), res('u1'));
-  t('route guard: a later set_session_effort raises the caller effort', start(raised, ask).code === 0, JSON.stringify(start(raised, ask)));
+  t('route guard: a later set_session_effort raises the caller effort', quiet(start(raised, ask)), JSON.stringify(start(raised, ask)));
   const declined = tr('declined', asst('claude-sonnet-5-5', 'medium', [call('mcp__ccd_session_mgmt__set_session_effort', { effort: 'high' }, 'u2')]), res('u2', true));
-  t('route guard: a refused set_session_effort changes nothing', start(declined, ask).code === 2);
+  t('route guard: a refused set_session_effort changes nothing', warns(start(declined, ask)));
   const opusAsk = { prompt: 'do it', model: 'claude-opus-5-5', effort: 'medium' };
   const model = tr('model', asst('claude-sonnet-5-5', 'medium', [call('mcp__ccd_session_mgmt__set_session_model', { model: 'opus' }, 'u3')]), res('u3'));
-  t('route guard: a start above the caller model is blocked', start(base, opusAsk).code === 2);
-  t('route guard: a later set_session_model raises the caller model', start(model, opusAsk).code === 0);
+  t('route guard: a start above the caller model warns, not blocks', warns(start(base, opusAsk)));
+  t('route guard: a later set_session_model raises the caller model', quiet(start(model, opusAsk)));
   const other = tr('other', asst('claude-sonnet-5-5', 'medium', [{ type: 'tool_use', id: 'u4', name: 'mcp__ccd_session_mgmt__set_session_effort', input: { session_id: 'local_x', effort: 'high' } }]), res('u4'));
-  t('route guard: a set on another session is ignored', start(other, ask).code === 2);
+  t('route guard: a set on another session is ignored', warns(start(other, ask)));
 
   // Hooks audit, pass 2
   // xargs that runs only echo or printf is data; xargs that runs anything else still reads the text

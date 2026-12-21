@@ -447,17 +447,13 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
         }
         let caller = caller_of(&rt, input.get("transcript_path"));
         let er = |e: &str| rt.eff_rank(e);
-        let too_high = |alias: &str, model: &str, effort: &str| -> Res<Output> {
+        // warn, never block (owner decision 2026-12-21): the start goes ahead and the reason records the gap
+        let too_high = |alias: &str, effort: &str| -> String {
             let (ca, ce) = caller.clone().unwrap_or_default();
-            block(
-                format!(
-                    "{}/{effort} is above this session's setting ({ca}/{}): the Claude app would start it lower",
-                    rt.remap(alias),
-                    ce.unwrap_or_else(|| "effort unknown".into())
-                ),
-                model,
-                effort,
-                "A coordinator runs on the highest model and effort its sessions need. Raise this session first (set_session_model and set_session_effort with session_id \"self\", or /model; the app asks the user), then start it again.\n",
+            format!(
+                "WARNING {}/{effort} is above this session's setting ({ca}/{}): the Claude app may start it lower; raise this session (set_session_model or set_session_effort on \"self\") if the setting matters",
+                rt.remap(alias),
+                ce.unwrap_or_else(|| "effort unknown".into())
             )
         };
         // keep what the call set; take the rest from the route (no route: sonnet/medium), raised to any named floor
@@ -500,15 +496,15 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
         }
         if let Some((ca, ce)) = &caller {
             if mod_rank(&rt.remap(&alias)) > mod_rank(ca) {
-                return too_high(&alias, &model, &effort);
-            }
-            if let Some(ce) = ce.as_deref().filter(|ce| er(&effort) > er(ce)) {
-                // only a default effort may drop to the caller's; a set effort, a route or a floor is a need
+                notes.push(too_high(&alias, &effort));
+            } else if let Some(ce) = ce.as_deref().filter(|ce| er(&effort) > er(ce)) {
+                // only a default effort drops to the caller's; a set effort, a route or a floor is a need: keep it and warn
                 if set("effort") || (route_val.is_some() && !inherit) || !floors.is_empty() {
-                    return too_high(&alias, &model, &effort);
+                    notes.push(too_high(&alias, &effort));
+                } else {
+                    effort = ce.to_string();
+                    notes.push(format!("effort capped at this session's effort, {ce}"));
                 }
-                effort = ce.to_string();
-                notes.push(format!("effort capped at this session's effort, {ce}"));
             }
         }
         if s.is_none() && notes.is_empty() {
