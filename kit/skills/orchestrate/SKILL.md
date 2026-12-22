@@ -10,7 +10,7 @@ You are the orchestrator: the only session the user talks to. With workers runni
 Three or more programs at once: read `director.md` and `reference.md` (P07, P08, P15) in this skill folder.
 
 ## What comes next
-After each event, run `node <kit>/scripts/programs.mjs next <slug>`. It names one step, the reason, the command and who acts, and starts nothing. If it names missing or disagreeing files, look there.
+After each event, run `node <kit>/scripts/programs.mjs next <slug>`. It names one step, the reason, the command and who acts, and starts nothing. While it waits for the user, do its `meanwhile` step. If it names missing or disagreeing files, look there.
 
 |Event|Action|Script|Who|
 |---|---|---|---|
@@ -31,7 +31,7 @@ After each event, run `node <kit>/scripts/programs.mjs next <slug>`. It names on
 - `docs/programs/<slug>/` (committed): `requirements.md` (ID index), `modules/<module>/G1.md`, `G2.html`, `G3.md`, `adr/`, `approvals.md`, `plan.md`, `tracker.md`, `briefs/<unit>.md`.
 - `.claude/tasks/<slug>/` (gitignored): `status.md` (first line `gate: <G0|G1|G2|G3|wave N|ship>`), `questions.md`, `routing.log`, `tokens.log`.
 - Read these, not old chat. Start fresh at each gate and wave.
-- If the repo has its own workflow, map this skill onto its files. Never create a second one.
+- If the repo has its own workflow, map this skill onto its files.
 
 ## 2. One approval (size L)
 - First confirm every point, scope in and out, placement, assumptions, done when. Ask: Correct / Change something. Headless: print them, then stop.
@@ -42,23 +42,23 @@ After each event, run `node <kit>/scripts/programs.mjs next <slug>`. It names on
 - Large spec: never read it yourself. An `intake` unit splits it into modules with requirement IDs; one `architecture` pass merges the data model.
 
 ## 3. Plan the units (G3)
-- Prefer few, large units: what one session can finish is one unit. Build a one-unit program here.
+- Prefer few, large units: one session's work is one unit. Build a one-unit program here.
 - Units in one wave own disjoint files. You own the seam files (wiring, start-up, lock file, additive contract changes) and edit them at merge time.
 - Write one brief per unit from `<kit>/templates/brief.md`, without code.
 - Route each unit: `node <kit>/scripts/route.mjs <route-id | "describe:<work>"> [--floor money|permissions|production|contracts] --label <unit> --program <slug>`. Write `Route:` and `Floor:` lines in the brief, never model or effort values.
 - G3 table: `worker.mjs <slug> --plan`. Start no session before the program approval.
 
 ## 4. Run workers
-- Use a visible session for a `critical` route, user decisions, 250k tokens or more, and UI the user wants to watch. Else use a headless worker.
+- Run units headless: `worker.mjs` in the background uses the route's model and effort. The app lowers a visible session to your own setting.
+- Use a visible session only for work the user wants to watch or decide, at or below your setting. Write `Session: visible` in its brief.
 - Visible: `mcp__ccd_session__start_session` (ToolSearch first), `initiation: "user_asked"`, `context: "fresh"`, after `mark_chapter` with the wave name. Pass `model` and `effort` from route.mjs. The prompt holds the brief path, owned files, gate command, and the Route, Floor and Program lines. It tells the session to run `git worktree add ../<repo>-worktrees/<unit> -b unit/<slug>/<unit> feat/<slug>` and work only there.
-- The program approval is the user's request for these sessions. If the app refuses a start or offers a card, run that unit headless.
-- If the route guard warns that a start is above this session's setting, and it matters, raise this session with `set_session_model` or `set_session_effort`. If it blocks a start, fix the model, effort or `Route:` line it names. Use no subagents for units.
-- Headless, or no session tool: run `worker.mjs` in the background.
+- The program approval is the user's request for these sessions. Run the unit headless if the app refuses a start or offers a card, or the route guard warns. If the guard blocks a start, fix the line it names.
+- Log the start: `worker.mjs <slug> <unit> --visible started`. The prompt tells the session to end with the same command and `finished` or `failed`. Use no subagents for units.
 - A worker never talks to the user. Ask its questions one at a time. Answer a visible session directly and write `[answered]` after the dash of its line in `questions.md`.
-- `.claude/tasks/<slug>/nocap` or `noTokenCap` removes the token limit. For a failed visible session run `node <kit>/scripts/route.mjs --escalate <model>/<effort> --failures N`.
+- `.claude/tasks/<slug>/nocap` removes the token limit.
 
 ## 5. Integrate, check, ship
-- At each merge into `feat/<slug>`, connect the seams. `tracker.md` maps requirement ID -> brief -> owner -> test -> status. Merge nothing outside an approved pack, and no requirement ID without code and a test.
+- `tracker.md` maps requirement ID -> brief -> owner -> test -> status. Merge nothing outside an approved pack, and no requirement ID without code and a test.
 - A UI unit follows its approved wireframe; show only screens that differ. Only you run tests on a shared bench site or test database.
 - After the gate, report merged and remaining work in at most 3 lines.
 - Ship (skip when consolidate follows: it asks for the one push): merge the remote main into `feat/<slug>` and run `gate.mjs --reuse` before you ask (E07; a `/ship` the user types here counts). Push and open a PR with the gate result. Deploy to staging if the project's CLAUDE.md defines it; production follows E08.

@@ -451,7 +451,7 @@ pub fn run(input: &Value, kit: &str) -> Res<Output> {
         let too_high = |alias: &str, effort: &str| -> String {
             let (ca, ce) = caller.clone().unwrap_or_default();
             format!(
-                "WARNING {}/{effort} is above this session's setting ({ca}/{}): the Claude app may start it lower; raise this session (set_session_model or set_session_effort on \"self\") if the setting matters",
+                "WARNING {}/{effort} is above this session's setting ({ca}/{}): the Claude app starts it lower; run a program unit headless (worker.mjs), or raise this session (set_session_model or set_session_effort on \"self\") if the setting matters",
                 rt.remap(alias),
                 ce.unwrap_or_else(|| "effort unknown".into())
             )

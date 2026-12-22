@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0
+- Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).
+- `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.
+- `worker.mjs <slug> <unit> --visible started|finished|failed` logs a visible session. A unit in one never starts twice, and `next` sees when it ends.
+- `programs.mjs next`: while a step waits for the user, a `meanwhile` line names the first step that needs no user.
+
 ## 3.1.2
 - `test-changed.mjs`: a style change runs the tests that name the file. "No test needed" appears only in a repo without style tests (3.1.1 said it everywhere, also in TonalDepth).
 - A run waits at most 10 minutes for a test site (`--wait <minutes>`), then stops and names who holds it.

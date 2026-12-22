@@ -3,12 +3,14 @@
 //   node kit/scripts/worker.mjs <slug> --plan               table of all units (starts nothing)
 //   node kit/scripts/worker.mjs <slug> <unit> [--dry-run]   worktree + owns.txt + claude -p
 //   node kit/scripts/worker.mjs <slug> <unit> --answer "<text>"   resume the unit with an answer; marks its questions answered
+//   node kit/scripts/worker.mjs <slug> <unit> --visible started|finished|failed   log a visible session; starts nothing
 //   node kit/scripts/worker.mjs <slug> <unit> --merged      after the unit merged: delete its build output folders
 // At most 3 units at once by default (`maxParallel`, 0 = no cap; rule P16); heavy jobs queue on machine-wide slots (P01).
 // A unit never starts twice (P05), never when the drive is below `minFreeGB`, and never when the
 // machine health is at hold or pause (P12).
 // Model/effort come from lib/route.mjs: the brief's `Route:` line (a route id, or legacy model/effort) and `Floor:` line.
-// A unit that failed before is escalated by the ladder (retry once, raise one step, then park).
+// A unit that failed before is escalated by the ladder (retry once, raise one step, then park). A run that used no
+// tokens never started (login, usage limit, no claude command): it is logged as no-start and raises nothing.
 // After a unit ends it prints the program's next action (`programs.mjs next`) below the result line.
 // Usage is summed from stream-json; the unit is paused at 150% of its token estimate.
 import fs from 'node:fs';
@@ -16,7 +18,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { KIT, readText, readJSON, exists, git, localConfig, IS_WIN, winQuote } from '../lib/common.mjs';
 import { loadRouting, escalate, logRoute } from '../lib/route.mjs';
-import { parseBrief, briefsDir, tasksDir, units as unitNames, runLog, markAnswered } from '../lib/brief.mjs';
+import { parseBrief, briefsDir, tasksDir, units as unitNames, runLog, logRun, markAnswered } from '../lib/brief.mjs';
 import { nextAction, showNext } from '../lib/programs.mjs';
 import { diskCheck } from '../lib/slots.mjs';
 import { check as healthCheck } from '../lib/health.mjs';
@@ -25,7 +27,9 @@ import { strayFiles } from '../lib/guard.mjs';
 const [slug, unitArg, ...rest] = process.argv.slice(2);
 const flag = (k) => rest.includes(k) || unitArg === k;
 const val = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : null; };
-const root = git(process.cwd(), 'rev-parse', '--show-toplevel').out;
+let root = git(process.cwd(), 'rev-parse', '--show-toplevel').out;
+// a visible session logs from its own worktree; the log lives in the main checkout
+if (root && flag('--visible') && git(root, 'rev-parse', '--abbrev-ref', 'HEAD').out.startsWith(`unit/${slug}/`)) root = (git(root, 'worktree', 'list', '--porcelain').out.match(/^worktree (.+)$/m) || [])[1] || root;
 if (!slug || !root) { console.error('usage: node kit/scripts/worker.mjs <slug> (<unit>|--plan) [--dry-run] [--answer text]'); process.exit(2); }
 const cfg = localConfig();
 const maxPar = Number(cfg.maxParallel ?? 3);
@@ -59,6 +63,16 @@ if (flag('--merged')) {
   console.log(`${u.unit} | done | build output removed: ${gone.join(', ') || 'none'} | 0 | none`);
   process.exit(0);
 }
+const inSession = runLog(root, slug, u.unit).last === 'started';
+if (flag('--visible')) {
+  const status = val('--visible');
+  if (!['started', 'finished', 'failed'].includes(status)) { console.error('usage: --visible started|finished|failed'); process.exit(2); }
+  if (status === 'started' && (inSession || live.includes(u.unit))) { console.log(`${u.unit} | blocked | already running; never start a second session for one unit (P05) | 0 | none`); process.exit(1); }
+  logRun(root, slug, u.unit, { setting: 'visible', estimate: u.tokens, status });
+  console.log(`${u.unit} | ${{ started: 'running', finished: 'done', failed: 'blocked' }[status]} | visible session ${status} | 0 | none`);
+  process.exit(0);
+}
+if (inSession) { console.log(`${u.unit} | blocked | already running in a visible session (P05); if that session is gone, run --visible failed first | 0 | none`); process.exit(0); }
 if (live.includes(u.unit)) { console.log(`${u.unit} | blocked | already running; never start a second session for one unit (P05) | 0 | none`); process.exit(0); }
 if (maxPar > 0 && live.length >= maxPar && !live.includes(u.unit)) { console.log(`${u.unit} | blocked | ${live.length} units running (max ${maxPar}); start it after one finishes | 0 | none`); process.exit(0); }
 const disk = diskCheck(path.dirname(root), cfg);
@@ -110,10 +124,13 @@ const unitBase = () => git(wt, 'merge-base', 'HEAD', `feat/${slug}`).out || star
 const childEnv = { ...process.env, CARGO_TARGET_DIR: path.join(wt, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', FOREMAN_UNIT: u.unit, FOREMAN_PROGRAM: slug };
 if (IS_WIN) fs.writeFileSync(sysFile, sysText);
 const child = spawn('claude', IS_WIN ? cmd.map(winQuote) : cmd, { cwd: wt, shell: IS_WIN, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
-if (child.pid) {
-  fs.writeFileSync(path.join(running, u.unit), String(child.pid));
-  if (val('--answer')) markAnswered(root, slug, u.unit); // the unit has the answer now
-}
+if (child.pid) fs.writeFileSync(path.join(running, u.unit), String(child.pid));
+// the unit has the answer once the model runs; after a failed start the question stays open
+let answered = !val('--answer');
+const gotAnswer = () => { if (!answered) { answered = true; markAnswered(root, slug, u.unit); } };
+let err = '';
+child.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+child.on('error', (e) => { err = e.message; });
 let used = 0, cost = 0, result = '', paused = false, buf = '';
 const perMsg = new Map(); // message id -> tokens (last usage seen wins)
 const noCap = exists(path.join(tasks, 'nocap')) || (cfg.noTokenCap || []).includes(path.basename(root));
@@ -127,21 +144,25 @@ child.stdout.on('data', (d) => {
     // stream-json sends one assistant event per content block, each repeating the message's usage: count each message id once (latest usage).
     if (ev.type === 'assistant' && us) { perMsg.set(ev.message.id || perMsg.size, (us.input_tokens || 0) + (us.output_tokens || 0) + (us.cache_creation_input_tokens || 0) + Math.round((us.cache_read_input_tokens || 0) * 0.1)); used = [...perMsg.values()].reduce((a, b) => a + b, 0); }
     if (ev.type === 'result') { result = String(ev.result || '').trim().split('\n').pop(); cost = ev.total_cost_usd || 0; }
+    if (used) gotAnswer();
     if (used > limit && !paused) { paused = true; child.kill('SIGTERM'); }
   }
 });
 child.on('close', (code) => {
   fs.rmSync(path.join(running, u.unit), { force: true });
+  const noStart = code !== 0 && !paused && !used;
+  if (!noStart) gotAnswer();
   const wq = path.join(wt, '.claude', 'tasks', slug, 'questions.md');
   if (exists(wq)) { fs.mkdirSync(tasks, { recursive: true }); fs.appendFileSync(path.join(tasks, 'questions.md'), readText(wq)); fs.rmSync(wq); }
+  const cause = (result || err.trim().split('\n').pop() || `claude ended with code ${code}`).replace(/[|\s]+/g, ' ').slice(0, 200);
   const strays = strayFiles(wt, unitBase());
-  const status = strays.length ? 'owns-violation' : paused ? 'paused-over-budget' : code === 0 ? 'finished' : `exit-${code}`;
-  fs.mkdirSync(tasks, { recursive: true });
-  fs.appendFileSync(path.join(tasks, 'tokens.log'), `${new Date().toISOString()} | ${u.unit} | ${model}/${u.effort} | ${used} tokens (est ${u.tokens}) | $${cost.toFixed(3)} | ${status}\n`);
-  const next = code !== 0 && !paused ? escalate(base, failures + 1, { routing, cfg }) : null;
+  const status = strays.length ? 'owns-violation' : paused ? 'paused-over-budget' : code === 0 ? 'finished' : noStart ? `no-start: ${cause}` : `exit-${code}`;
+  logRun(root, slug, u.unit, { setting: `${model}/${u.effort}`, tokens: used, estimate: u.tokens, cost, status });
+  const next = code !== 0 && !paused && !noStart ? escalate(base, failures + 1, { routing, cfg }) : null;
   if (next) logRoute({ cwd: root, program: slug, label: u.unit, model: next.model, effort: next.effort, reason: `next run after failure ${failures + 1}: ${next.action}: ${next.reason}` });
   if (strays.length) { process.exitCode = 1; console.log(`${u.unit} | blocked | changed outside owns: ${strays.join(', ')}; review or revert before merge | ${used} | owns`); }
   else if (paused) console.log(`${u.unit} | blocked | paused at ${used} tokens (150% of ${u.tokens}); ask: continue, simplify or stop | ${used} | budget`);
+  else if (noStart) console.log(`${u.unit} | blocked | could not start: ${cause}; the model did not run, so nothing is raised | 0 | start`);
   else console.log(result.includes('|') ? result : `${u.unit} | ${code === 0 ? 'done' : 'blocked'} | ${result || 'no summary'}${next ? ` (next run: ${next.action} ${next.model.replace('claude-', '')}/${next.effort})` : ''} | ${used} | see questions.md`);
   try { console.log(showNext(nextAction(slug, { repo: root, cfg }))); } catch (e) { console.log(`next: not known (${e.message})`); }
 });

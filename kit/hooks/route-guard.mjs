@@ -116,7 +116,7 @@ function run() {
     const notes = [];
     const er = (e) => routing.effortLevels.indexOf(e);
     // warn, never block: the start goes ahead and the log and the call's reason record the gap
-    const tooHigh = (alias, effort) => notes.push(`WARNING ${remapAlias(routing, alias)}/${effort} is above this session's setting (${caller.alias}/${caller.effort || 'effort unknown'}): the Claude app may start it lower; raise this session (set_session_model or set_session_effort on "self") if the setting matters`);
+    const tooHigh = (alias, effort) => notes.push(`WARNING ${remapAlias(routing, alias)}/${effort} is above this session's setting (${caller.alias}/${caller.effort || 'effort unknown'}): the Claude app starts it lower; run a program unit headless (worker.mjs), or raise this session (set_session_model or set_session_effort on "self") if the setting matters`);
     // keep what the call set; take the rest from the route (no route: sonnet/medium), raised to any named floor
     const s = ti.model && ti.effort ? null : suggestion();
     let model = ti.model || s.model, effort = ti.effort || s.effort;

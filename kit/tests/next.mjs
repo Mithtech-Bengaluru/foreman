@@ -88,8 +88,32 @@ export async function nextTests(t, tmp, baseEnv) {
   const dead = spawnSync(process.execPath, ['-e', '0']).pid; pid('b', dead);
   ok('a dead process is named and its pid file stays', next(), /^next: look at b/, /process that is gone/);
   t('next: the stale pid file is not deleted', fs.existsSync(path.join(r.tasks, 'running', 'b')));
-  r = make({ briefs: { a: '- Route: critical\n- Floor: money\n' } });
-  ok('a critical unit starts in a visible session', next(), /^next: start a in a visible session/, /route\.mjs critical --floor money --label a --program p/);
+  r = make({ briefs: { a: '- Route: critical\n- Floor: money\n- Token estimate: 400k\n' } });
+  ok('a critical unit starts headless, at the setting of its route', next(), /^next: start a\n/, /opus\/xhigh/, /worker\.mjs p a\n/);
+
+  // ---- visible sessions log their start and end ----
+  r = make({ briefs: { a: '- Session: visible\n', b: '- Wave: 2\n- Owner: session\n' } }); r.feat();
+  const visible = (status, cwd = r.root) => script('worker.mjs', ['p', 'a', '--visible', status], { cwd });
+  ok('a visible unit: start it, then log the start', next(), /^next: start a in a visible session, then log the start/, /worker\.mjs p a --visible started/);
+  t('worker --visible logs the start', visible('started').status === 0 && /\| a \| visible \| 0 tokens .* \| started\n$/.test(fs.readFileSync(path.join(r.tasks, 'tokens.log'), 'utf8')));
+  ok('a started session without a branch is not started again', next(), /^next: wait for the visible session of a/, /a: no branch yet/);
+  t('worker --visible refuses a second start', visible('started').status === 1);
+  t('worker refuses a headless start of a unit in a visible session', /already running in a visible session/.test(script('worker.mjs', ['p', 'a'], { cwd: r.root }).stdout));
+  t('worker --visible refuses an unknown word', visible('done').status === 2);
+  r.branch('a'); r.commit('a');
+  t('a session logs its end from its own worktree into the main checkout', visible('finished', r.wt('a')).status === 0 && !fs.existsSync(path.join(r.wt('a'), '.claude', 'tasks', 'p', 'tokens.log')) && /\| finished\n$/.test(fs.readFileSync(path.join(r.tasks, 'tokens.log'), 'utf8')));
+  ok('a finished visible session is ready to check and merge', next(), /^next: check a for duplicates/);
+  r = make(); visible('started'); visible('failed');
+  ok('a failed visible session is retried by the ladder', next(), /^next: retry a\n/, /worker\.mjs p a\n/);
+
+  // ---- work that needs no user goes on ----
+  r = make({ briefs: { a: '- Wave: 1\n', b: '- Wave: 1\n', c: '- Wave: 1\n' } }); r.feat(); r.branch('a'); r.log('a', 'finished'); r.ask('- [a] which colour?');
+  ok('while a question waits, the next unit starts', next(), /^next: ask the user/, /who: user answers\nmeanwhile: start b /, /\n  run: .*worker\.mjs p b\n/);
+  r.branch('b'); r.commit('b'); r.log('b', 'finished');
+  ok('while a question waits, a finished unit merges first', next(), /^next: ask the user/, /meanwhile: check b for duplicates/);
+  ok('while a question waits, hold offers no start', next('p', machine({ freePct: 15 })).replace(/meanwhile: check b/, ''), /^next: ask the user(?![^]*meanwhile: start)/);
+  r = make(); r.feat(); r.branch('a'); r.commit('a'); r.log('a', 'finished'); r.ask('- [a] which colour?');
+  t('next: a unit that waits for its answer is not offered for a merge', !/meanwhile/.test(next()), next());
   r = make({ briefs: { a: '- Owner: person: Sam\n' } });
   ok('a unit of a person is not started', next(), /^next: ask the people/, /a: person: Sam/);
 
@@ -107,6 +131,9 @@ export async function nextTests(t, tmp, baseEnv) {
   ok('first failure: retry', next(), /^next: retry a\n/, /worker\.mjs p a\n/);
   r.log('a', 'exit-1');
   ok('second failure: raise one step', next(), /^next: raise one step and run a\n/);
+  add(path.join(r.tasks, 'tokens.log'), 'x | a | m | 0 tokens (est 0) | $0 | exit-1\n');
+  ok('a run without tokens is a failed start, also in older logs', next(), /^next: fix why a could not start/, /the model did not run/);
+  r.log('a', 'exit-1');
   for (let i = 0; i < 9; i++) r.log('a', 'exit-1');
   ok('end of the ladder: the user decides', next(), /^next: ask about a: simplify, split or stop/, /who: user decides/);
   r = make(); r.log('a', 'owns-violation');
@@ -114,9 +141,9 @@ export async function nextTests(t, tmp, baseEnv) {
 
   // ---- done, merged, gate, push, close ----
   r = make({ briefs: { a: '- Floor: money\n', b: '- Route: feature\n' } }); r.feat(); r.branch('a'); r.branch('b');
-  ok('a unit branch without commits is not merged', next(), /^next: check the session of a, b/, /a: no commits yet/);
+  ok('a unit branch without commits is not merged', next(), /^next: check the visible session of a, b/, /a: no commits yet/);
   r.commit('a');
-  ok('a visible session shows its branch state', next(), /a: 1 commit\(s\) not in feat\/p/, /leaves no log/);
+  ok('a visible session shows its branch state', next(), /a: 1 commit\(s\) not in feat\/p/, /a has no line in tokens\.log/);
   r.log('a', 'finished');
   ok('unit done: duplicates, checker for a floor, merge, tests, tracker', next(), /^next: check a for duplicates, run the checker, merge it into feat\/p, run the affected tests, update the tracker/, /floor money/, /dupcheck\.mjs --base feat\/p/);
   r.merge('a', '--ff-only');
@@ -155,11 +182,21 @@ export async function nextTests(t, tmp, baseEnv) {
     const bin = path.join(T, 'bin');
     write(path.join(bin, 'claude'), '#!/bin/sh\necho a > a.txt; git add a.txt; git -c user.email=a@b.c -c user.name=t commit -q -m a\necho \'{"type":"result","result":"a | done | ok | 1 | none"}\'\n'); fs.chmodSync(path.join(bin, 'claude'), 0o755);
     write(path.join(r.prog, 'briefs', 'a.md'), '- Route: light\n\n```owns\n**\n```\n');
+    const claude = fs.readFileSync(path.join(bin, 'claude'), 'utf8');
     const run = (...a) => script('worker.mjs', ['p', 'a', ...a], { cwd: r.root, env: { PATH: `${bin}${path.delimiter}${env.PATH}` } });
     write(path.join(cfg, 'foreman.local.json'), '{"minFreeGB":0}');
     run('--answer', 'blue', '--dry-run');
     const file = () => fs.readFileSync(path.join(r.tasks, 'questions.md'), 'utf8');
     t('worker --answer --dry-run leaves the question open', file().startsWith('- [a] which'), file());
+    fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho "You have hit your weekly limit" >&2\nexit 1\n');
+    const lim = run('--answer', 'blue'), log = () => fs.readFileSync(path.join(r.tasks, 'tokens.log'), 'utf8');
+    t('worker: a run without tokens is a failed start with its cause', /^a \| blocked \| could not start: You have hit your weekly limit;.*\nnext: /.test(lim.stdout) && /\| no-start: You have hit your weekly limit\n$/.test(log()), lim.stdout + lim.stderr);
+    t('worker: a failed start keeps the question open and raises nothing', file().startsWith('- [a] which') && !/raise|retry/.test(fs.readFileSync(path.join(r.tasks, 'routing.log'), 'utf8')), file());
+    // a PATH with git only: never the real claude
+    const only = path.join(T, 'git-only'); fs.mkdirSync(only); fs.symlinkSync(spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim(), path.join(only, 'git'));
+    const none = script('worker.mjs', ['p', 'a'], { cwd: r.root, env: { PATH: only } });
+    t('worker: no claude command is a failed start', /could not start: .*ENOENT/.test(none.stdout), none.stdout + none.stderr);
+    fs.writeFileSync(path.join(bin, 'claude'), claude);
     const w = run('--answer', 'blue');
     t('worker --answer marks only the questions of that unit', file() === '- [answered] [a] which colour?\n- [b] not mine?\n', file());
     t('worker prints the next action below its result line', /^a \| done \| ok \| 1 \| none\nnext: check a for duplicates/.test(w.stdout), w.stdout + w.stderr);

@@ -24,18 +24,27 @@ export function parseBrief(root, slug, unit, { routing = loadRouting(), cfg } = 
     wave: ((t.match(/Wave:\s*([^\n|]+)/i) || [])[1] || '?').trim(),
     route: rv, floors, model: r.alias, effort: r.effort, reason: reason ? `${reason.trim()}${floors.length ? ` (floor ${floors.join(', ')})` : ''}` : r.reason,
     tokens: Number(((t.match(/Token estimate:\s*([\d_,.]+)\s*(k)?/i) || [])[1] || '0').replace(/[_,]/g, '')) * (/Token estimate:\s*[\d_,.]+\s*k/i.test(t) ? 1000 : 1),
+    visible: /^[\s>*-]*Session:[ \t]*visible\b/im.test(t), // else a headless worker
     owns: block('owns'), contracts: block('contracts'), gate: ((t.match(/## Gate command\s*\n+`([^`]+)`/) || [])[1] || ''),
   };
 }
 
-/** What tokens.log says about a unit: its last status (null: no headless run) and the failed runs since its last finish. */
+// tokens.log: time | unit | model/effort (or `visible`) | N tokens (est M) | $cost | status. Status: finished, exit-N,
+// no-start: <cause> (the model never ran), paused-over-budget, owns-violation; a visible session: started, finished, failed.
+export function logRun(root, slug, unit, { setting, tokens = 0, estimate = 0, cost = 0, status }) {
+  fs.mkdirSync(tasksDir(root, slug), { recursive: true });
+  fs.appendFileSync(path.join(tasksDir(root, slug), 'tokens.log'), `${new Date().toISOString()} | ${unit} | ${setting} | ${tokens} tokens (est ${estimate}) | $${cost.toFixed(3)} | ${status}\n`);
+}
+/** What tokens.log says about a unit: its last status (null: no run) and the failed runs since its last finish. A run
+ *  that used no tokens failed to start: it says nothing about the model, so it does not count as failed work. */
 export function runLog(root, slug, unit) {
   let failures = 0, last = null;
   for (const l of readText(path.join(tasksDir(root, slug), 'tokens.log')).split('\n')) {
     const c = l.split(' | ');
     if (c[1] !== unit) continue;
-    last = c.pop().trim();
-    if (last === 'finished') failures = 0; else if (last.startsWith('exit-')) failures++;
+    last = (c[5] || '').trim();
+    if (last.startsWith('exit-') && /^0 tokens/.test(c[3])) last = `no-start: ${last}`; // logs before 3.2
+    if (last.startsWith('finished')) { last = 'finished'; failures = 0; } else if (last.startsWith('exit-') || last === 'failed') failures++;
   }
   return { last, failures };
 }

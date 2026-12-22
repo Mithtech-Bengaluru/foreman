@@ -2,6 +2,7 @@
 - Program: {{slug}} | Wave: {{wave}} | Owner: session (or `person:<name>`)
 - Route: {{route-id}} | Reason: {{one line}}
 - Floor: {{money, permissions, production, contracts, or none}}
+- Session: {{headless, or visible when the user wants to watch or decide}}
 - Checked: each "not affected" claim against code; each installed-app or site fact against the app list.
 - Token estimate: {{tokens}}
 

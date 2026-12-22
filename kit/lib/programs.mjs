@@ -37,7 +37,7 @@ export function pending(r = load()) {
 const q = (s) => (/^[\w@%+=:,./\\-]+$/.test(s) ? s : `"${s}"`);
 const node = (script, ...a) => ['node', q(path.join(KIT, script)), ...a].join(' ');
 const alive = (pid) => { if (!(pid > 0)) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
-export const showNext = (n) => [`next: ${n.action}`, `why: ${n.why}`, `run: ${n.run || 'none'}`, `who: ${n.who}`, n.units && `units: ${n.units}`, n.note && `note: ${n.note}`].filter(Boolean).join('\n');
+export const showNext = (n) => [`next: ${n.action}`, `why: ${n.why}`, `run: ${n.run || 'none'}`, `who: ${n.who}`, n.also && `meanwhile: ${n.also.action} (${n.also.why})\n  run: ${n.also.run}`, n.units && `units: ${n.units}`, n.note && `note: ${n.note}`].filter(Boolean).join('\n');
 
 // tracker.md: true when every row of the unit is merged or done, 'part' when only some are, false when none, null when no row names it
 function tracked(text, unit) {
@@ -66,7 +66,8 @@ function branchState(root, branch, feat) {
   return { ahead: 0, own: beside || (!log.code && log.out.split('\n').some((l) => /^(commit|cherry-pick|revert)\b/.test(l))) };
 }
 
-/** The one next step: { action, why, run, who, units?, note? }. Reads files and git only; starts and writes nothing. */
+/** The one next step: { action, why, run, who, also?, units?, note? }. `also`: work that is ready while the step waits for
+ *  the user. Reads files and git only; starts and writes nothing. */
 export function nextAction(slug, { repo = null, cfg = localConfig(), reg = load() } = {}) {
   const say = (action, why, run, who = 'coordinator', more = {}) => ({ action, why, run, who, ...more });
   const entry = reg.programs[slug];
@@ -114,7 +115,9 @@ export function nextAction(slug, { repo = null, cfg = localConfig(), reg = load(
     else if (pid !== null) { x.state = 'unclear'; x.dead = true; x.why = `running/${unit} names a process that is gone, and the run left no result`; }
     else if (run.last === 'paused-over-budget') x.state = 'over budget';
     else if (run.last === 'owns-violation') x.state = 'outside its files';
-    else if (run.last?.startsWith('exit-')) { x.state = 'failed'; x.step = escalate({ model: u.model, effort: u.effort }, run.failures, { routing, cfg }); }
+    else if (run.last?.startsWith('no-start')) { x.state = 'could not start'; x.why = run.last.slice(9).trim() || 'no cause logged'; }
+    else if (run.last === 'started') { x.state = 'in a visible session'; x.logged = true; x.info = !b ? 'no branch yet' : b.ahead ? `${b.ahead} commit(s) not in ${feat}` : 'no commits yet'; }
+    else if (run.last?.startsWith('exit-') || run.last === 'failed') { x.state = 'failed'; x.step = escalate({ model: u.model, effort: u.effort }, run.failures, { routing, cfg }); }
     else if (run.last === 'finished' && b?.ahead) x.state = 'finished';
     else if (run.last) { x.state = 'unclear'; x.why = `tokens.log says ${unit} ${run.last}, but ${b ? `${branch} has no commits of its own` : `there is no branch ${branch} and tracker.md does not say merged`}`; }
     else if (u.owner.startsWith('person:')) x.state = `with ${u.owner.slice(7).trim()}`;
@@ -134,55 +137,61 @@ export function nextAction(slug, { repo = null, cfg = localConfig(), reg = load(
   const pause = () => tell('start nothing; stop your units in the P12 order', `machine health pause: ${health.why.join('; ')}`, healthCmd);
   const hold = () => tell('start nothing; check again after a unit ends', `machine health hold: ${health.why.join('; ')}`, healthCmd);
 
-  if (left.length) {
-    if (health.level === 'pause') return pause();
-    const ask = talk.find((x) => left.some((y) => y.unit === x.unit));
-    if (ask) {
-      const u = all.find((x) => x.unit === ask.unit), text = `${u.unit} asks: ${ask.text}`, answer = worker(u.unit, '--answer', '"<text>"');
-      if (u.state === 'running') return tell('ask the user; send the answer when the unit ends', text, answer, 'user answers');
-      if (!u.run.last && u.b) return tell(`ask the user, give the answer to the session of ${u.unit}, then write [answered] after the dash of that line in questions.md`, text, null, 'user answers');
-      return tell('ask the user, then send the answer', text, answer, 'user answers');
-    }
-    const over = is('over budget')[0];
-    if (over) return tell(`ask about ${over.unit}: continue, simplify or stop`, `it reached 150% of its ${over.tokens.toLocaleString('en')} token estimate`, `${worker(over.unit)}   (to continue)`, 'user decides');
-    const parked = is('failed').find((x) => x.step.action === 'park');
-    if (parked) return tell(`ask about ${parked.unit}: simplify, split or stop`, `failed ${parked.run.failures} time(s); ${parked.step.reason}`, null, 'user decides');
-    const odd = is('unclear')[0];
-    if (odd) return tell(`look at ${odd.unit}: the files disagree`, odd.why, odd.dead ? `${worker(odd.unit)}   (after you look at its worktree)` : `git -C ${q(treeOf(odd.branch) || root)} status`);
-    const stray = is('outside its files')[0];
-    if (stray) return tell(`review or revert what ${stray.unit} changed outside its files`, 'tokens.log says owns-violation', `git -C ${q(treeOf(stray.branch) || root)} status`);
-    const fin = is('finished')[0];
-    if (fin) {
-      const checker = fin.floors.length ? `floor ${fin.floors.join(', ')}` : fin.tokens >= 250000 ? '250k tokens or more' : null;
-      const dir = treeOf(fin.branch);
-      return tell(`check ${fin.unit} for duplicates, ${checker ? 'run the checker, ' : ''}merge it into ${feat}, run the affected tests, update the tracker`,
-        `finished with ${fin.b.ahead} commit(s) not in ${feat}; ${checker ? `P09 asks for the checker (${checker})` : 'P09 asks for no checker'}`,
-        dir ? at(dir, node('dupcheck.mjs', '--base', feat)) : `git -C ${q(root)} log --oneline ${feat}..${fin.branch}   (its worktree is gone)`);
-    }
-  }
   const late = is('merged').find((x) => x.rows === false || x.rows === 'part');
-  if (late) return tell(`run the affected tests and mark ${late.unit} merged in tracker.md`, `${late.branch} is in ${feat}, but tracker.md does not say so`, at(treeOf(feat) || root, node('scripts/test-changed.mjs')));
-  if (left.length) {
-    const again = is('failed')[0];
+  const lateStep = () => tell(`run the affected tests and mark ${late.unit} merged in tracker.md`, `${late.branch} is in ${feat}, but tracker.md does not say so`, at(treeOf(feat) || root, node('scripts/test-changed.mjs')));
+
+  // every step that is open now, the most urgent first
+  function* steps() {
+    const asks = talk.filter((x) => left.some((y) => y.unit === x.unit)), waits = new Set(asks.map((x) => x.unit));
+    const free = (s) => is(s).filter((x) => !waits.has(x.unit));
+    if (asks.length) {
+      const u = all.find((x) => x.unit === asks[0].unit), text = `${u.unit} asks: ${asks[0].text}${u.state === 'could not start' ? `; its last start failed: ${u.why}` : ''}`, answer = worker(u.unit, '--answer', '"<text>"');
+      if (u.state === 'running') yield tell('ask the user; send the answer when the unit ends', text, answer, 'user answers');
+      else if (u.state === 'in a visible session') yield tell(`ask the user, give the answer to the session of ${u.unit}, then write [answered] after the dash of that line in questions.md`, text, null, 'user answers');
+      else yield tell('ask the user, then send the answer', text, answer, 'user answers');
+    }
+    for (const x of free('over budget')) yield tell(`ask about ${x.unit}: continue, simplify or stop`, `it reached 150% of its ${x.tokens.toLocaleString('en')} token estimate`, `${worker(x.unit)}   (to continue)`, 'user decides');
+    const failed = free('failed');
+    for (const x of failed) if (x.step.action === 'park') yield tell(`ask about ${x.unit}: simplify, split or stop`, `failed ${x.run.failures} time(s); ${x.step.reason}`, null, 'user decides');
+    for (const x of free('unclear')) yield tell(`look at ${x.unit}: the files disagree`, x.why, x.dead ? `${worker(x.unit)}   (after you look at its worktree)` : `git -C ${q(treeOf(x.branch) || root)} status`);
+    for (const x of free('outside its files')) yield tell(`review or revert what ${x.unit} changed outside its files`, 'tokens.log says owns-violation', `git -C ${q(treeOf(x.branch) || root)} status`);
+    for (const x of free('finished')) {
+      const checker = x.floors.length ? `floor ${x.floors.join(', ')}` : x.tokens >= 250000 ? '250k tokens or more' : null;
+      const dir = treeOf(x.branch);
+      yield tell(`check ${x.unit} for duplicates, ${checker ? 'run the checker, ' : ''}merge it into ${feat}, run the affected tests, update the tracker`,
+        `finished with ${x.b.ahead} commit(s) not in ${feat}; ${checker ? `P09 asks for the checker (${checker})` : 'P09 asks for no checker'}`,
+        dir ? at(dir, node('dupcheck.mjs', '--base', feat)) : `git -C ${q(root)} log --oneline ${feat}..${x.branch}   (its worktree is gone)`);
+    }
+    if (late) yield lateStep();
     // the current wave is the first one with work left
     const wave = [...left].sort((a, b) => a.wave.localeCompare(b.wave, 'en', { numeric: true }))[0].wave;
-    const fresh = is('not started').find((x) => x.wave === wave);
-    const busy = [...is('running'), ...is('in a visible session')], max = Number(cfg.maxParallel ?? 3), full = max > 0 && busy.length >= max;
-    const start = again || fresh;
-    if (start && !full) {
-      if (health.level === 'hold') return hold();
-      if (again) return tell(`${again.step.action === 'raise' ? 'raise one step and run' : 'retry'} ${again.unit}`, `${again.step.reason} (${again.run.last})`, worker(again.unit));
-      const visible = fresh.route === 'critical' ? 'route critical' : fresh.tokens >= 250000 ? '250k tokens or more' : null;
-      const why = `approved; wave ${wave}; ${busy.length} unit(s) in work${max > 0 ? ` of ${max}` : ''}`;
-      if (visible) return tell(`start ${fresh.unit} in a visible session`, `${why}; ${visible}`, at(root, node('scripts/route.mjs', fresh.route, ...(fresh.floors.length ? ['--floor', fresh.floors.join(',')] : []), '--label', fresh.unit, '--program', slug)));
-      return tell(`start ${fresh.unit}`, why, worker(fresh.unit));
+    const stuck = free('could not start')[0], again = failed.find((x) => x.step.action !== 'park'), fresh = free('not started').find((x) => x.wave === wave);
+    const vis = is('in a visible session'), busy = [...is('running'), ...vis], max = Number(cfg.maxParallel ?? 3), full = max > 0 && busy.length >= max;
+    if ((stuck || again || fresh) && !full) {
+      if (health.level === 'hold') yield { ...hold(), idle: true };
+      else if (stuck) yield tell(`fix why ${stuck.unit} could not start, then start it again`, `${stuck.why}; the model did not run`, worker(stuck.unit));
+      else if (again) yield tell(`${again.step.action === 'raise' ? 'raise one step and run' : 'retry'} ${again.unit}`, `${again.step.reason} (${again.run.last})`, worker(again.unit));
+      else {
+        const why = `approved; wave ${wave}; ${busy.length} unit(s) in work${max > 0 ? ` of ${max}` : ''}; ${fresh.model}/${fresh.effort}`;
+        if (fresh.visible) yield tell(`start ${fresh.unit} in a visible session, then log the start`, `${why}: when that is above your own setting, start it with worker.mjs instead`, worker(fresh.unit, '--visible', 'started'));
+        else yield tell(`start ${fresh.unit}`, why, worker(fresh.unit));
+      }
     }
-    const vis = is('in a visible session');
-    if (vis.length) return tell(`check the session of ${vis.map((x) => x.unit).join(', ')}`, `${vis.map((x) => `${x.unit}: ${x.info}`).join('; ')}; a visible session leaves no log, so the files cannot show if it is done`, `git -C ${q(root)} log --oneline ${feat}..${vis[0].branch}`);
-    if (is('running').length) return tell('wait for a unit to end', `running: ${is('running').map((x) => x.unit).join(', ')}`, null);
+    if (vis.length) {
+      const logged = vis.every((x) => x.logged), x = vis.find((y) => !y.logged) || vis[0];
+      yield { ...tell(`${logged ? 'wait for' : 'check'} the visible session of ${vis.map((y) => y.unit).join(', ')}`, `${vis.map((y) => `${y.unit}: ${y.info}`).join('; ')}; ${logged ? 'it logs its own end' : `${x.unit} has no line in tokens.log, so the files cannot show if it is done`}`, `${worker(x.unit, '--visible', 'finished')}   (only if it ended and logged nothing)`), idle: true };
+    }
+    if (is('running').length) yield tell('wait for a unit to end', `running: ${is('running').map((x) => x.unit).join(', ')}`, null);
     const others = left.filter((x) => x.owner.startsWith('person:'));
-    return tell('ask the people who own the last units', others.map((x) => `${x.unit}: ${x.owner}`).join('; '), null);
+    if (others.length) yield tell('ask the people who own the last units', others.map((x) => `${x.unit}: ${x.owner}`).join('; '), null);
   }
+  if (left.length) {
+    if (health.level === 'pause') return pause();
+    const [first, ...rest] = steps();
+    const also = first.who.startsWith('user') && rest.find((x) => x.who === 'coordinator' && x.run && !x.idle);
+    return also ? { ...first, also } : first;
+  }
+  if (late) return lateStep();
 
   // all merged: gate, push, close
   const ref = feat ? `refs/heads/${feat}` : 'HEAD', tip = git(root, 'rev-parse', ref).out, short = tip.slice(0, 7);
