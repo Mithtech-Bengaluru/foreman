@@ -3,6 +3,7 @@
 pub mod env;
 pub mod guard;
 pub mod js;
+pub mod os;
 pub mod route;
 pub mod session;
 
@@ -16,6 +17,7 @@ const PORTED: &[(&str, &str)] = &[
     ("lib/common.mjs", include_str!("../../../../kit/lib/common.mjs")),
     ("lib/route.mjs", include_str!("../../../../kit/lib/route.mjs")),
     ("lib/agents.mjs", include_str!("../../../../kit/lib/agents.mjs")),
+    ("lib/os.mjs", include_str!("../../../../kit/lib/os.mjs")),
 ];
 
 /// The ported files of `kit` that differ from this build. Line endings do not count.

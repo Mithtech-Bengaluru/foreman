@@ -14,6 +14,7 @@ import { gitTests } from './git.mjs';
 import { checksAuditTests } from './checks-audit.mjs';
 import { consolidateAuditTests } from './consolidate-audit.mjs';
 import { nextTests } from './next.mjs';
+import { osTests } from './os.mjs';
 import { testingTests } from './testing.mjs';
 import { guardAuditTests } from './guard-audit.mjs';
 import { stampGate } from '../lib/git.mjs';
@@ -21,7 +22,7 @@ import { makeTmp, removeStale } from './tmp.mjs';
 
 const quiet = process.argv.includes('--quiet'), IS_WIN_T = process.platform === 'win32';
 const tmp = makeTmp();
-const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), FOREMAN_NO_BACKGROUND: '1', FOREMAN_SLOT_DIR: path.join(tmp, 'slots-env'), FOREMAN_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) };
+const env = { ...process.env, CLAUDE_ENV_FILE: '', CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), FOREMAN_NO_BACKGROUND: '1', FOREMAN_SLOT_DIR: path.join(tmp, 'slots-env'), FOREMAN_HEALTH_SAMPLE: JSON.stringify({ freePct: 50, swapMB: 0, load: 1, cores: 8, diskGB: 500 }) };
 fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
 // protected sites are machine-specific: they live in the local config, never in guard-rules.json
 const PSITE = 'real-data.localhost';
@@ -575,6 +576,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await checksAuditTests(t, tmp, env);
   await consolidateAuditTests(t, tmp, env);
   await nextTests(t, tmp, env);
+  osTests(t, tmp, env, BIN);
   await testingTests({ t, tmp, env });
   guardAuditTests(t, tmp, hook);
 }

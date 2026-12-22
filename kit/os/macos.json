@@ -1,0 +1,5 @@
+{
+  "_doc": "macOS only. `lines` go to the session start, `env` runs before each of Claude's shell commands.",
+  "lines": [{ "text": "On this Mac, change files with the Edit tool, never `sed -i`: sed, date and stat are the BSD versions." }],
+  "env": ["if [ -n \"${ZSH_VERSION:-}\" ]; then setopt nonomatch; fi"]
+}

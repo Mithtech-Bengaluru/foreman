@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1
+- New `kit/os/`: one data file per operating system (`macos.json`, `linux.json`, `windows.json`) and `common.json`. `kit/lib/os.mjs` (Rust port: `os.rs`) loads the common file and this system's file, never another system's.
+- Session start: in zsh, an unmatched wildcard such as `--include=*.js` now reaches the program, as in bash (398 failed commands in 14 days). It applies to Claude's shell commands only, not to your own terminal.
+- Session start: one `shell:` line. On macOS: use the Edit tool, not `sed -i`. Where uv is installed: `uv run --with pillow` for Python image scripts.
+- Tested by simulating each system. Windows and Linux are not yet tried on a real computer.
+
 ## 3.2.0
 - Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).
 - `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.

@@ -7,6 +7,7 @@ import { spawn } from 'node:child_process';
 import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, kitVersion } from '../lib/common.mjs';
 import { line as agentsLine } from '../lib/agents.mjs';
 import { protectedSites } from '../lib/site.mjs';
+import { osSetup, writeEnv } from '../lib/os.mjs';
 
 let input = {};
 try { input = JSON.parse(readStdin() || '{}'); } catch {}
@@ -81,6 +82,8 @@ if (!worker && inRepo) out.push(`before you change code: load ${'foreman:' + ski
 // the AI helper choices made in Foreman (one line, only when one differs from the default)
 const ag = agentsLine(cfg0); if (ag) safety.push(ag);
 if (worker) safety.push('worker session: edit only files in .claude/owns.txt; questions go to questions.md');
+// what differs per operating system: kit/os/
+const shell = osSetup(); if (shell.line) safety.push(shell.line); writeEnv(shell.env);
 const body = out.slice(0, 5);
 process.stdout.write([...safety, ...body, ...notes.slice(0, Math.max(0, 5 - body.length)), ...status].join('\n') + '\n');
 
