@@ -279,6 +279,34 @@ t('inbox rejects secrets', !validate({ ...base, lesson: 'token=ghp_abcdefghijklm
 t('inbox rejects prompt-issue', !validate({ ...base, cause: 'prompt-issue' }).ok);
 t('inbox rejects long text', !validate({ ...base, lesson: 'x '.repeat(120) }).ok);
 
+// maintain.mjs COLLECT: the inbox branch is read as data, never merged; nothing changes before the yes
+{
+  const root = path.join(tmp, 'collect'), origin = path.join(root, 'origin.git'), m = path.join(root, 'maintainer'), c = path.join(root, 'contributor');
+  fs.mkdirSync(root);
+  fs.writeFileSync(path.join(root, 'gitconfig'), '');
+  const cenv = { ...env, GIT_CONFIG_GLOBAL: path.join(root, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' };
+  const gg = (d, ...x) => spawnSync('git', ['-C', d, ...x], { encoding: 'utf8', env: cenv }).stdout.trim();
+  const put = (d, f, body) => { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), body); };
+  spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin], { env: cenv }); spawnSync('git', ['clone', '-q', origin, m], { env: cenv });
+  fs.cpSync(KIT, path.join(m, 'kit'), { recursive: true, filter: (f) => path.basename(f) !== 'node_modules' });
+  for (const f of ['RULES.md', 'LESSONS.md', 'SKILLS.md', 'catalog']) if (fs.existsSync(path.join(KIT, '..', f))) fs.cpSync(path.join(KIT, '..', f), path.join(m, f), { recursive: true });
+  gg(m, 'checkout', '-q', '-b', 'main'); gg(m, 'add', '-A'); gg(m, 'commit', '-qm', 'start'); gg(m, 'push', '-q', '-u', 'origin', 'main');
+  spawnSync('git', ['clone', '-q', origin, c], { env: cenv }); gg(c, 'checkout', '-q', '-b', 'inbox');
+  put(c, 'inbox/a.json', JSON.stringify({ ...base, fix: 'Pin the collect fixture version', lesson: 'A moving fixture hid a broken release' }));
+  put(c, 'kit/hooks/guard.mjs', '// not yours\n'); put(c, 'evil.txt', 'x\n');
+  gg(c, 'add', '-A'); gg(c, 'commit', '-qm', 'inbox'); gg(c, 'push', '-q', 'origin', 'inbox');
+  const collect = (answer) => spawnSync(process.execPath, [path.join(m, 'kit', 'maintain.mjs')], { input: `${answer}\n`, encoding: 'utf8', env: cenv, timeout: 120000 });
+  const state = () => `${gg(m, 'status', '--porcelain')}|${gg(m, 'log', '--format=%H')}`;
+  const before = state(), no = collect('n');
+  t('collect: a valid lesson on the inbox branch is offered', /valid: 1 lesson/.test(no.stdout), no.stdout + no.stderr);
+  t('collect: a no leaves the checkout unchanged', no.status === 0 && state() === before && !fs.existsSync(path.join(m, 'inbox', 'a.json')), no.stdout + state());
+  const yes = collect('y'), dump = yes.stdout + yes.stderr;
+  t('collect: a yes writes the lesson and releases it', yes.status === 0 && /released v/.test(yes.stdout) && /Pin the collect fixture version/.test(gg(origin, 'grep', '-h', 'Pin the collect', 'main', '--', 'kit/lessons')), dump);
+  t('collect: other files of the inbox branch never reach main', !gg(origin, 'ls-tree', '-r', '--name-only', 'main').split('\n').includes('evil.txt') && !/not yours/.test(gg(origin, 'show', 'main:kit/hooks/guard.mjs')) && !/inbox/.test(gg(origin, 'log', '--format=%s', 'main')), dump);
+  t('collect: the inbox branch restarts from the release, as a fast-forward', gg(origin, 'rev-parse', 'inbox^{tree}') === gg(origin, 'rev-parse', 'main^{tree}') && gg(origin, 'log', '--format=%s', 'inbox').includes('\ninbox\n'), dump);
+  t('collect: a second run finds nothing', /inbox: 0 file/.test(collect('n').stdout));
+}
+
 // Windows shell quoting: one argument stays one argument
 {
   const { winQuote } = await import(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href);

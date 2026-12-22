@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.3.1
+- `maintain.mjs` reads `inbox/*.json` from the `inbox` branch and never merges it: other files of that branch could change kit code on `main`. Nothing in the checkout changes before the yes, and a `main` behind `origin/main` stops with the pull command.
+- `maintain.mjs`: a release no longer drops its lessons (`git add` named the removed `LESSONS.md`).
+
 ## 3.2.0
 - Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).
 - `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.
