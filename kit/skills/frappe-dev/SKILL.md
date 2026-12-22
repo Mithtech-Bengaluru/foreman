@@ -38,10 +38,11 @@ The customer app name comes from the local config `customerApps`; else propose o
 - F16: Apply B02 in every whitelisted method: check permission on the record the caller names, not only the role. Use ignore_permissions only with a comment that says why. Use roles and User Permissions, never hardcoded users.
 - F17: Never write GL or stock ledger entries by hand; use the ERPNext controllers.
 - F21: Apply E06 with a test class for every DocType you change. Use the test base class the app already uses (`IntegrationTestCase` in Frappe 16).
-- F22: Migrate only on dev and test sites (E28).
+- F22: Migrate only on dev and test sites (E28). Migrate the `dev` site only from the bench checkout. A site recorded as `client` holds real data: get the user's yes before each write.
+- F26: Run one bench; add a second only for a release rehearsal. Keep the protected site, one dev site and two pool test sites. Give a task that changes the schema, or runs beside another, its own scratch site. Use `node <kit>/scripts/sites.mjs` to create it and its users. Delete it and its archive copy when the task ends. Ask the user for none of this. Record each copy of client data as `client`. Delete an unrecorded or `client` site only with the user's yes.
 - F27: Before you plan an M or L task on a Frappe app (ERPNext and HRMS included), run `node <kit>/scripts/frappe-docs.mjs search <term>`, then read only its pages with `get <url>`. Never plan from memory. Skip this for S. Name the pages and the installed Frappe version in the plan. If core or an installed app has the feature, reuse it (E01). If docs.frappe.io is unreachable, use the bench source and say so.
 - F28: Never call `frappe.init` or connect by hand. Run probes only under `run-tests`, and count the rows before and after.
-- More: 5 rare rules in `reference.md` in this skill folder (F09, F12, F20, F25, F26). Read it when the task touches them.
+- More: 5 rare rules in `reference.md` in this skill folder (F09, F12, F20, F25, F29). Read it when the task touches them.
 <!-- kit-rules:frappe:end -->
 
 ## Gotchas (from lessons)

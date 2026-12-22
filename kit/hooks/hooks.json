@@ -13,6 +13,16 @@
         ]
       },
       {
+        "matcher": "mcp__.*__(create_document|update_document|delete_document|call_method|call_document_method)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "h=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/foreman/bin/foreman-hook\"; [ -x \"$h\" ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"; i=$(cat); o=$(printf %s \"$i\" | \"$h\" guard); c=$?; if [ $c -eq 0 ] || [ $c -eq 2 ]; then [ -z \"$o\" ] || printf '%s\\n' \"$o\"; exit $c; fi; command -v node >/dev/null 2>&1 || { echo \"Foreman: the guard could not run; run install.mjs again\" >&2; exit 2; }; printf %s \"$i\" | node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "mcp__ccd_session__start_session|Agent|Task",
         "hooks": [
           {

@@ -193,6 +193,17 @@ pub fn run(input: &Value) -> Session {
         if !prot.is_empty() {
             safety.push(format!("protected sites (real data, never touch): {}", prot.join(", ")));
         }
+        if let Some(apps) = env::find_up(&top, "sites/apps.txt") {
+            let frappe = Path::new(&apps).parent().and_then(Path::parent).map(|b| b.join("apps").join("frappe"));
+            let at: u64 = frappe.map(|f| git(&f.to_string_lossy(), &["log", "-1", "--format=%ct"])).and_then(|t| t.parse().ok()).unwrap_or(0);
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let days = now.saturating_sub(at) / 86400;
+            if at > 0 && days > 35 {
+                safety.push(format!(
+                    "bench: the installed Frappe release is {days} days old; the monthly update is due. Offer it (rule F29, pattern bench-update)."
+                ));
+            }
+        }
     }
     // a settings file that does not parse is ignored by Claude Code, deny rules included
     for f in ["settings.json", "settings.local.json"] {

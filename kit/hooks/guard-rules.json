@@ -52,7 +52,12 @@
     },
     {
       "re": "\\b(dropdb|mysqladmin\\s+drop|drop\\s+database)\\b|\\bbench\\b.*\\b(drop-site|restore|reinstall)\\b|\\bpg_restore\\b|\\bmysql\\b[^|]*<",
-      "why": "a database drop or restore needs your yes (rule E28)"
+      "why": "a database drop or restore needs your yes (rule E28)",
+      "local": "scratch"
+    },
+    {
+      "re": "\\bbench\\s+(-\\S+\\s+)*update\\b",
+      "why": "bench update changes every app and migrates every site, the protected one too; it needs your yes (rule F29)"
     },
     {
       "re": "\\bmedusa\\s+db:(migrate|sync)\\b",

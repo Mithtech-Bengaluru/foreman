@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.3.0 (2026-12-23): Frappe bench rules, `sites.mjs` for scratch sites, guard asks before `bench update`, client sites and live connector writes. Branch `air/frappe-bench-rules-08a45a`; not merged, pushed or installed.
 - 3.2.0 (2026-12-23): coordinator: units run headless at the route's own setting; failed starts raise nothing; `next` adds a `meanwhile` step; visible sessions log start and end. Installed on the Mac mini; not pushed. Not yet tried on a real program. Later: record whether a unit passes its check the first time, to tune the routes.
 - 3.1.2 (2026-12-23): test script fixes: style changes run the tests that name the file, a site wait ends after 10 minutes, and printed worktree commands take the site lock. Not pushed.
 - 3.1.1 (2026-12-23): tests: levels by how new and how risky the work is (`kit/templates/test-levels.md`, E06); `test-changed.mjs` prints the exact command when it cannot help, uses the repo's own Python or unittest, and takes a free site from the pool; `node kit/foreman.mjs tests` shows where test time goes. Not pushed. Baseline, 14 days to 2026-12-23: 120 h added up, 63 h in runs over 5 minutes, 29% inside the tests. Measure again 2026-12-30; target: half the hours over 5 minutes, and count escaped bugs.
@@ -26,6 +27,7 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-23 (owner): clean-up of a session's own work runs unasked (scratch sites, spares, build output, merged branches, clean worktrees); this replaces the 2026-12-15 line for those. No backup before a migrate of a local test site. One bench, few sites; never wait on the owner for a test user or a local login.
 - 2026-12-23: program units run headless, critical ones too; visible sessions only for work the owner wants to watch or decide. The app lowers a visible session to the coordinator's setting.
 - 2026-12-23: a test pass on the same code counts on every site of the bench; the sites share one bench.
 - 2026-12-23: tests follow novelty and risk (E06): proven and unchanged gets connection tests; money, permissions, data and shared contracts get the module's full suite; slow runs once, when the change is complete; one full gate per push stays.

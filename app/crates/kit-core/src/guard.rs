@@ -235,9 +235,21 @@ impl Guard {
         }
         out
     }
+    // what sites.mjs recorded about a site, or null
+    fn site_record(&self, site: &str) -> Option<&Value> {
+        self.cfg.get("sites").and_then(|s| s.get(site))
+    }
+    fn is_client_site(&self, site: &str) -> bool {
+        self.site_record(site).is_some_and(|r| str_of(r, "kind") == "client")
+    }
+    fn is_scratch_site(&self, site: &str) -> bool {
+        self.site_record(site).is_some_and(|r| js::truthy(r.get("made")) && ["scratch", "spare"].contains(&str_of(r, "kind")))
+            && !self.protected_sites().contains(&site)
+    }
     fn is_dev_site(&self, site: &str) -> bool {
         !site.is_empty()
             && !self.protected_sites().contains(&site)
+            && !self.is_client_site(site)
             && (has_i(str_of(&self.rules, "devSitePattern"), site) || list(&self.cfg, "devSites").contains(&site))
     }
     fn protected_in(&self, text: &str) -> Option<&str> {
@@ -346,6 +358,9 @@ impl Guard {
             }
             if site.contains(['$', '%']) {
                 return Some(deny(format!("write the site name in the command itself; the guard cannot see what {site} holds")));
+            }
+            if self.is_client_site(site) {
+                return Some(ask(format!("{site} holds client data; a migrate needs your yes (rules E28, F22)")));
             }
             if !is_dev {
                 return Some(deny(format!("migrate on non-dev site {site} is blocked (rule F22)")));
@@ -503,6 +518,29 @@ impl Guard {
 
     // local development runs unasked; anything remote, shared, or that deletes stored data still asks
     fn local_dev(&self, kind: &str, s: &str, plain: &str, cwd: &str) -> bool {
+        if kind == "scratch" {
+            let w: Vec<&str> = s
+                .split_whitespace()
+                .flat_map(|x| match x.strip_prefix("--site=") {
+                    Some(v) => vec!["--site", v],
+                    None => vec![x],
+                })
+                .collect();
+            let Some(at) = w.iter().position(|x| ["drop-site", "reinstall", "restore"].contains(x)) else {
+                return false;
+            };
+            if !has(r"(^|[/\\])bench$", w[0]) {
+                return false;
+            }
+            let si = w.iter().position(|x| *x == "--site");
+            let site = if w[at] == "drop-site" { w.get(at + 1) } else { si.and_then(|i| w.get(i + 1)) };
+            if !self.is_scratch_site(site.copied().unwrap_or("")) {
+                return false;
+            }
+            // a restore may bring in real data, so only a prepared database made by sites.mjs runs unasked
+            let src = w.get(at + 1).copied().unwrap_or("");
+            return w[at] != "restore" || (has(r"[/\\]foreman[/\\]dbs[/\\][\w.-]+\.sql(\.gz)?$", src) && !src.contains(".."));
+        }
         match kind {
             "docker" => {
                 if has(r"\bDOCKER_(HOST|CONTEXT)=", plain)
@@ -695,6 +733,10 @@ impl Guard {
             Some(v) if js::truthy(Some(v)) => v.as_str()?.to_string(),
             _ => std::env::current_dir().ok()?.to_string_lossy().into_owned(),
         };
+        // a connector signed in to a Frappe site: these calls can change its data
+        if has(r"^mcp__.+__(create_document|update_document|delete_document|call_method|call_document_method)$", tool) {
+            return Some(ask("this connector call can change a live Frappe site (rule E08)"));
+        }
         if tool == "Bash" {
             return self.bash(&js::first(ti, &["command"]), &cwd);
         }

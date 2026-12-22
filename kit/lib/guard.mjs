@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, readJSON, readText, globToRegex, findUp, git, localConfig, HOME } from './common.mjs';
-import { protectedSites, isDevSite } from './site.mjs';
+import { protectedSites, isDevSite, isClientSite, isScratchSite } from './site.mjs';
 
 const R = readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {});
 const rx = (s) => new RegExp(s, 'i');
@@ -26,6 +26,8 @@ export function decide(input) {
   const ti = input.tool_input || {};
   const cwd = input.cwd || process.cwd();
   const cfg = localConfig();
+  // a connector signed in to a Frappe site: these calls can change its data
+  if (/^mcp__.+__(create_document|update_document|delete_document|call_method|call_document_method)$/.test(tool)) return ask('this connector call can change a live Frappe site (rule E08)');
   if (tool === 'Bash') return bash(String(ti.command || ''), cwd, cfg);
   const file = ti.file_path || ti.notebook_path || ti.path || '';
   if (['Read', 'Grep', 'Glob', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
@@ -214,6 +216,7 @@ function benchSite({ w, dir }, cfg) {
   if (sub === 'migrate') {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
     if (/[$%]/.test(site)) return deny(`write the site name in the command itself; the guard cannot see what ${site} holds`);
+    if (isClientSite(site, cfg)) return ask(`${site} holds client data; a migrate needs your yes (rules E28, F22)`);
     if (!isDev) return deny(`migrate on non-dev site ${site} is blocked (rule F22)`);
     return { decision: 'allow', reason: `Foreman: migrate on dev site ${site}.` };
   }
@@ -270,6 +273,15 @@ function localDev(kind, s, plain, cwd, cfg) {
     const url = (plain.match(/\bDATABASE_URL=(\S+)/) || [])[1] || process.env.DATABASE_URL;
     if (url) return /^\w+:\/\/([^@/]*@)?(localhost|127\.0\.0\.1|\[::1\])([:/]|$)/.test(url);
     return (cfg.localDatabases || []).includes(path.basename(git(cwd, 'rev-parse', '--show-toplevel').out || cwd));
+  }
+  if (kind === 'scratch') {
+    const w = s.split(/\s+/).flatMap((x) => (x.startsWith('--site=') ? ['--site', x.slice(7)] : [x]));
+    const at = w.findIndex((x) => ['drop-site', 'reinstall', 'restore'].includes(x));
+    if (at < 0 || !/(^|[/\\])bench$/.test(w[0])) return false;
+    const site = w[at] === 'drop-site' ? w[at + 1] : w[w.indexOf('--site') + 1];
+    if ((w[at] !== 'drop-site' && !w.includes('--site')) || !isScratchSite(site, cfg)) return false;
+    // a restore may bring in real data, so only a prepared database made by sites.mjs runs unasked
+    return w[at] !== 'restore' || (/[/\\]foreman[/\\]dbs[/\\][\w.-]+\.sql(\.gz)?$/.test(w[at + 1] || '') && !w[at + 1].includes('..'));
   }
   return false;
 }

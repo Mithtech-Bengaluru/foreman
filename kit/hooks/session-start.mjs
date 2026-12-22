@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, kitVersion } from '../lib/common.mjs';
+import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, kitVersion, findUp } from '../lib/common.mjs';
 import { line as agentsLine } from '../lib/agents.mjs';
 import { protectedSites } from '../lib/site.mjs';
 
@@ -47,6 +47,10 @@ if (cloneV && cloneV !== kitVersion()) safety.push(`kit: hooks are v${kitVersion
 if (/^frappe/.test(stack)) {
   const prot = protectedSites(cfg0);
   if (prot.length) safety.push(`protected sites (real data, never touch): ${prot.join(', ')}`);
+  const apps = findUp(top, 'sites/apps.txt'), bench = apps && path.dirname(path.dirname(apps));
+  const at = Number(bench ? git(path.join(bench, 'apps', 'frappe'), 'log', '-1', '--format=%ct').out : 0);
+  const days = at ? Math.floor((Date.now() / 1000 - at) / 86400) : 0;
+  if (days > 35) safety.push(`bench: the installed Frappe release is ${days} days old; the monthly update is due. Offer it (rule F29, pattern bench-update).`);
 }
 
 // a settings file that does not parse is ignored by Claude Code, deny rules included

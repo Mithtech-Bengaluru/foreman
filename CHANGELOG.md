@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0
+- Frappe bench: one bench, few sites. A task that changes the schema or runs beside another gets its own scratch site, made and deleted by the new `kit/scripts/sites.mjs` without asking (F26, P04, E28, E32, E35). It renames a ready spare, else loads a prepared database, else installs in full.
+- Guard (Node and Rust): a recorded scratch site is dropped or reinstalled unasked. It asks before `bench update`, before writes to a site recorded as `client`, and before connector write calls to a live site.
+- Monthly update rule F29 with `kit/patterns/bench-update.md`; the session start says when the installed Frappe release is over 35 days old.
+- No backup before a migrate of a local dev, test or scratch site. A delete of a merged branch or clean worktree needs no yes (E07).
+- Lessons: FG38 merged into FG01; FG17, FG37, FG57 and FG64 no longer conflict with E10 and P06.
+
 ## 3.2.0
 - Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).
 - `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.

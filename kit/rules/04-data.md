@@ -10,7 +10,7 @@ Deploy without asking only when the project's SSH key is in its folder and `gate
 - check: guard (deploy gate; ask)
 
 ## E28
-Back up before you migrate anything but a local development database. Never touch a protected site (real data). Never copy, drop or restore a database without asking.
+Back up before you migrate real data; local dev, test and scratch databases need none. Never touch a protected site. Never copy, drop or restore a database unasked, except those `sites.mjs` made.
 - title: Back up first and leave protected sites alone
 - why: A migration without a backup, or a test run on real books, cannot be undone.
 - check: guard (protected sites, dev sites only, drop/restore ask)
@@ -22,6 +22,6 @@ Take secrets from environment variables; keep them out of git, images, logs and 
 - check: guard; settings deny
 
 ## E35
-Test logins and local passwords are 123qwe456; never on production or real data.
+Test logins and local passwords are 123qwe456; never on production or real data. Create local users and log in yourself.
 - title: Use one password for local tests only
 - why: The owner signs in to test sites by hand, often on a phone; one known value removes the need to ask.

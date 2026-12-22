@@ -30,7 +30,7 @@
 
 ## Hard rules
 - Never bypass a hook or the guard.
-- Never delete data, rows or folders. Report what should be deleted.
+- Never delete data, rows or folders, except the scratch sites and build output you made. Report the rest.
 - Do not revert files or remove worktrees in probes. Use a fresh scratch folder and list leftovers.
 - Follow the stack rules for probes (Frappe: rule F28).
 - Work only in your own worktree (first on the Python path for its tests). Use a temp folder named after the unit and free ports per run. Timing tests wait for a calm machine.

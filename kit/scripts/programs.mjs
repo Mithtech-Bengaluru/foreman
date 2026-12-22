@@ -38,7 +38,7 @@ if (cmd === 'list' || !cmd) {
   if (clash && !rest.includes('--shared-repo')) die(`repo ${repo} already belongs to live program ${clash[0]}; pass --shared-repo only when the two programs own disjoint files`);
   const site = val('--site');
   const siteClash = site && active(r).find(([s, p]) => s !== arg && p.site === site);
-  if (siteClash) die(`test site ${site} already belongs to live program ${siteClash[0]}; give each program its own site (P04)`);
+  if (siteClash) die(`test site ${site} already belongs to live program ${siteClash[0]}; give this program a scratch site of its own (F26)`);
   r.programs[arg] = { ...r.programs[arg], repo, site: site || r.programs[arg]?.site || null, coordinator: val('--coordinator') || r.programs[arg]?.coordinator || null, status: 'live', since: r.programs[arg]?.since || today() };
   if (site) r.resources[`site:${site}`] = arg;
   save(r); console.log(`registered ${arg} (${repo})`);

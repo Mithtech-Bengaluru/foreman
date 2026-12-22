@@ -7,7 +7,13 @@ import { KIT, git, exists, readJSON, localConfig, findUp } from './common.mjs';
 const R = readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {});
 // protected sites: real data; no command may touch them
 export const protectedSites = (cfg = localConfig()) => [...new Set([...(R.protectedSites || []), ...(cfg.protectedSites || [])])];
-export const isDevSite = (site, cfg = localConfig()) => !!site && !protectedSites(cfg).includes(site) && (new RegExp(R.devSitePattern, 'i').test(site) || (cfg.devSites || []).includes(site));
+// what sites.mjs recorded about a site, or null
+export const siteRecord = (site, cfg = localConfig()) => (site && cfg.sites && Object.hasOwn(cfg.sites, site) ? cfg.sites[site] : null);
+// a copy of client data: never a dev site, and every write asks
+export const isClientSite = (site, cfg = localConfig()) => siteRecord(site, cfg)?.kind === 'client';
+// a site sites.mjs made for one task: it may be dropped, reinstalled or restored from a prepared database unasked
+export const isScratchSite = (site, cfg = localConfig()) => { const r = siteRecord(site, cfg); return !!r?.made && ['scratch', 'spare'].includes(r.kind) && !protectedSites(cfg).includes(site); };
+export const isDevSite = (site, cfg = localConfig()) => !!site && !protectedSites(cfg).includes(site) && !isClientSite(site, cfg) && (new RegExp(R.devSitePattern, 'i').test(site) || (cfg.devSites || []).includes(site));
 
 // the app of a repo: the folder that holds hooks.py, or null
 export const appOf = (top) => git(top, 'ls-files', '--', ':(glob)*/hooks.py').out.split('\n')[0].split('/')[0] || null;
