@@ -352,7 +352,7 @@ const V = {
     wait(box, get('insights'), (i) => {
       const g = el('div', 'halves');
       g.append(card('Time by kind of run', el('p', 'sub', `Last ${i.days} days. Runs in the background are not counted.`), bars(i.runs, (x) => `${x.kind} (${num(x.n)})`, (x) => x.min, (x) => hours(x.min))),
-        card('Waiting for you', line(`${num(i.questions.n)} questions, ${num(i.questions.hours)} hours`, `Half were answered within ${i.questions.median} minutes. ${i.questions.long} waited over 10 minutes. Nights count too.`)),
+        card('Waiting for you', line(`${num(i.questions.n)} questions, ${num(i.questions.hours)} hours`, `Half were answered within ${i.questions.median} minutes. ${i.questions.long} waited over 10 minutes. Nights count too.`), ...i.questions.kinds.map((k) => line(({ ask: 'Yours to decide', merge: 'Merges', look: 'Looks', small: 'Small limits', other: 'Other choices' })[k.kind], ['merge', 'look', 'small'].includes(k.kind) ? 'An approval or rule may already cover these.' : '', el('span', 'tag', `${num(k.n)}, ${num(k.hours)} h`)))),
         card('Tokens written per day', bars(i.tokens.days, (x) => x.name, (x) => x.out, (x) => num(x.out))),
         card('Tokens by project', el('p', 'sub', 'The ten busiest, by tokens written.'), bars(i.tokens.projects, (x) => x.name, (x) => x.out, (x) => num(x.out))),
         card('What the guard stopped', ...(i.blocks.length ? i.blocks.slice(0, 12).map((b) => line(b.why, `${b.projects} project(s)`, el('span', 'tag', `${num(b.n)} times`))) : [el('p', 'sub', 'Nothing.')])));

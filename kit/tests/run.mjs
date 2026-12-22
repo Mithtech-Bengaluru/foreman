@@ -14,6 +14,7 @@ import { gitTests } from './git.mjs';
 import { checksAuditTests } from './checks-audit.mjs';
 import { consolidateAuditTests } from './consolidate-audit.mjs';
 import { nextTests } from './next.mjs';
+import { planningTests } from './planning.mjs';
 import { testingTests } from './testing.mjs';
 import { guardAuditTests } from './guard-audit.mjs';
 import { stampGate } from '../lib/git.mjs';
@@ -575,6 +576,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await checksAuditTests(t, tmp, env);
   await consolidateAuditTests(t, tmp, env);
   await nextTests(t, tmp, env);
+  await planningTests(t, tmp, env);
   await testingTests({ t, tmp, env });
   guardAuditTests(t, tmp, hook);
 }
@@ -888,7 +890,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const all = await post({ gate: 'ALL', decision: 'Approved' }), again = await post({ gate: 'ALL', decision: 'Approved' });
   const rows = fs.readFileSync(path.join(rv, 'docs/programs/p/approvals.md'), 'utf8').match(/Approved/g)?.length;
   srv.kill();
-  t('review: one approval covers every written pack, and only then', order.status === 400 && early.status === 400 && all.status === 200 && again.status === 400 && rows === 6, JSON.stringify([order.status, early.status, all.status, again.status, rows]));
+  t('review: one approval covers every pack that exists; a pack written later needs its own', order.status === 400 && early.status === 200 && all.status === 200 && again.status === 400 && rows === 6, JSON.stringify([order.status, early.status, all.status, again.status, rows]));
 }
 
 // developer tools: every tool has a way to install on macOS and Windows, with a pinned version where the kit picks it

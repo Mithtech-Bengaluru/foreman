@@ -1,10 +1,11 @@
 # Foreman: status
 
 ## Now
+- 3.3.0 (2026-12-23): fewer questions and shorter plans: E04, E07, U01, P09 and E37 changed, `ask-hint` hook, question kinds in `insights`, one `plan.md` per program. Not pushed or installed. Baseline, 14 days to 2026-12-23: 407 prompts, 63.5 h; 20 merge or look questions by the kit's own count (`insights`); about 13 of 60 sampled prompts avoidable. Measure 14 days after install: 10 or fewer merge and look questions, 5 or fewer of 60, no push, delete or production change without a yes. Then decide on a hook that stops a covered question.
 - 3.2.0 (2026-12-23): coordinator: units run headless at the route's own setting; failed starts raise nothing; `next` adds a `meanwhile` step; visible sessions log start and end. Installed on the Mac mini; not pushed. Not yet tried on a real program. Later: record whether a unit passes its check the first time, to tune the routes.
 - 3.1.2 (2026-12-23): test script fixes: style changes run the tests that name the file, a site wait ends after 10 minutes, and printed worktree commands take the site lock. Not pushed.
 - 3.1.1 (2026-12-23): tests: levels by how new and how risky the work is (`kit/templates/test-levels.md`, E06); `test-changed.mjs` prints the exact command when it cannot help, uses the repo's own Python or unittest, and takes a free site from the pool; `node kit/foreman.mjs tests` shows where test time goes. Not pushed. Baseline, 14 days to 2026-12-23: 120 h added up, 63 h in runs over 5 minutes, 29% inside the tests. Measure again 2026-12-30; target: half the hours over 5 minutes, and count escaped bugs.
-- 3.1.0 (2026-12-22): coordinator fix: `programs.mjs next <slug>` names the next step, the orchestrate skill has one event table, `worker.mjs --answer` closes questions. Installed on the Mac mini; not pushed. On hold until the owner starts them, one at a time: planning gates, question rules.
+- 3.1.0 (2026-12-22): coordinator fix: `programs.mjs next <slug>` names the next step, the orchestrate skill has one event table, `worker.mjs --answer` closes questions. Installed on the Mac mini; not pushed.
 - 3.0.13 (2026-12-22): session rules: orchestrate text matches the warn-only route guard and says the program approval is the ask; Sonnet and Opus ids 5.6. Not pushed or installed.
 - 3.0.11 (2026-12-20): the self-updater is removed.
 - 3.0.10 (2026-12-20): Foreman Read view (`kit/lib/sets.mjs`, wireframe `docs/programs/foreman/wireframe-sets.html`); rules-audit pass 2 merged from five sessions, notes in `docs/programs/rules-audit/pass2/`. Installed on the Mac mini; not pushed. Other computers need a pull and `install.mjs --update`. To check: that Claude receives the `ui-hint` line in a live session (the command line was at its weekly limit).
@@ -26,6 +27,7 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-23: a local merge inside an approved plan, a swap to TonalDepth parts and choices that are easy to undo need no question. Push, publish, production, money, permissions, data, unmerged work, dependencies and scope always do. One plan file per program; new checks only report.
 - 2026-12-23: program units run headless, critical ones too; visible sessions only for work the owner wants to watch or decide. The app lowers a visible session to the coordinator's setting.
 - 2026-12-23: a test pass on the same code counts on every site of the bench; the sites share one bench.
 - 2026-12-23: tests follow novelty and risk (E06): proven and unchanged gets connection tests; money, permissions, data and shared contracts get the module's full suite; slow runs once, when the change is complete; one full gate per push stays.

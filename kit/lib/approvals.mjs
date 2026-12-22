@@ -1,11 +1,14 @@
-// One program's gate approvals (G1 pack, G2 wireframe, G3 plan per module): read, decide, and the review page.
+// One program's approvals: read, decide, and the review page. The items are plan.md (from templates/plan.md) and the packs
+// that exist per module (G1 note, G2 wireframe, G3 plan). A pack that nobody wrote blocks only when plan.md lists it.
 // File format: docs/programs/<slug>/approvals.md and .claude/tasks/<slug>/questions.md. review.mjs and Foreman both use it.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { KIT, readText, exists, git } from './common.mjs';
+import { MARK, listed, planNotes } from './plan.mjs';
 
 export const GATES = [['G1', 'G1.md'], ['G2', 'G2.html'], ['G3', 'G3.md']];
+export const PLAN = ['PLAN', 'program']; // the gate and module of plan.md in approvals.md
 const sha = (f) => crypto.createHash('sha1').update(readText(f)).digest('hex').slice(0, 8);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -18,11 +21,18 @@ export function program(root, slug) {
   const questionsFile = path.join(root, '.claude', 'tasks', slug, 'questions.md');
 
   const modules = () => (exists(path.join(prog, 'modules')) ? fs.readdirSync(path.join(prog, 'modules')).filter((m) => fs.statSync(path.join(prog, 'modules', m)).isDirectory()).sort() : []);
+  const planFile = path.join(prog, 'plan.md');
+  const hasPlan = () => MARK.test(readText(planFile));
+  const fileOf = (g, m) => (g === PLAN[0] ? (m === PLAN[1] && hasPlan() ? planFile : null) : modules().includes(m) && GATES.some(([x]) => x === g) ? path.join(prog, 'modules', m, GATES.find(([x]) => x === g)[1]) : null);
+  /** Every item to approve that exists: [gate, module]. */
+  const items = () => [...(hasPlan() ? [PLAN] : []), ...modules().flatMap((m) => GATES.filter(([, f]) => exists(path.join(prog, 'modules', m, f))).map(([g]) => [g, m]))];
+  // the packs of this module that exist and come before this one
+  const before = (g, m) => GATES.slice(0, GATES.findIndex(([x]) => x === g)).filter(([, f]) => exists(path.join(prog, 'modules', m, f))).map(([x]) => x);
   function decisions() {
     const out = {};
     for (const l of readText(approvalsFile).split('\n')) {
       const c = l.split('|').map((s) => s.trim());
-      if (c.length >= 7 && /^G\d$/.test(c[1])) out[`${c[1]}/${c[2]}`] = { decision: c[4], date: c[5], item: c[3] };
+      if (c.length >= 7 && /^(G\d|PLAN)$/.test(c[1])) out[`${c[1]}/${c[2]}`] = { decision: c[4], date: c[5], item: c[3] };
     }
     return out;
   }
@@ -46,26 +56,30 @@ export function program(root, slug) {
   function page(post = { url: '/api/decide', header: ['x-review', '1'] }) {
     const d = decisions();
     let body = `<h1>Review: ${esc(slug)}</h1><p class="muted">Read the packs, then approve everything at the bottom, or gate by gate. Decisions go to approvals.md; comments to questions.md. No tokens are used.</p>`;
-    for (const m of modules()) {
-      body += `<section><h2>Module: ${esc(m)}</h2>`;
-      GATES.forEach(([g, file], i) => {
-        const f = path.join(prog, 'modules', m, file);
-        if (!exists(f)) { body += `<div class="item missing"><h3>${g}</h3><p class="muted">${file} not written yet.</p></div>`; return; }
-        const dec = d[`${g}/${m}`];
-        const prev = i === 0 || d[`${GATES[i - 1][0]}/${m}`]?.decision === 'Approved';
-        const changed = dec && dec.item && !dec.item.includes(sha(f));
-        const state = dec ? `${dec.decision} ${dec.date}${changed ? ' — file changed since then' : ''}` : 'pending';
-        const content = file.endsWith('.html') ? `<iframe src="${esc(post.file ? post.file(m) : `/file/${encodeURIComponent(m)}/${file}`)}" sandbox=""></iframe>` : `<div class="md">${md(readText(f))}</div>`;
-        body += `<div class="item"><h3>${g} <span class="state ${dec?.decision === 'Approved' && !changed ? 'ok' : ''}">${esc(state)}</span></h3>${content}
+    const notes = planNotes(prog);
+    if (notes.length) body += `<div class="item"><h3>Worth a look</h3>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</div>`;
+    const item = (g, m, f, prev, content) => {
+      const dec = d[`${g}/${m}`], changed = dec && dec.item && !dec.item.includes(sha(f));
+      const state = dec ? `${dec.decision} ${dec.date}${changed ? ' — file changed since then' : ''}` : 'pending';
+      return `<div class="item"><h3>${g === PLAN[0] ? 'Plan' : g} <span class="state ${dec?.decision === 'Approved' && !changed ? 'ok' : ''}">${esc(state)}</span></h3>${content}
           <form data-gate="${g}" data-module="${esc(m)}"><textarea name="text" placeholder="Comment (optional for approve)"></textarea>
           <button name="d" value="Approved" ${prev ? '' : 'disabled title="Approve the previous gate first"'}>Approve</button>
           <button name="d" value="Comment">Comment</button></form></div>`;
-      });
+    };
+    if (hasPlan()) body += item(...PLAN, planFile, true, `<div class="md">${md(readText(planFile).replace(/<!--[\s\S]*?-->/g, ''))}</div>`);
+    for (const m of modules()) {
+      body += `<section><h2>Module: ${esc(m)}</h2>`;
+      for (const [g, file] of GATES) {
+        const f = path.join(prog, 'modules', m, file);
+        if (!exists(f)) { const due = listed(readText(planFile)).includes(`${m}/${file}`) && hasPlan(); body += `<div class="item missing"><h3>${g}</h3><p class="muted">${due ? `${file} is listed in the plan and not written yet.` : `No ${file}.`}</p></div>`; continue; }
+        const content = file.endsWith('.html') ? `<iframe src="${esc(post.file ? post.file(m) : `/file/${encodeURIComponent(m)}/${file}`)}" sandbox=""></iframe>` : `<div class="md">${md(readText(f))}</div>`;
+        body += item(g, m, f, before(g, m).every((x) => d[`${x}/${m}`]?.decision === 'Approved'), content);
+      }
       body += '</section>';
     }
-    if (!modules().length) body += '<p>No modules yet (expected docs/programs/&lt;slug&gt;/modules/&lt;module&gt;/G1.md).</p>';
+    if (!items().length) body += '<p>Nothing to approve yet (expected docs/programs/&lt;slug&gt;/plan.md from the kit template, or a pack in modules/&lt;module&gt;/).</p>';
     const open = pending();
-    if (modules().length) body += open.missing.length ? `<p class="muted">Approve everything is available when every module has its packs. Missing: ${esc(open.missing.join(', '))}.</p>`
+    if (items().length || open.missing.length) body += open.missing.length ? `<p class="muted">Approve everything is available when every file the plan lists is written. Missing: ${esc(open.missing.join(', '))}.</p>`
       : open.list.length ? `<form data-gate="ALL" data-module="*"><textarea name="text" placeholder="Comment (optional)"></textarea><button name="d" value="Approved">Approve everything (${open.list.length})</button></form>` : '<p class="state ok">Everything is approved.</p>';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gate review</title>
   <style>:root{--bg:#fafafa;--fg:#1d1d1d;--muted:#666;--line:#ccc;--card:#fff;--ok:#1a7f37}
@@ -83,15 +97,16 @@ export function program(root, slug) {
   if(!r.ok)alert(await r.text());location.reload()}))</script></body></html>`;
   }
 
-  // packs that still need approval (new, or changed since), and packs not written yet
+  // `list`: items that need approval (new, or changed since). `missing`: packs the plan lists, packs that were approved and
+  // are gone, or a module with no pack at all. `absent`: packs a module does not have; that is fine when it needs none, so it is only shown.
   function pending() {
-    const d = decisions(), list = [], missing = [];
-    for (const m of modules()) for (const [g, file] of GATES) {
-      const f = path.join(prog, 'modules', m, file), dec = d[`${g}/${m}`];
-      if (!exists(f)) missing.push(`${m}/${file}`);
-      else if (dec?.decision !== 'Approved' || !dec.item.includes(sha(f))) list.push([g, m]);
-    }
-    return { list, missing };
+    const d = decisions(), list = items().filter(([g, m]) => { const dec = d[`${g}/${m}`]; return dec?.decision !== 'Approved' || !dec.item.includes(sha(fileOf(g, m))); });
+    const there = (x) => exists(path.join(prog, 'modules', ...x.split('/')));
+    const gone = Object.keys(d).filter((k) => d[k].decision === 'Approved').map((k) => k.split('/')).filter(([g, m]) => modules().includes(m) && GATES.some(([x]) => x === g)).map(([g, m]) => `${m}/${GATES.find(([x]) => x === g)[1]}`);
+    const due = [...new Set([...(hasPlan() ? listed(readText(planFile)) : []), ...gone])].filter((x) => !there(x));
+    const none = modules().flatMap((m) => GATES.map(([, f]) => `${m}/${f}`).filter((x) => !there(x) && !due.includes(x)));
+    const empty = hasPlan() ? [] : modules().filter((m) => GATES.every(([, f]) => !there(`${m}/${f}`)) && !due.some((x) => x.startsWith(`${m}/`)));
+    return { list, missing: [...due, ...empty.map((m) => `${m}/G1.md`)], absent: none.filter((x) => !empty.includes(x.split('/')[0])) };
   }
 
   function decide({ gate, module, decision, text }) {
@@ -101,17 +116,16 @@ export function program(root, slug) {
       p.list.forEach(([g, m], i) => decide({ gate: g, module: m, decision, text: i ? '' : text }));
       return;
     }
-    const gi = GATES.findIndex(([g]) => g === gate);
-    if (gi < 0 || !modules().includes(module) || !['Approved', 'Comment'].includes(decision)) throw new Error('bad request');
-    const f = path.join(prog, 'modules', module, GATES[gi][1]);
-    if (!exists(f)) throw new Error(`${GATES[gi][1]} does not exist`);
-    const d = decisions();
-    if (decision === 'Approved' && gi > 0 && d[`${GATES[gi - 1][0]}/${module}`]?.decision !== 'Approved') throw new Error(`approve ${GATES[gi - 1][0]} for ${module} first`);
+    const f = fileOf(gate, module), name = f && path.basename(f);
+    if (!f || !['Approved', 'Comment'].includes(decision)) throw new Error('bad request');
+    if (!exists(f)) throw new Error(`${name} does not exist`);
+    const d = decisions(), first = gate === PLAN[0] ? null : before(gate, module).find((g) => d[`${g}/${module}`]?.decision !== 'Approved');
+    if (decision === 'Approved' && first) throw new Error(`approve ${first} for ${module} first`);
     const hash = git(root, 'rev-parse', '--short', 'HEAD').out || 'uncommitted';
     if (!exists(approvalsFile)) fs.writeFileSync(approvalsFile, readText(path.join(KIT, 'templates', 'approvals.md')).replace('{{slug}}', slug));
     const date = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const clean = String(text || '').replace(/[\r\n|]+/g, ' ').slice(0, 500);
-    if (decision === 'Approved') fs.appendFileSync(approvalsFile, `| ${gate} | ${module} | ${GATES[gi][1]}@${sha(f)} | Approved | ${date} | ${hash} |\n`);
+    if (decision === 'Approved') fs.appendFileSync(approvalsFile, `| ${gate} | ${module} | ${name}@${sha(f)} | Approved | ${date} | ${hash} |\n`);
     if (clean) {
       fs.mkdirSync(path.dirname(questionsFile), { recursive: true });
       fs.appendFileSync(questionsFile, `- [review][${gate}][${module}] ${clean} (${date})\n`);
@@ -119,5 +133,5 @@ export function program(root, slug) {
   }
 
   const file = (m) => { const f = path.join(prog, 'modules', m, 'G2.html'); return modules().includes(m) && exists(f) ? readText(f) : null; };
-  return { prog, modules, decisions, pending, decide, page, file };
+  return { prog, modules, items, notes: () => planNotes(prog), decisions, pending, decide, page, file };
 }

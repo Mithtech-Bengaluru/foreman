@@ -4,7 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CLAUDE_DIR, KIT, readJSON, writeJSON, readText, exists, git, localConfig } from './common.mjs';
-import { program } from './approvals.mjs';
+import { program, GATES, PLAN } from './approvals.mjs';
+import { MARK } from './plan.mjs';
 import { units, parseBrief, runLog, openQuestions, tasksDir } from './brief.mjs';
 import { escalate, loadRouting } from './route.mjs';
 import { peek } from './health.mjs';
@@ -22,11 +23,10 @@ export function pending(r = load()) {
     const prog = path.join(p.repo, 'docs', 'programs', slug);
     const approved = new Set(readText(path.join(prog, 'approvals.md')).split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((c) => c.length >= 7 && /approved/i.test(c[4])).map((c) => `${c[1]}/${c[2]}`));
     const mods = exists(path.join(prog, 'modules')) ? fs.readdirSync(path.join(prog, 'modules')).filter((m) => fs.statSync(path.join(prog, 'modules', m)).isDirectory()) : [];
-    const waiting = [];
-    for (const m of mods) for (const [g, f] of [['G1', 'G1.md'], ['G2', 'G2.html'], ['G3', 'G3.md']]) {
+    const waiting = MARK.test(readText(path.join(prog, 'plan.md'))) && !approved.has(PLAN.join('/')) ? [PLAN.join('/')] : [];
+    for (const m of mods) for (const [g, f] of GATES) {
       if (approved.has(`${g}/${m}`)) continue;
-      if (exists(path.join(prog, 'modules', m, f))) waiting.push(`${g}/${m}`);
-      break;
+      if (exists(path.join(prog, 'modules', m, f))) { waiting.push(`${g}/${m}`); break; }
     }
     const questions = openQuestions(p.repo, slug).length;
     return { slug, repo: p.repo, waiting, questions };
@@ -86,14 +86,15 @@ export function nextAction(slug, { repo = null, cfg = localConfig(), reg = load(
 
   // the plan and its approval
   const prog = program(root, slug), open = prog.pending(), decided = prog.decisions(), review = at(root, node('review.mjs', slug));
-  if (!prog.modules().length) return lost('the plan files', `missing: ${docs}/modules/ (an older or unfinished layout), so the approval cannot be read; use the program's own notes`);
+  if (!prog.items().length && !open.missing.length) return lost('the plan files', `missing: ${docs}/modules/ (an older or unfinished layout), or ${docs}/plan.md from the kit template, so the approval cannot be read; use the program's own notes`);
   const names = open.list.map(([g, m]) => `${g}/${m}`), changed = names.filter((k) => decided[k]?.decision === 'Approved'), first = names.filter((k) => !changed.includes(k));
   const list = units(root, slug), talk = openQuestions(root, slug);
   // only a line that names a unit is that unit's question; people also keep notes in this file
   const lines = talk.filter((x) => !list.includes(x.unit)).length, other = lines ? `${lines} open line(s) in questions.md name no unit: read them` : null;
+  const extra = [open.absent.length && `not written, fine if not needed: ${open.absent.join(', ')}`, ...prog.notes()].filter(Boolean).join('; ');
   const seen = [first.length && `waiting for approval: ${first.join(', ')}`, changed.length && `changed after approval: ${changed.join(', ')}`, other].filter(Boolean);
   if (open.missing.length) return say('finish the plan, then ask for one approval', [`not written: ${open.missing.join(', ')}`, ...seen].join('; '), names.length ? `${review}   (to review what is written)` : null);
-  if (names.length) return say('send one notification, then wait for the approval', seen.join('; '), review, 'user approves');
+  if (names.length) return say('send one notification, then wait for the approval', seen.join('; '), review, 'user approves', { note: extra });
 
   // the units
   if (!list.length) return lost('the briefs', `the plan is approved, but missing: ${docs}/briefs/<unit>.md`);

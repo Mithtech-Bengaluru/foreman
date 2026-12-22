@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.3.0
+- Questions (owner): a local merge inside an approved plan needs no new yes (E07, P09); a push, publish, remote merge and delete of unmerged work still do. A swap to TonalDepth parts needs no approval per screen (U01). Choices that are easy to undo are made, and listed at the end as "Decided for you" (E04). Open questions go together in one prompt (E37).
+- New hook `ask-hint.mjs` (report only, Node only): when a question looked covered, the session reads one line about it. Claude Code delivers that line with the answer, so it helps the next question. It stores nothing.
+- `insights` counts questions by kind, from the transcripts and without their text. Foreman shows the kinds on the numbers page.
+- Planning (owner): one `plan.md` per program (`kit/templates/plan.md`), with a requirement table that has a reuse column. A wireframe only for new or changed screens; an architecture note only for new data or a shared contract. The mini pack uses the same table; a brief has one marked block for the features to use.
+- The review page and `programs.mjs next` approve what exists. A missing pack blocks only when the plan lists it, or when it was approved and is gone. Long files and empty reuse marks are only reported. Programs without the new plan keep their G1, G2 and G3 files and approvals.
+
 ## 3.2.0
 - Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).
 - `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.

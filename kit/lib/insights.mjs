@@ -5,6 +5,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { CLAUDE_DIR } from './common.mjs';
 import { escaped } from './runs.mjs';
+import { kindsOf } from './questions.mjs';
 
 const KINDS = [
   ['Kit gate', /\bnode\b.*\bgate\.mjs\b(?!.*--(status|init|escaped))|\bgit ship\b/], ['Changed tests', /\bnode\b.*\btest-changed\.mjs\b/],
@@ -50,7 +51,7 @@ async function scanFile(file, since, acc) {
         if (seen.has(x.id)) continue;
         seen.add(x.id);
         if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(x.name)) edited = true;
-        open.set(x.id, { name: x.name, cmd: x.name === 'Bash' ? String(x.input?.command || '') : '', t });
+        open.set(x.id, { name: x.name, cmd: x.name === 'Bash' ? String(x.input?.command || '') : '', asks: x.name === 'AskUserQuestion' ? kindsOf(x.input) : null, t });
       } else if (x.type === 'tool_result') {
         const u = open.get(x.tool_use_id); open.delete(x.tool_use_id);
         if (!u || t < since) continue;
@@ -58,7 +59,7 @@ async function scanFile(file, since, acc) {
         const mins = Math.max(0, (t - u.t) / 60000);
         const why = /hook error/.test(text) && (text.match(/(?:Mithtech kit|Foreman): ([^\n]{5,160})/) || [])[1];
         if (why) { const k = why.replace(/ If this block is wrong.*/, '').replace(/(site|of|file) [\w./-]*[./][\w./-]*/g, '$1 …').replace(/^[\w./-]*[./][\w./-]* is/, '… is').trim(); const b = (acc.blocks[k] ||= { n: 0, projects: new Set() }); b.n++; b.projects.add(project); continue; }
-        if (u.name === 'AskUserQuestion') { acc.questions.n++; acc.questions.mins.push(mins); if (mins > 10) acc.questions.long++; continue; }
+        if (u.name === 'AskUserQuestion') { acc.questions.n++; acc.questions.mins.push(mins); if (mins > 10) acc.questions.long++; for (const k of u.asks) { const b = (acc.questions.kinds[k] ||= { n: 0, min: 0 }); b.n++; b.min += mins / u.asks.length; } continue; }
         const h = u.cmd && hit(u.cmd), kind = h?.kind; if (!kind || mins > 180) continue;
         const r = (acc.runs[kind] ||= { n: 0, min: 0, long: 0, longMin: 0, repeats: 0, repeatMin: 0, failed: 0, ...(TESTS.has(kind) ? { full: 0, fullMin: 0, timedMin: 0, insideMin: 0 } : {}) });
         r.n++; r.min += mins; if (mins > 5) { r.long++; r.longMin += mins; } if (x.is_error) r.failed++;
@@ -72,7 +73,7 @@ async function scanFile(file, since, acc) {
 const median = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
 
 export async function insights(days = 14) {
-  const since = Date.now() - days * 864e5, acc = { blocks: {}, runs: {}, questions: { n: 0, mins: [], long: 0 }, tokens: { days: {}, projects: {} }, sessions: new Set() };
+  const since = Date.now() - days * 864e5, acc = { blocks: {}, runs: {}, questions: { n: 0, mins: [], long: 0, kinds: {} }, tokens: { days: {}, projects: {} }, sessions: new Set() };
   seen.clear();
   const root = path.join(CLAUDE_DIR, 'projects'), files = [];
   const walk = (d, depth) => { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of l) { const p = path.join(d, e.name); if (e.isDirectory()) { if (depth < 4) walk(p, depth + 1); } else if (e.name.endsWith('.jsonl') && fs.statSync(p).mtimeMs > since) files.push(p); } };
@@ -85,7 +86,8 @@ export async function insights(days = 14) {
     runs: Object.entries(acc.runs).map(([kind, r]) => ({ kind, ...r, min: round(r.min), longMin: round(r.longMin), repeatMin: round(r.repeatMin), avg: round(r.min / r.n), ...(r.full === undefined ? {} : { fullMin: round(r.fullMin), timedMin: round(r.timedMin), insideMin: round(r.insideMin) }) })).sort((a, b) => b.min - a.min),
     escaped: escaped(days),
     tokens: { days: tok(acc.tokens.days).sort((a, b) => (a.name < b.name ? -1 : 1)), projects: tok(acc.tokens.projects).sort((a, b) => b.out - a.out).slice(0, 10) },
-    questions: { n: acc.questions.n, long: acc.questions.long, median: round(median(acc.questions.mins)), hours: round(acc.questions.mins.reduce((a, b) => a + b, 0) / 60) } };
+    questions: { n: acc.questions.n, long: acc.questions.long, median: round(median(acc.questions.mins)), hours: round(acc.questions.mins.reduce((a, b) => a + b, 0) / 60),
+      kinds: Object.entries(acc.questions.kinds).map(([kind, b]) => ({ kind, n: b.n, hours: round(b.min / 60) })).sort((a, b) => b.n - a.n) } };
 }
 
 // The test numbers as a few lines: `node kit/foreman.mjs tests [days]`

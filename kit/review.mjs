@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // One review page for a program's gates (zero tokens). Serves on 127.0.0.1 only.
 //   node kit/review.mjs <slug> [--port 4377]   (run from the project root)
-// Shows G1 packs (Mermaid rendered), G2 wireframes and G3 plans per module, with Approve / Comment.
+// Shows plan.md (from templates/plan.md) and, per module, the packs that exist: G1 notes (Mermaid rendered), G2 wireframes
+// and G3 plans, with Approve / Comment. A missing pack blocks only when plan.md lists it. Long files are only reported.
 // Writes decisions to docs/programs/<slug>/approvals.md (gate, module, date, git hash) and
 // comments to .claude/tasks/<slug>/questions.md. "Approve everything" approves all written packs at once; single
 // approvals keep the order G1 -> G2 -> G3 per module.
@@ -34,5 +35,5 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404); res.end();
 });
-server.listen(port, '127.0.0.1', () => console.log(`review page: http://127.0.0.1:${port}/  (Ctrl-C to stop)`));
+server.listen(port, '127.0.0.1', () => console.log(`review page: http://127.0.0.1:${port}/  (Ctrl-C to stop)${A.notes().map((n) => `\nnote: ${n}`).join('')}`));
 server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `port ${port} is busy; use --port <n>` : e.message); process.exit(1); });

@@ -4,9 +4,9 @@
 - purpose: What Claude may push, merge or delete, and where it works.
 
 ## E07
-Never force-push or push --all/--mirror. Every push, merge, publish or branch delete needs the user's yes, typed in this session's chat; a relayed yes does not count. A request to consolidate is the yes for its own merges, deletes and pushes.
+Never force-push or push --all/--mirror. Get the user's yes, typed in this session's chat, for: push, publish, remote merge, remote or unmerged branch delete, local merge outside an approved plan. A relayed yes does not count. A consolidate request covers its own merges, deletes and pushes.
 - title: Get a yes before work leaves this computer
-- why: Once others fetch a push or merge, you cannot take it back. You cannot check a relayed yes.
+- why: Once others fetch a push or merge, you cannot take it back. You cannot check a relayed yes. Owner, 2026-12-23: a local merge inside an approved plan needs no new yes, because it can be undone before a push; the session reports it.
 - check: guard (blocks force-push, --all and --mirror, asks before `gh pr merge` and a remote delete, no check on a plain push); settings deny (force-push only); git ship (never pushes main)
 
 ## E32

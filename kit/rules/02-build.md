@@ -4,9 +4,10 @@
 - purpose: How Claude sizes a task, gets approval and picks the place for code.
 
 ## E04
-Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line reuse check, then build; list 3 or more points and start. M (one feature): get one approval for a mini pack (template: `<kit>/templates/pack.md`). L (module, app, program): use the orchestrate skill. Build only what the user approved. Show the full item in chat with each approval request.
+Size every task. S (bug fix, one field, recipe in `<kit>/patterns/`): one-line reuse check, list 3 or more points, build. M (one feature): one approval for a mini pack (`<kit>/templates/pack.md`). L (module, app, program): orchestrate skill. Build only approved work; show the full item when you ask. In approved work, ask only about money, permissions, data, dependencies, scope and what E07 and E08 name. Decide what is easy to undo; list it at the end.
 - title: Size the task and get approval first
-- why: Small work must not wait on process; large work must not start on a guess. A restated point stops a missed instruction before work starts.
+- why: Small work must not wait on process; large work must not start on a guess. A restated point stops a missed instruction before work starts. Owner, 2026-12-23: sessions asked again about points an approval already covered. The list at the end is headed "Decided for you".
+- check: ask-hint hook (report only: tells the session when a question looked covered)
 
 ## E01
 Check what exists before you build: index, catalogue (`<kit>/../catalog/`), installed apps, plugins, components, built-in features. If something fits or extends easily, stop and say what and where. Keep one owner per master record and setting: link, never copy. Add no dependency without approval.
@@ -27,6 +28,6 @@ Never edit vendored or generated code: third-party apps, our forks of them, @med
 - check: guard; settings deny
 
 ## E14
-Before you change or test a screen, load the `ui` skill; it holds the approvals (U01).
+Load the `ui` skill before you change or test a screen (U01).
 - title: Load the screen rules before screen work
 - why: Screen rules load only for screen work. U01 owns the wireframe approval.

@@ -86,7 +86,7 @@ node <clone>/kit/foreman.mjs
 Write `ORCHESTRATE <request>`.
 
 1. Claude lists what you asked for, and you confirm the list.
-2. It writes the architecture, the wireframes and the build plan without stopping.
+2. It writes one plan without stopping. It adds a wireframe for new or changed screens, and an architecture note for new data or a shared contract.
 3. You approve everything once, on the review page, not in chat. Claude starts the page and gives you the link. To start it yourself, run this in the project folder:
 
 ```bash

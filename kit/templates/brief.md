@@ -14,6 +14,12 @@
 ## Requirement IDs
 - {{R-001}}: {{one line}}
 
+## Features to use
+<!-- From the Features column of the plan. A script may refill the lines between the markers; write nothing else there. -->
+<!-- features:start -->
+- none
+<!-- features:end -->
+
 ## Owned files
 <!-- One glob per line. worker.mjs copies these to .claude/owns.txt; the guard blocks edits elsewhere. -->
 ```owns
@@ -26,7 +32,7 @@
 ```
 
 ## Constraints
-- {{placement, reuse decisions from G0, data owner}}
+- {{placement, reuse decisions from the plan, data owner}}
 
 ## Hard rules
 - Never bypass a hook or the guard.

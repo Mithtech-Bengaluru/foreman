@@ -10,6 +10,6 @@ Choose the test level in `<kit>/templates/test-levels.md`: proven, unchanged wor
 - check: git ship
 
 ## E37
-Answer first, in at most 10 lines unless asked for detail or approving. Show diffs, not full files. Write 3 or more points as ASD-STE100 bullets. Use one idea, active voice and one term per meaning. Use at most 20 words per instruction and 25 per description. Label every message over one line: Done (with proof), Open (with owner), For you (numbered steps), CAUTION (risk), NOTE. CAUTION covers data, code, production or money. When you ask, ask one question with 2 to 4 options, recommended first, each with its result. End a task in at most 8 lines.
+Answer first, in at most 10 lines unless asked for detail or approving. Show diffs, not full files. Write 3 or more points as ASD-STE100 bullets: one idea, active voice, one term per meaning. Use at most 20 words per instruction, 25 per description. Label every message over one line: Done (with proof), Open (with owner), For you (numbered steps), CAUTION (risk), NOTE. CAUTION covers data, code, production or money. Ask open questions together, each with 2 to 4 options and results, recommended first. Continue other work. End a task in at most 8 lines.
 - title: Answer first, short and labelled
 - why: The owner reads on a phone. Fixed labels show the owner what is done, open or needed. For you steps give the exact place or command. The end-of-task report uses them too: branch, commits, gate and deploy under Done; risks under CAUTION; tokens under NOTE.

@@ -1,5 +1,5 @@
 {
-  "description": "Foreman guardrails, routing guard, session start and the E26 screen-test hint (ui-hint: Node only, report only, never blocks). Coexists with other hooks (for example Offload); does not duplicate them. Each command runs foreman-hook (install.mjs puts it in place) and the Node hook when that file is missing or ends with anything but 0 or 2: a hook that does not run lets the call through.",
+  "description": "Foreman guardrails, routing guard, session start and two report-only hints that never block (Node only): ui-hint for screen tests (E26) and ask-hint for questions that look covered (E04). Coexists with other hooks (for example Offload); does not duplicate them. Each command runs foreman-hook (install.mjs puts it in place) and the Node hook when that file is missing or ends with anything but 0 or 2: a hook that does not run lets the call through.",
   "hooks": {
     "PreToolUse": [
       {
@@ -28,6 +28,16 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/ui-hint.mjs\"",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/ask-hint.mjs\"",
             "timeout": 5
           }
         ]

@@ -29,4 +29,4 @@ the rule and lesson blocks in the stack skills and each skill's reference.md. Ne
 
 Ids never change in place and are never reused. A check label must start with a known enforcer
 (guard, route-guard, session-start, settings deny, git ship, consolidate skill, dupcheck, review.mjs, gate.mjs, test-changed.mjs,
-slot.mjs, health.mjs, worker.mjs, programs.mjs, ste.mjs, check-changed.mjs, ui-hint, offload hook).
+slot.mjs, health.mjs, worker.mjs, programs.mjs, ste.mjs, check-changed.mjs, ui-hint, ask-hint, offload hook).
