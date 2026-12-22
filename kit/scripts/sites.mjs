@@ -60,7 +60,10 @@ function bench(dir, a) {
   return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
 // never print the arguments: they hold passwords
-const tail = (out) => out.split('\n').filter((l) => l.trim() && !/password/i.test(l)).slice(-8).join('\n');
+const tail = (out) => {
+  const l = out.split('\n').filter((x) => x.trim() && !/password/i.test(x));
+  return [l.filter((x) => /^Installing /.test(x)).pop(), ...l.slice(-8)].filter(Boolean).join('\n');
+};
 function must(dir, a, what) { const r = bench(dir, a); if (!r.ok) throw new Error(`${what} failed:\n${tail(r.out)}`); return r.out; }
 const installed = (dir, name) => must(dir, ['--site', name, 'list-apps'], 'list-apps').split('\n').map((l) => l.trim().split(/\s+/)[0]).filter((a) => a && exists(path.join(dir, 'apps', a)));
 
@@ -77,6 +80,17 @@ function appSet(dir) {
 }
 const dumpOf = (key) => path.join(DBS, `${key}.sql.gz`);
 
+// drop-site moves the folder into an archive; a site made here needs no copy
+function drop(dir, name) {
+  const { socket, root } = db();
+  if (socket) bench(dir, ['--site', name, 'set-config', 'db_socket', socket]);
+  const r = bench(dir, ['drop-site', name, '--no-backup', ...root]);
+  if (!r.ok) return r;
+  const same = new RegExp(`^${name.replace(/\./g, '\\.')}\\d*$`);
+  for (const a of ['archived/sites', 'archived_sites'].map((x) => path.join(dir, x))) if (exists(a)) for (const f of fs.readdirSync(a)) if (same.test(f)) fs.rmSync(path.join(a, f), { recursive: true, force: true });
+  return r;
+}
+
 // ---------- create ----------
 async function makeSite(dir, name, set, record) {
   const lock = await acquire('site-new', { n: 1, pollMs: 2000, label: name }); // bench allows one new-site at a time
@@ -89,7 +103,12 @@ async function makeSite(dir, name, set, record) {
       ...(ready ? ['--source-sql', dump] : set.apps.flatMap((x) => ['--install-app', x]))];
     let r = bench(dir, a);
     for (let i = 0; i < 30 && !r.ok && /bench_new_site|filelock|LockTimeout/i.test(r.out); i++) { await new Promise((s) => setTimeout(s, 10000)); r = bench(dir, a); }
-    if (!r.ok) { await update((c) => { delete c.sites[name]; }); throw new Error(`new-site failed:\n${tail(r.out)}`); }
+    if (!r.ok) {
+      // the folder did not exist before, so what is there now is ours to remove
+      const gone = !exists(siteDir(dir, name)) || drop(dir, name).ok;
+      if (gone) await update((c) => { delete c.sites[name]; });
+      throw new Error(`new-site failed${gone ? '' : `; the half-made ${name} stays recorded: delete it`}:\n${tail(r.out)}`);
+    }
     if (socket) must(dir, ['--site', name, 'set-config', 'db_socket', socket], 'set-config');
     if (!ready) {
       fs.mkdirSync(DBS, { recursive: true });
@@ -138,13 +157,8 @@ async function remove(dir, name) {
   const why = refusal(name);
   if (why) { console.log(`kept ${name}: ${why}`); return false; }
   if (exists(siteDir(dir, name))) {
-    const { socket, root } = db();
-    if (socket) bench(dir, ['--site', name, 'set-config', 'db_socket', socket]);
-    const r = bench(dir, ['drop-site', name, '--no-backup', ...root]);
+    const r = drop(dir, name);
     if (!r.ok) { console.log(`kept ${name}: drop-site failed:\n${tail(r.out)}`); return false; }
-    // drop-site moves the folder into an archive; a scratch site needs no copy
-    const same = new RegExp(`^${name.replace(/\./g, '\\.')}\\d*$`);
-    for (const a of ['archived/sites', 'archived_sites'].map((x) => path.join(dir, x))) if (exists(a)) for (const f of fs.readdirSync(a)) if (same.test(f)) fs.rmSync(path.join(a, f), { recursive: true, force: true });
   }
   await update((c) => { delete c.sites[name]; dropPool(c, name); });
   console.log(`deleted ${name}`);

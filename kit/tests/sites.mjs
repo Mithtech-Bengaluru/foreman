@@ -18,6 +18,7 @@ export function sitesTests(t, tmp, env, hook) {
 const a = process.argv.slice(2), at = (f) => a[a.indexOf(f) + 1];
 fs.appendFileSync(${JSON.stringify(calls)}, a.join(' ') + '\\n');
 if (a[0] === 'new-site') fs.mkdirSync('sites/' + a[1], { recursive: true });
+if (a[0] === 'new-site' && a[1] === 'bad.localhost') { console.log('Installing erpnext\\nboom'); process.exit(1); }
 if (a[0] === 'drop-site') { fs.mkdirSync('archived/sites', { recursive: true }); fs.renameSync('sites/' + a[1], 'archived/sites/' + a[1]); }
 if (a.includes('backup')) fs.writeFileSync(at('--backup-path-db'), 'dump');
 if (a.includes('list-apps')) console.log('frappe 16 version-16\\nerpnext 16 version-16');
@@ -41,6 +42,8 @@ if (a.includes('list-apps')) console.log('frappe 16 version-16\\nerpnext 16 vers
   t('sites: an existing site is never taken over', r.status !== 0 && !read().sites['old.localhost']);
   r = run('new', 'pool.localhost', '--apps', 'erpnext', '--pool');
   t('sites: a pool site is written to testSites with its apps', read().testSites?.some((s) => s.site === 'pool.localhost' && s.apps.includes('erpnext')), r.stdout + r.stderr);
+  r = run('new', 'bad.localhost', '--apps', 'erpnext');
+  t('sites: a failed new site is dropped and unrecorded, and the app is named', r.status !== 0 && !site('bad.localhost') && !read().sites['bad.localhost'] && /Installing erpnext/.test(r.stderr), r.stderr);
   r = run('delete', 'old.localhost');
   t('sites: a site sites.mjs did not make is kept', r.status === 1 && /kept old\.localhost/.test(r.stdout) && site('old.localhost'));
   run('adopt', 'two.localhost', '--kind', 'keep');
