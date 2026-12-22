@@ -1,11 +1,21 @@
 # Changelog
 
-## 3.3.0
+## 3.4.0
 - Questions (owner): a local merge inside an approved plan needs no new yes (E07, P09); a push, publish, remote merge and delete of unmerged work still do. A swap to TonalDepth parts needs no approval per screen (U01). Choices that are easy to undo are made, and listed at the end as "Decided for you" (E04). Open questions go together in one prompt (E37).
 - New hook `ask-hint.mjs` (report only, Node only): when a question looked covered, the session reads one line about it. Claude Code delivers that line with the answer, so it helps the next question. It stores nothing.
 - `insights` counts questions by kind, from the transcripts and without their text. Foreman shows the kinds on the numbers page.
 - Planning (owner): one `plan.md` per program (`kit/templates/plan.md`), with a requirement table that has a reuse column. A wireframe only for new or changed screens; an architecture note only for new data or a shared contract. The mini pack uses the same table; a brief has one marked block for the features to use.
 - The review page and `programs.mjs next` approve what exists. A missing pack blocks only when the plan lists it, or when it was approved and is gone. Long files and empty reuse marks are only reported. Programs without the new plan keep their G1, G2 and G3 files and approvals.
+
+## 3.3.2
+- New `kit/os/`: one data file per operating system (`macos.json`, `linux.json`, `windows.json`) and `common.json`. `kit/lib/os.mjs` (Rust port: `os.rs`) loads the common file and this system's file, never another system's.
+- Session start: in zsh, an unmatched wildcard such as `--include=*.js` now reaches the program, as in bash (398 failed commands in 14 days). It applies to Claude's shell commands only, not to your own terminal.
+- Session start: one `shell:` line. On macOS: use the Edit tool, not `sed -i`. Where uv is installed: `uv run --with pillow` for Python image scripts.
+- Tested by simulating each system. Windows and Linux are not yet tried on a real computer.
+
+## 3.3.1
+- `maintain.mjs` reads `inbox/*.json` from the `inbox` branch and never merges it: other files of that branch could change kit code on `main`. Nothing in the checkout changes before the yes, and a `main` behind `origin/main` stops with the pull command.
+- `maintain.mjs`: a release no longer drops its lessons (`git add` named the removed `LESSONS.md`).
 
 ## 3.2.0
 - Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).

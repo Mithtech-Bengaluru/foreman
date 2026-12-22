@@ -1,0 +1,5 @@
+{
+  "_doc": "Windows only. No shell setting: Claude runs Git Bash or PowerShell there, not zsh.",
+  "lines": [],
+  "env": []
+}

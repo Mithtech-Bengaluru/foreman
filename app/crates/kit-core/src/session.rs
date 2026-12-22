@@ -1,6 +1,7 @@
 //! SessionStart: port of kit/hooks/session-start.mjs and the one line of lib/agents.mjs.
 use crate::env::{self, git};
 use crate::js::{self, truthy, Re};
+use crate::os;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -248,6 +249,11 @@ pub fn run(input: &Value) -> Session {
     if worker {
         safety.push("worker session: edit only files in .claude/owns.txt; questions go to questions.md".into());
     }
+    let (shell, shell_env) = os::setup();
+    if !shell.is_empty() {
+        safety.push(shell);
+    }
+    os::write_env(&shell_env);
     out.truncate(5);
     let room = 5 - out.len();
     let text =

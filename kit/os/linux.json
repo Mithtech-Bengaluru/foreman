@@ -1,0 +1,5 @@
+{
+  "_doc": "Linux only. The env line acts only when Claude's shell is zsh; bash already works this way.",
+  "lines": [],
+  "env": ["if [ -n \"${ZSH_VERSION:-}\" ]; then setopt nonomatch; fi"]
+}
