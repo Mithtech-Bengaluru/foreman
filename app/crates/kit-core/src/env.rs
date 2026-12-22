@@ -36,7 +36,7 @@ pub fn kit_dir() -> Option<PathBuf> {
         Some(Path::new(&p).join("kit"))
     })
 }
-fn kit_file(name: &str, built_in: &str) -> String {
+pub fn kit_file(name: &str, built_in: &str) -> String {
     kit_dir().and_then(|k| std::fs::read_to_string(k.join(name)).ok()).unwrap_or_else(|| built_in.to_string())
 }
 /// guard-rules.json. An unreadable or broken file falls back to the rules built in: never to no rules.

@@ -1,0 +1,5 @@
+{
+  "_doc": "Shell advice and settings for every system. One system only: macos.json, linux.json or windows.json. Loaded by kit/lib/os.mjs and app/crates/kit-core/src/os.rs.",
+  "lines": [{ "needs": "uv", "text": "For a Python script that needs Pillow, run `uv run --with pillow python <script>`." }],
+  "env": []
+}

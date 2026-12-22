@@ -50,17 +50,18 @@ export function level(s, prev = null, cfg = localConfig()) {
   return why.length ? { level: 'hold', code: 1, why } : { level: 'ok', code: 0, why: [] };
 }
 
-const lastReading = () => { try { return JSON.parse(fs.readFileSync(STATE(), 'utf8')); } catch { return null; /* first reading */ } };
-// Compare with the last reading and store nothing. Swap growth counts only against a reading of the last 10
-// minutes: nothing here renews an old one.
+// the last reading; swap growth counts only against one of the last 10 minutes: growth since yesterday says nothing now
+function lastReading(s) {
+  try { const p = JSON.parse(fs.readFileSync(STATE(), 'utf8')); return Date.now() - Date.parse(p.at) < 6e5 ? p : { ...p, swapMB: s.swapMB }; } catch { return null; /* first reading */ }
+}
+// compare with the last reading and store nothing
 export function peek(dir = process.cwd(), cfg = localConfig()) {
-  const s = sample(dir), prev = lastReading();
-  if (prev && !(Date.now() - Date.parse(prev.at) < 6e5)) prev.swapMB = s.swapMB;
-  return { ...level(s, prev, cfg), sample: s };
+  const s = sample(dir);
+  return { ...level(s, lastReading(s), cfg), sample: s };
 }
 // take a reading, compare it with the last one, store it; returns { level, code, why, sample }
 export function check(dir = process.cwd(), cfg = localConfig()) {
-  const s = sample(dir), r = level(s, lastReading(), cfg);
+  const s = sample(dir), r = level(s, lastReading(s), cfg);
   try { fs.mkdirSync(path.dirname(STATE()), { recursive: true }); fs.writeFileSync(STATE(), JSON.stringify({ ...s, level: r.level, at: new Date().toISOString() })); } catch { /* read-only home: still report */ }
   return { ...r, sample: s };
 }

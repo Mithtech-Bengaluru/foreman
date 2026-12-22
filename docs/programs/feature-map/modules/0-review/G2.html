@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>G2 review</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:16px auto;padding:0 16px;color:#222;background:#fff}pre{background:#eee;border:1px solid #bbb;padding:10px;overflow-x:auto}h1{font-size:32px;line-height:1.2}h2{font-size:21px;line-height:1.3;margin-top:28px}</style></head><body><h1>G2: measures</h1><p>No screens. These are the reports you read to decide. Figures and names are examples.</p><h2>Pilot report (FM-22)</h2><pre>pilot: request-desk, 8 requirements, built 2027-01-05
+features used right     3 of 4   pass (3 or more)
+  file-storage          installed at a fixed version, called through offers
+  flows                 installed, reminder and approval are set-up flows
+  push-notifications    installed
+  feature-flags         limit not met: no GrowthBook server. Named, no copy built
+requirements met        8 of 8   gate passed
+defects in joins        0        pass
+tokens                  96k, baseline 170k (56%)   pass (67% or less)
+code the app owns       410 lines, baseline 1,250 (33%)   pass (50% or less)
+manual steps            6: read each card, pin the app commit, write the lock file, ...
+control plan            planned to rebuild 3 of 4 features
+result: PASS. The build may start after your approval.</pre><h2>Monthly figures (FM-28)</h2><pre>$ features.mjs stats --days 30
+find       lookup test 9 of 10, false hints 1 in 12        target met
+use        plans: 14 of 19 fitting requirements marked use or extend (74%)   target 70%
+rebuilds   check: 2 reported, 1 confirmed                  target: at most 1 a month after 60 days
+time       tokens per requirement: use 9k, new 21k
+safety     escaped bugs from a skipped test: 0
+upkeep     3 accepts, 11 minutes; 2 cards with no use in 90 days
+stop rules: none reached</pre><h2>A withdrawn version (FM-25)</h2><pre>$ features.mjs audit
+file-storage 0.4.1 is withdrawn: signed links ignore the expiry time. Fixed in 0.4.2.
+  bench dev16: app-a, app-c      run: features.mjs upgrade file-storage
+feature-flags: app-b uses 0.1.0; 0.1.1 is tested
+2 projects have no feature lock file</pre></body></html>

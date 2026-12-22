@@ -1,0 +1,9 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>G2 sessions</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:16px auto;padding:0 16px;color:#222;background:#fff}pre{background:#eee;border:1px solid #bbb;padding:10px;overflow-x:auto}h1{font-size:32px;line-height:1.2}h2{font-size:21px;line-height:1.3;margin-top:28px}</style></head><body><h1>G2: sessions</h1><p>No screens. This is the text a session sees. Names are examples.</p><h2>Session start (FM-11)</h2><pre>features (frappe, web): use these before you build. Details: features.mjs show &lt;id&gt;
+- screens: any new or changed screen, field or layout. Not for: logic behind a screen
+- file-storage: private files, time-limited links. Also: photos and attachments
+- feature-flags: turn features on for some users. Also: gradual release</pre><h2>Plan marks (FM-12)</h2><pre>| R-04 | Staff upload a signed form | use: file-storage |
+| R-05 | Rate per route and weight    | new: the app&#x27;s own pricing rule |
+not marked: R-07</pre><h2>Second look, by feature (FM-12)</h2><pre>file-storage: needed by R-04. Also check R-09 (photo of the delivery note).
+flows: no requirement needs it.</pre><h2>After the build (FM-15)</h2><pre>features check: 1 likely rebuild
+api/files.py:12 signed_link -&gt; file-storage</pre><h2>Test level (FM-18)</h2><pre>file-storage: verify passed. Level: connection (install, one user without access, the join tests).
+flows: verify failed (proof is for another framework version). Its own tests run once on this bench.</pre><h2>Unknown stack</h2><pre>features: stack unknown for tools/x.js. This repo has: rust, web.</pre></body></html>

@@ -1,17 +1,29 @@
 # Changelog
 
-## 3.3.0
+## 3.5.0
 - Frappe bench: one bench, few sites. A task that changes the schema or runs beside another gets its own scratch site, made and deleted by the new `kit/scripts/sites.mjs` without asking (F26, P04, E28, E32, E35). It renames a ready spare, else loads a prepared database, else installs in full.
 - Guard (Node and Rust): a recorded scratch site is dropped or reinstalled unasked. It asks before `bench update`, before writes to a site recorded as `client`, and before connector write calls to a live site.
 - Monthly update rule F29 with `kit/patterns/bench-update.md`; the session start says when the installed Frappe release is over 35 days old.
 - No backup before a migrate of a local dev, test or scratch site. A delete of a merged branch or clean worktree needs no yes (E07).
 - Lessons: FG38 merged into FG01; FG17, FG37, FG57 and FG64 no longer conflict with E10 and P06.
+- `sites.mjs` removes a half-made site when `new-site` fails, and names the app that was installing.
+
+## 3.3.2
+- New `kit/os/`: one data file per operating system (`macos.json`, `linux.json`, `windows.json`) and `common.json`. `kit/lib/os.mjs` (Rust port: `os.rs`) loads the common file and this system's file, never another system's.
+- Session start: in zsh, an unmatched wildcard such as `--include=*.js` now reaches the program, as in bash (398 failed commands in 14 days). It applies to Claude's shell commands only, not to your own terminal.
+- Session start: one `shell:` line. On macOS: use the Edit tool, not `sed -i`. Where uv is installed: `uv run --with pillow` for Python image scripts.
+- Tested by simulating each system. Windows and Linux are not yet tried on a real computer.
+
+## 3.3.1
+- `maintain.mjs` reads `inbox/*.json` from the `inbox` branch and never merges it: other files of that branch could change kit code on `main`. Nothing in the checkout changes before the yes, and a `main` behind `origin/main` stops with the pull command.
+- `maintain.mjs`: a release no longer drops its lessons (`git add` named the removed `LESSONS.md`).
 
 ## 3.2.0
 - Orchestrate: units run headless, critical and large ones too (owner). The Claude app starts a visible session at most at the coordinator's own setting: of 424 starts that asked for more, 420 ran lower. Headless runs all got what they asked for. A visible session is for work the user wants to watch or decide: `Session: visible` in the brief. The route-guard warning says the same (Node hook and foreman-hook).
 - `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.
 - `worker.mjs <slug> <unit> --visible started|finished|failed` logs a visible session. A unit in one never starts twice, and `next` sees when it ends.
 - `programs.mjs next`: while a step waits for the user, a `meanwhile` line names the first step that needs no user.
+- Machine health: swap growth counts only against a reading of the last 10 minutes. The first start of the day no longer meets a false pause.
 
 ## 3.1.2
 - `test-changed.mjs`: a style change runs the tests that name the file. "No test needed" appears only in a repo without style tests (3.1.1 said it everywhere, also in TonalDepth).
