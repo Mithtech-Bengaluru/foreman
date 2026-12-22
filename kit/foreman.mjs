@@ -3,6 +3,7 @@
 //   node kit/foreman.mjs [--port 4388] [--no-open]      start it; Ctrl-C stops it. --port 0 takes a free port
 //                                                       --exit-on-stdin-close: stop when the parent process goes (desktop app)
 //   node kit/foreman.mjs report                         numbers of this computer, for Claude (no commands, no file text)
+//   node kit/foreman.mjs tests [days]                   where test time goes: full runs, waiting, escaped bugs (default 7 days)
 //   node kit/foreman.mjs suggest '<json>'               add a suggestion (fields: kit/lib/suggestions.mjs); - reads it from stdin
 //   node kit/foreman.mjs accepted                       suggestions the user accepted and nobody did yet
 //   node kit/foreman.mjs done <id>                      mark one as done
@@ -33,7 +34,8 @@ import { codingRoots, liveRoots, projectDirs, projectPath, addFolders, removeFol
 const [cmd, arg] = process.argv.slice(2);
 // a pipe takes 64 KB at a time: exit only after the whole answer is written
 const answer = (o, gap) => new Promise(() => process.stdout.write(`${JSON.stringify(o, null, gap)}\n`, () => process.exit(0)));
-if (cmd === 'insights') await answer(await insights(14));
+if (cmd === 'insights') await answer(await insights(Number(arg) || 14));
+if (cmd === 'tests') { console.log((await import('./lib/insights.mjs')).testReport(await insights(Number(arg) || 7))); process.exit(0); }
 if (cmd === 'blockers') { const i = inventory(); await answer(await (await import('./lib/blockers.mjs')).blockerProblems({ projectDirs: i.projects.map((x) => projectPath(x)) })); }
 if (cmd === 'usage') { (await import('./lib/usage.mjs')).update(); await answer({ ok: true }); }
 if (cmd === 'work') await answer(await (await import('./lib/work.mjs')).work());

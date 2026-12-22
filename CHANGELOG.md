@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.1.1
+- Tests follow how new and how risky the work is (owner). New `kit/templates/test-levels.md`: style, connection, changed, new, critical. E06, P09, the stack skills, the worker and the brief point to it. A run over one minute waits until the change is complete.
+- `test-changed.mjs`: prints the exact command when no test belongs to a file, a full suite is needed or a run cannot start. Finds Python tests that import the changed module. Uses uv, a virtual environment or `python3`, and unittest when none has pytest; unittest that finds 0 tests is "cannot run", never a pass. A DocType JSON runs its own test. A style change needs no test.
+- Frappe: `testSites` in the local config is a pool. A run takes the first free site and waits only when all are busy; one run per site at a time. A worktree is still refused, now with the command that loads its own code.
+- `insights.mjs`: counts only commands that run something, not ones that name a test tool. Splits full runs, runs over 5 minutes and minutes inside the tests. `node kit/foreman.mjs tests [days]` prints them.
+- `gate.mjs --escaped <kind> "<one line>"` records a bug found after a passed gate.
+
 ## 3.1.0
 - New `programs.mjs next <slug>`: reads the approvals, briefs, tracker, questions, logs, git branches, machine health and last gate pass, and prints one next step, the reason, the command and who acts. It starts and writes nothing. Missing or disagreeing files are named. A visible session leaves no log, so its branch state is shown.
 - Orchestrate: one table of events (event, action, script, who) replaces the prose it overlaps. The skill is no longer than before.

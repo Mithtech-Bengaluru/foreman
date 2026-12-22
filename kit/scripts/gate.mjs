@@ -8,6 +8,7 @@
 // --verbose: show the output as it runs.
 // --reuse: skip the run when the same command passed on this commit, less than 2 hours ago, with a clean tree.
 // --status: print the last recorded pass of this checkout and run nothing (exit 1 when HEAD has none).
+// --escaped <kind> "<one line>": record a bug found after the gate passed (kinds in lib/runs.mjs); runs nothing.
 // The guard lets a deploy run without a prompt only after a fresh pass (rule E08).
 // The gate runs inside a machine-wide heavy slot (rule P01), so parallel sessions queue instead of overloading the machine.
 import path from 'node:path';
@@ -18,7 +19,7 @@ import { acquire, release, slotCount } from '../lib/slots.mjs';
 import { findGate } from './ship.mjs';
 import fs from 'node:fs';
 import { localConfig } from '../lib/common.mjs';
-import { record } from '../lib/runs.mjs';
+import { record, recordEscaped } from '../lib/runs.mjs';
 import { deriveGate } from '../lib/derive.mjs';
 import { checkChanged, report } from '../lib/checks.mjs';
 
@@ -26,6 +27,7 @@ const args = process.argv.slice(2);
 const i = args.indexOf('--gate');
 const info = repoInfo(process.cwd());
 if (!info) { console.error('gate: not inside a git repo'); process.exit(1); }
+if (args[0] === '--escaped') { try { recordEscaped(args[1], args[2], path.basename(info.dir)); console.log(`gate: recorded an escaped bug (${args[1]})`); process.exit(0); } catch (e) { console.error(`gate: ${e.message}`); process.exit(1); } }
 if (args.includes('--status')) {
   const s = readStamp(info.dir), here = s?.head === g(info.dir, 'rev-parse', 'HEAD').out;
   console.log(s ? `gate: PASS on ${s.head.slice(0, 7)} at ${s.at}${here ? ' (current commit)' : '; HEAD has moved since'}` : 'gate: no pass recorded');

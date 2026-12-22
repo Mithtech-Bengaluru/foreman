@@ -10,7 +10,7 @@ description: Rules for Next.js, Payload CMS and other JavaScript or TypeScript s
 2. `node <kit>/scripts/gate.mjs` finds the gate in `.claude/gate` or the `package.json` scripts.
 
 ## While building
-- After each change: `node <kit>/scripts/typecheck.mjs` (seconds), then `node <kit>/scripts/test-changed.mjs`. The gate runs once, before the push.
+- After each change: `node <kit>/scripts/typecheck.mjs` (seconds), then `node <kit>/scripts/test-changed.mjs` (E06).
 
 ## Rules
 <!-- kit-rules:nextjs:start -->

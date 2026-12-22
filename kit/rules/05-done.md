@@ -4,9 +4,9 @@
 - purpose: When work counts as finished and how Claude reports it.
 
 ## E06
-Run targeted tests as you work: `<kit>/scripts/test-changed.mjs`. After a gate step fails, fix it and rerun only that step. Run the full gate once, on the final commit, before the push. Record the result in the PR or commit. Add a regression test for every bug fixed. Done means: the gate passes, you built and tested every approved requirement, no stub or mock ships. Check the real target. After a bug fix or an M or L task, update STATUS.md and record real lessons.
+Choose the test level in `<kit>/templates/test-levels.md`: proven, unchanged work gets connection tests only; money, permissions, data and shared contracts always get the module's full suite. Run quick affected tests as you work (`<kit>/scripts/test-changed.mjs`), and a run over one minute once, when the change is complete. After a gate step fails, fix it and rerun only that step. Run the full gate once, on the final commit, before the push. Record the result in the PR or commit. Add a regression test for every bug fixed. Done means: the gate passes, you built and tested every approved requirement, no stub or mock ships. Check the real target. After a bug fix or an M or L task, update STATUS.md and record real lessons.
 - title: Finish means tested and checked
-- why: "Done" must mean the same thing every time. One full run per push keeps small changes fast.
+- why: "Done" must mean the same thing every time. Measured 2026-12-22: 4% of test runs took over 5 minutes and used half of all test time, so slow runs wait until the change is complete.
 - check: git ship
 
 ## E37

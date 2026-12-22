@@ -9,7 +9,7 @@ description: Rules for Go, Flutter, Python, Tally TDL, Docker/k3s and any stack 
 1. Apply rule O01 (route `unfamiliar`). Grep the index (`.claude/index/other.txt`) and the catalogue first.
 
 ## Gate
-- While working: `node <kit>/scripts/test-changed.mjs` (pytest). The gate runs once, before the push.
+- While working: `node <kit>/scripts/test-changed.mjs` (E06).
 - `node <kit>/scripts/gate.mjs` works it out for Go, Flutter and Python with pytest. A repo's own gate must include the stack's official linter.
 
 ## Rules

@@ -21,3 +21,18 @@ export function state(top) {
 }
 // a pass of the same command on the same code, under 2 hours old
 export const stillGood = (st, cmd) => history(400).find((r) => r.state === st && r.cmd === cmd && r.ok && Date.now() - Date.parse(r.at) < 72e5);
+
+// Bugs found after the gate passed, by the kind of check that would have caught them (rule E06)
+export const ESCAPE_KINDS = ['browser', 'permission', 'live-setup', 'connection', 'logic', 'data', 'other'];
+const ESC = () => path.join(CLAUDE_DIR, 'foreman', 'escaped.jsonl');
+export function recordEscaped(kind, what, project) {
+  if (!ESCAPE_KINDS.includes(kind)) throw new Error(`kind must be one of ${ESCAPE_KINDS.join(', ')}`);
+  if (!String(what || '').trim()) throw new Error('say what the bug was in one line');
+  fs.mkdirSync(path.dirname(ESC()), { recursive: true });
+  fs.appendFileSync(ESC(), JSON.stringify({ at: new Date().toISOString(), project, kind, what: String(what).trim().slice(0, 300) }) + '\n');
+}
+export function escaped(days = 14) {
+  const l = readText(ESC()).split('\n').filter(Boolean).map((x) => { try { return JSON.parse(x); } catch { return null; } }).filter((x) => x && Date.now() - Date.parse(x.at) < days * 864e5), kinds = {};
+  for (const x of l) kinds[x.kind] = (kinds[x.kind] || 0) + 1;
+  return { n: l.length, kinds };
+}

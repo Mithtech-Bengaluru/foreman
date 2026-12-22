@@ -39,6 +39,7 @@
 - {{criteria}}
 
 ## Worker tests
+Test level (`<kit>/templates/test-levels.md`): {{style | connection | changed | new | critical}}
 `node <kit>/scripts/test-changed.mjs`, then `{{lint, types, tests it cannot find}}`
 
 ## Gate command

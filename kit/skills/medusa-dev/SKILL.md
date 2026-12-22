@@ -14,7 +14,7 @@ description: Rules for Medusa v2 commerce work, mithusa- plugins and modules, wo
 - Migrations: `npx medusa db:generate <module>` then `npx medusa db:migrate` (development only).
 - In a plugin, generate with `npx medusa plugin:db:generate`; run `db:migrate` in the app that installs the plugin.
 - Plugin dev: `npx medusa plugin:develop`; build: `npx medusa plugin:build`.
-- While building: `node <kit>/scripts/typecheck.mjs` after each change, then `node <kit>/scripts/test-changed.mjs`. The gate runs once, before the push.
+- While building: `node <kit>/scripts/typecheck.mjs` after each change, then `node <kit>/scripts/test-changed.mjs` (E06).
 
 ## Rules
 <!-- kit-rules:medusa:start -->
