@@ -34,7 +34,8 @@ Three or more programs at once: read `director.md` and `reference.md` (P07, P08,
 ## 4. Run workers
 - Use a visible session for a `critical` route (money, permissions, security, sync), for user decisions, for 250k tokens or more, and for UI the user wants to watch. Use a headless worker for the rest.
 - Visible: `mcp__ccd_session__start_session` (ToolSearch first), `initiation: "user_asked"`, `context: "fresh"`, after `mark_chapter` with the wave name. Pass `model` and `effort` from route.mjs. The prompt holds the brief path, owned files, gate command, and the Route, Floor and Program lines, and tells the session to run `git worktree add ../<repo>-worktrees/<unit> -b unit/<slug>/<unit> feat/<slug>` and work only there.
-- If the route guard blocks a start, raise this session with `set_session_model` and `set_session_effort`, then retry. Use no subagents for units.
+- The program approval is the user's request for these sessions (`user_asked`). If the app refuses a start or offers a card instead, run that unit headless.
+- If the route guard warns that a start is above this session's setting and the setting matters, raise this session with `set_session_model` or `set_session_effort`. If it blocks a start, fix the model, effort or `Route:` line it names. Use no subagents for units.
 - Headless, or no session tool: run `node <kit>/scripts/worker.mjs <slug> <unit>` in the background from the project root. It makes the worktree and `owns.txt`, routes the model and refuses a start that breaks a limit.
 - A worker never talks to the user. It writes questions to `.claude/tasks/<slug>/questions.md`. Ask them one at a time and send each answer with `worker.mjs <slug> <unit> --answer "<text>"`.
 - worker.mjs pauses a unit at 150% of its token estimate (`.claude/tasks/<slug>/nocap` or `noTokenCap` turns this off). Ask: Continue / Simplify / Stop. For a failed visible session run `node <kit>/scripts/route.mjs --escalate <model>/<effort> --failures N`.

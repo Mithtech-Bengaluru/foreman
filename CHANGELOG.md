@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.13
+- Orchestrate: the program approval counts as the user's request for unit sessions; a refused start runs headless. The route-guard step says the guard warns, not blocks, a setting above the caller's.
+- Routing: Sonnet and Opus model ids are 5.6.
+
 ## 3.0.12
 - Route guard: a session start above the caller's own model or effort is no longer blocked (owner). It goes ahead with a WARNING in the call's reason and the routing log. The block stopped coordinators from starting sessions after a restart. Node hook and foreman-hook changed together.
 

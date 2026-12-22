@@ -394,23 +394,23 @@ const SS = 'mcp__ccd_session__start_session';
 const ses = (extra) => rg(SS, { initiation: 'user_asked', title: 'Unit u1', context: 'fresh', background: 'x'.repeat(90), ...extra });
 const nomodel = ses({ prompt: 'Route: critical\nBuild the ledger.' });
 const filled = (r) => { try { return JSON.parse(r.out).hookSpecificOutput.updatedInput; } catch { return null; } };
-t('hook fills a start_session with no model or effort from its route', nomodel.code === 0 && filled(nomodel)?.model === 'claude-opus-5-5' && filled(nomodel)?.effort === 'xhigh', nomodel.out + nomodel.err);
+t('hook fills a start_session with no model or effort from its route', nomodel.code === 0 && filled(nomodel)?.model === 'claude-opus-5-6' && filled(nomodel)?.effort === 'xhigh', nomodel.out + nomodel.err);
 t('hook fill keeps every other input field', filled(nomodel)?.title === 'Unit u1' && filled(nomodel)?.prompt === 'Route: critical\nBuild the ledger.' && filled(nomodel)?.context === 'fresh');
-{ const f = filled(ses({ prompt: 'do it', model: 'claude-sonnet-5-5' })); t('hook fills a missing effort and keeps the model', f?.model === 'claude-sonnet-5-5' && !!f?.effort); }
+{ const f = filled(ses({ prompt: 'do it', model: 'claude-sonnet-5-6' })); t('hook fills a missing effort and keeps the model', f?.model === 'claude-sonnet-5-6' && !!f?.effort); }
 { const f = filled(ses({ prompt: 'do it', effort: 'high' })); t('hook fills a missing model and keeps the effort', !!f?.model && f?.effort === 'high'); }
 { const f = filled(ses({ prompt: 'Pay run.\nFloor: money' })); t('hook fill respects a named floor', f?.effort === 'high' || f?.effort === 'xhigh' || f?.effort === 'max', JSON.stringify(f)); }
 t('hook blocks an unknown model', ses({ prompt: 'do it', model: 'gpt-9', effort: 'high' }).code === 2);
-const low = ses({ prompt: 'Pay run.\nFloor: money', model: 'claude-sonnet-5-5', effort: 'medium' });
+const low = ses({ prompt: 'Pay run.\nFloor: money', model: 'claude-sonnet-5-6', effort: 'medium' });
 t('hook blocks a call below a named floor', low.code === 2 && /floor/.test(low.err) && /sonnet/.test(low.err), low.err);
 t('hook blocks haiku under a floor', ses({ prompt: 'Floor: permissions', model: 'claude-haiku-5-5', effort: 'high' }).code === 2);
 fs.writeFileSync(path.join(rrepo, 'docs', 'programs', 'p', 'briefs', 'u9.md'), '- Program: p | Wave: 1\n- Route: feature | Reason: x\n- Floor: contracts\n');
-t('hook reads the floor from the brief the prompt names', ses({ prompt: 'Build docs/programs/p/briefs/u9.md', model: 'claude-sonnet-5-5', effort: 'medium' }).code === 2);
-t('hook allows a correct call that names its route', ses({ prompt: 'Route: feature-hard | Reason: risky', model: 'claude-sonnet-5-5', effort: 'high' }).code === 0);
-t('hook allows a route + floor that match', ses({ prompt: 'Route: light\nFloor: money', model: 'claude-sonnet-5-5', effort: 'high' }).code === 0);
-t('hook reads a route that ends in a full stop', ses({ prompt: 'Route: feature-hard.\nFix it.', model: 'claude-sonnet-5-5', effort: 'high' }).code === 0);
+t('hook reads the floor from the brief the prompt names', ses({ prompt: 'Build docs/programs/p/briefs/u9.md', model: 'claude-sonnet-5-6', effort: 'medium' }).code === 2);
+t('hook allows a correct call that names its route', ses({ prompt: 'Route: feature-hard | Reason: risky', model: 'claude-sonnet-5-6', effort: 'high' }).code === 0);
+t('hook allows a route + floor that match', ses({ prompt: 'Route: light\nFloor: money', model: 'claude-sonnet-5-6', effort: 'high' }).code === 0);
+t('hook reads a route that ends in a full stop', ses({ prompt: 'Route: feature-hard.\nFix it.', model: 'claude-sonnet-5-6', effort: 'high' }).code === 0);
 t('hook keeps a floor that ends in a full stop', ses({ prompt: 'Route: light\nFloor: money.', model: 'claude-haiku-5-5', effort: 'low' }).code === 2);
-t('hook blocks a Route: mismatch', ses({ prompt: 'Route: critical', model: 'claude-sonnet-5-5', effort: 'high' }).code === 2);
-t('hook allows a valid model and effort with no route line', ses({ prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 0);
+t('hook blocks a Route: mismatch', ses({ prompt: 'Route: critical', model: 'claude-sonnet-5-6', effort: 'high' }).code === 2);
+t('hook allows a valid model and effort with no route line', ses({ prompt: 'do it', model: 'claude-opus-5-6', effort: 'high' }).code === 0);
 t('hook allows a model alias', ses({ prompt: 'do it', model: 'sonnet', effort: 'medium' }).code === 0);
 t('hook allows a fork (it inherits)', ses({ prompt: 'do it', context: 'fork' }).code === 0);
 t('hook allows a fork with Route: inherit and a reason', ses({ prompt: 'Route: inherit | Reason: needs this chat', context: 'fork' }).code === 0);
@@ -427,32 +427,32 @@ t('hook ignores other tools', hook('route-guard.mjs', { tool_name: 'Bash', tool_
 // the caller's model: the Claude app may start a session at most on it, so a higher start passes with a WARNING (owner 2026-12-21: warn, never block)
 {
   const tr = (name, ...models) => { const p = path.join(tmp, `caller-${name}.jsonl`); fs.writeFileSync(p, ['{"type":"user","message":{"content":"x"}}', ...models.map((m) => { const [model, effort] = m.split('/'); return JSON.stringify({ type: 'assistant', message: { model }, ...(effort ? { effort } : {}) }); }), ''].join('\n')); return p; };
-  const sonnet = tr('sonnet', 'claude-opus-5-5', 'claude-sonnet-5-5'), opus = tr('opus', 'claude-opus-5-5'), haiku = tr('haiku', 'claude-haiku-5-5'), synth = tr('synth', 'claude-sonnet-5-5', '<synthetic>');
-  const big = path.join(tmp, 'caller-big.jsonl'); fs.writeFileSync(big, `${'{"type":"assistant","message":{"model":"claude-haiku-5-5"}}\n'.repeat(12000)}{"type":"assistant","message":{"model":"claude-opus-5-5"}}\n`);
+  const sonnet = tr('sonnet', 'claude-opus-5-6', 'claude-sonnet-5-6'), opus = tr('opus', 'claude-opus-5-6'), haiku = tr('haiku', 'claude-haiku-5-5'), synth = tr('synth', 'claude-sonnet-5-6', '<synthetic>');
+  const big = path.join(tmp, 'caller-big.jsonl'); fs.writeFileSync(big, `${'{"type":"assistant","message":{"model":"claude-haiku-5-5"}}\n'.repeat(12000)}{"type":"assistant","message":{"model":"claude-opus-5-6"}}\n`);
   const from = (transcript_path, extra, tool_name = SS) => hook('route-guard.mjs', { tool_name, transcript_path, cwd: rrepo, tool_input: tool_name === SS ? { initiation: 'user_asked', title: 'Unit u1', context: 'fresh', background: 'x'.repeat(90), ...extra } : extra });
   const warns = (r) => r.code === 0 && /WARNING .*above this session's setting/.test(r.out), quiet = (r) => r.code === 0 && !/WARNING/.test(r.out);
   const up = from(sonnet, { prompt: 'Route: critical\nBuild the ledger.' }), upf = filled(up);
-  t('hook warns, not blocks, a routed start above the caller model', warns(up) && /\(sonnet\//.test(up.out) && /set_session_model/.test(up.out) && upf?.model === 'claude-opus-5-5' && upf?.effort === 'xhigh', up.err + up.out);
-  t('hook warns on a set model above the caller model', warns(from(sonnet, { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' })));
-  t('hook allows a set model equal to the caller model', from(opus, { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 0);
-  t('hook allows a routed start below the caller model', from(opus, { prompt: 'Route: feature', model: 'claude-sonnet-5-5', effort: 'medium' }).code === 0);
-  { const f = filled(from(sonnet, { prompt: 'Add a status page to Foreman' })); t('hook fills a start with no route as sonnet/medium', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium', JSON.stringify(f)); }
+  t('hook warns, not blocks, a routed start above the caller model', warns(up) && /\(sonnet\//.test(up.out) && /set_session_model/.test(up.out) && upf?.model === 'claude-opus-5-6' && upf?.effort === 'xhigh', up.err + up.out);
+  t('hook warns on a set model above the caller model', warns(from(sonnet, { prompt: 'do it', model: 'claude-opus-5-6', effort: 'high' })));
+  t('hook allows a set model equal to the caller model', from(opus, { prompt: 'do it', model: 'claude-opus-5-6', effort: 'high' }).code === 0);
+  t('hook allows a routed start below the caller model', from(opus, { prompt: 'Route: feature', model: 'claude-sonnet-5-6', effort: 'medium' }).code === 0);
+  { const f = filled(from(sonnet, { prompt: 'Add a status page to Foreman' })); t('hook fills a start with no route as sonnet/medium', f?.model === 'claude-sonnet-5-6' && f?.effort === 'medium', JSON.stringify(f)); }
   t('hook warns on a default start from a Haiku caller (a session needs Sonnet)', warns(from(haiku, { prompt: 'Add a status page to Foreman' })));
   t('hook allows a Haiku caller to start a light route', from(haiku, { prompt: 'Route: light\nRefresh the index.', model: 'claude-haiku-5-5', effort: 'low' }).code === 0);
-  const opusMed = tr('opus-medium', 'claude-opus-5-5/medium'), opusLow = tr('opus-low', 'claude-opus-5-5/low'), opusHigh = tr('opus-high', 'claude-opus-5-5/high');
-  { const r = from(opusMed, { prompt: 'Tidy the worktrees.', model: 'claude-haiku-5-5', effort: 'medium' }), f = filled(r); t('hook raises a session set to Haiku with no small route to Sonnet', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium' && /raised to sonnet/.test(r.out), r.out + r.err); }
-  { const f = filled(ses({ prompt: 'Finish the tidy.', model: 'claude-haiku-5-5', effort: 'medium' })); t('hook raises Haiku to Sonnet with no transcript too', f?.model === 'claude-sonnet-5-5', JSON.stringify(f)); }
+  const opusMed = tr('opus-medium', 'claude-opus-5-6/medium'), opusLow = tr('opus-low', 'claude-opus-5-6/low'), opusHigh = tr('opus-high', 'claude-opus-5-6/high');
+  { const r = from(opusMed, { prompt: 'Tidy the worktrees.', model: 'claude-haiku-5-5', effort: 'medium' }), f = filled(r); t('hook raises a session set to Haiku with no small route to Sonnet', f?.model === 'claude-sonnet-5-6' && f?.effort === 'medium' && /raised to sonnet/.test(r.out), r.out + r.err); }
+  { const f = filled(ses({ prompt: 'Finish the tidy.', model: 'claude-haiku-5-5', effort: 'medium' })); t('hook raises Haiku to Sonnet with no transcript too', f?.model === 'claude-sonnet-5-6', JSON.stringify(f)); }
   t('hook allows a light route on Haiku', from(opusMed, { prompt: 'Route: light', model: 'claude-haiku-5-5', effort: 'low' }).code === 0 && !from(opusMed, { prompt: 'Route: light', model: 'claude-haiku-5-5', effort: 'low' }).out);
   { const r = from(opusMed, { prompt: 'Route: feature-hard\nFix it.' }), f = filled(r); t('hook keeps and warns on a routed effort above the caller effort', warns(r) && /\(opus\/medium\)/.test(r.out) && f?.effort === 'high', r.err + r.out); }
-  t('hook warns on a set effort above the caller effort', warns(from(opusMed, { prompt: 'do it', model: 'claude-sonnet-5-5', effort: 'high' })));
-  { const r = from(opusLow, { prompt: 'Add a status page' }), f = filled(r); t('hook caps a default effort at the caller effort', f?.model === 'claude-sonnet-5-5' && f?.effort === 'low' && /effort capped/.test(r.out), r.out + r.err); }
-  t('hook allows a set effort equal to the caller effort', from(opusHigh, { prompt: 'do it', model: 'claude-sonnet-5-5', effort: 'high' }).code === 0);
+  t('hook warns on a set effort above the caller effort', warns(from(opusMed, { prompt: 'do it', model: 'claude-sonnet-5-6', effort: 'high' })));
+  { const r = from(opusLow, { prompt: 'Add a status page' }), f = filled(r); t('hook caps a default effort at the caller effort', f?.model === 'claude-sonnet-5-6' && f?.effort === 'low' && /effort capped/.test(r.out), r.out + r.err); }
+  t('hook allows a set effort equal to the caller effort', from(opusHigh, { prompt: 'do it', model: 'claude-sonnet-5-6', effort: 'high' }).code === 0);
   t('hook warns on a floor above the caller model', warns(from(haiku, { prompt: 'Pay run.\nFloor: money' })));
   t('hook skips a synthetic entry when it reads the caller model', warns(from(synth, { prompt: 'Route: critical' })));
   t('hook reads the caller model from the end of a large transcript', quiet(from(big, { prompt: 'Route: critical' })));
-  t('hook skips the caller check when the transcript is missing', from(path.join(tmp, 'no-such.jsonl'), { prompt: 'do it', model: 'claude-opus-5-5', effort: 'high' }).code === 0);
+  t('hook skips the caller check when the transcript is missing', from(path.join(tmp, 'no-such.jsonl'), { prompt: 'do it', model: 'claude-opus-5-6', effort: 'high' }).code === 0);
   t('hook leaves Agent calls to the Agent rules', from(sonnet, { subagent_type: 'general-purpose', prompt: 'x', model: 'opus' }, 'Agent').code === 0);
-  { const f = filled(ses({ prompt: 'Add a status page to Foreman' })); t('hook no longer guesses a session route from work words', f?.model === 'claude-sonnet-5-5' && f?.effort === 'medium', JSON.stringify(f)); }
+  { const f = filled(ses({ prompt: 'Add a status page to Foreman' })); t('hook no longer guesses a session route from work words', f?.model === 'claude-sonnet-5-6' && f?.effort === 'medium', JSON.stringify(f)); }
 }
 t('hook fails open on bad input', (() => { const r = spawnSync(process.execPath, [path.join(KIT, 'hooks', 'route-guard.mjs')], { input: '{not json', env, encoding: 'utf8' }); return r.status === 0; })());
 t('hook logs its decisions', /FILL: filled/.test(fs.readFileSync(path.join(rrepo, '.claude', 'tasks', 'p', 'routing.log'), 'utf8') + fs.readFileSync(path.join(rrepo, '.claude', 'routing.log'), 'utf8')));
@@ -474,10 +474,10 @@ const plan = wk('--plan').stdout;
 t('worker plan: route id', /\| a \|.*\| opus\/xhigh \|/.test(plan), plan);
 t('worker plan: floor applied', /\| b \|.*\| sonnet\/high \|/.test(plan));
 t('worker plan: legacy model/effort still works', /\| c \|.*\| sonnet\/medium \|/.test(plan));
-t('worker dry-run passes the model id and effort', /--model claude-opus-5-5 --effort xhigh/.test(wk('a', '--dry-run').stdout));
+t('worker dry-run passes the model id and effort', /--model claude-opus-5-6 --effort xhigh/.test(wk('a', '--dry-run').stdout));
 fs.mkdirSync(path.join(wrepo, '.claude', 'tasks', 'p'), { recursive: true });
 fs.writeFileSync(path.join(wrepo, '.claude', 'tasks', 'p', 'tokens.log'), 'x | c | m | 1 | $0 | exit-1\n');
-t('worker retries once at the same setting', /--model claude-sonnet-5-5 --effort medium/.test(wk('c', '--dry-run').stdout));
+t('worker retries once at the same setting', /--model claude-sonnet-5-6 --effort medium/.test(wk('c', '--dry-run').stdout));
 fs.appendFileSync(path.join(wrepo, '.claude', 'tasks', 'p', 'tokens.log'), 'x | c | m | 1 | $0 | exit-1\n');
 t('worker raises effort after the second failure', /--effort high/.test(wk('c', '--dry-run').stdout));
 fs.appendFileSync(path.join(wrepo, '.claude', 'tasks', 'p', 'tokens.log'), 'x | c | m | 1 | $0 | exit-1\n'.repeat(8));
@@ -1466,7 +1466,7 @@ if (BIN) {
   for (const raw of ['not json', '', '{}', '[]', 'null', '{"tool_name":"Bash"}', '{"tool_name":"Bash","tool_input":{"command":["cat",".env"]}}', '{"tool_name":"Bash","tool_input":{"command":"cat .env \\ud800"}}', '{"tool_name":"Bash","tool_input":{"command":"cat .env","n":1e400}}']) hook('guard.mjs', raw, e);
 
   const rg = (tool_input, tool_name = 'mcp__ccd_session__start_session') => hook('route-guard.mjs', { tool_name, tool_input, cwd: rrepo }, e);
-  for (const x of [{}, { prompt: 'do it', target: 'cloud' }, { prompt: 'x', model: 'opus[1m]', effort: 'high' }, { prompt: 'x', model: 'claude-opus-5-5', effort: 'ultra' }, { prompt: 'Route: nope', model: 'sonnet', effort: 'high' }, { prompt: 'Route: opus/high', model: 'sonnet', effort: 'high' }, { prompt: 'Route: gpt/high' }, { prompt: 'Route: opus/none' }, { prompt: '- Route: inherit' }, { prompt: '> Floor: money, permissions\nfix ledger posting', title: 'Ledger' }, { prompt: 'Program: p\nsearch files and clean up' }, { prompt: 'x', background: 'Route: critical\r\nFloor: money\r\n' }, { prompt: 'x', model: 'gpt' }, { prompt: 'x', effort: 'huge' }, { prompt: 'Floor: money', model: 'haiku' }, { prompt: 'Floor: nothing\nRoute:', description: 'd'.repeat(80) }]) rg(x);
+  for (const x of [{}, { prompt: 'do it', target: 'cloud' }, { prompt: 'x', model: 'opus[1m]', effort: 'high' }, { prompt: 'x', model: 'claude-opus-5-6', effort: 'ultra' }, { prompt: 'Route: nope', model: 'sonnet', effort: 'high' }, { prompt: 'Route: opus/high', model: 'sonnet', effort: 'high' }, { prompt: 'Route: gpt/high' }, { prompt: 'Route: opus/none' }, { prompt: '- Route: inherit' }, { prompt: '> Floor: money, permissions\nfix ledger posting', title: 'Ledger' }, { prompt: 'Program: p\nsearch files and clean up' }, { prompt: 'x', background: 'Route: critical\r\nFloor: money\r\n' }, { prompt: 'x', model: 'gpt' }, { prompt: 'x', effort: 'huge' }, { prompt: 'Floor: money', model: 'haiku' }, { prompt: 'Floor: nothing\nRoute:', description: 'd'.repeat(80) }]) rg(x);
   for (const x of [{ subagent_type: 'fork' }, { subagent_type: 'foreman:worker', prompt: 'x' }, { subagent_type: 'worker', prompt: 'Floor: money' }, { subagent_type: 'foreman:light', prompt: 'Route: critical' }, { subagent_type: 'foreman:architect', model: 'gpt' }, { subagent_type: 'other:worker', prompt: 'x' }, { prompt: 'Floor: money' }, { prompt: 'Floor: money', model: 'sonnet' }, { prompt: 'Floor: money', model: 'haiku', effort: 'high' }, { prompt: 'x', model: 'haiku' }, { prompt: 'Route: critical', model: 'haiku' }, { model: 'gpt' }, { prompt: 'Floor: money', model: 'gpt' }]) rg(x, 'Agent');
   rg({ prompt: 'x' }, 'Task'); rg({ prompt: 'x' }, 'Read');
 

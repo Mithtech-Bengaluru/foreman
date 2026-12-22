@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.0.13 (2026-12-22): session rules: orchestrate text matches the warn-only route guard and says the program approval is the ask; Sonnet and Opus ids 5.6. Not pushed or installed.
 - 3.0.11 (2026-12-20): the self-updater is removed.
 - 3.0.10 (2026-12-20): Foreman Read view (`kit/lib/sets.mjs`, wireframe `docs/programs/foreman/wireframe-sets.html`); rules-audit pass 2 merged from five sessions, notes in `docs/programs/rules-audit/pass2/`. Installed on the Mac mini; not pushed. Other computers need a pull and `install.mjs --update`. To check: that Claude receives the `ui-hint` line in a live session (the command line was at its weekly limit).
 - 3.0.9 (2026-12-20): audit follow-ups: E26 `ui-hint` hook; lessons RG09, OG26, OG10 filed; N03 retired. Orchestrate and frappe-dev stay a little over their word targets: less would lose a step.
