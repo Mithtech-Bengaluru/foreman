@@ -4,7 +4,7 @@
 - purpose: When work counts as finished and how Claude reports it.
 
 ## E06
-Run targeted tests as you work and the full gate once, before the push. Record the result in the PR or commit. Add a regression test for every bug fixed. Done means: the gate passes, you built and tested every approved requirement, no stub or mock ships. Check the real target. After a bug fix or an M or L task, update STATUS.md and record real lessons.
+Run targeted tests as you work: `<kit>/scripts/test-changed.mjs`. After a gate step fails, fix it and rerun only that step. Run the full gate once, on the final commit, before the push. Record the result in the PR or commit. Add a regression test for every bug fixed. Done means: the gate passes, you built and tested every approved requirement, no stub or mock ships. Check the real target. After a bug fix or an M or L task, update STATUS.md and record real lessons.
 - title: Finish means tested and checked
 - why: "Done" must mean the same thing every time. One full run per push keeps small changes fast.
 - check: git ship
