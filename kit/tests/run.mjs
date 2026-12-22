@@ -24,7 +24,7 @@ const env = { ...process.env, CLAUDE_CONFIG_DIR: path.join(tmp, 'claude'), FOREM
 fs.mkdirSync(env.CLAUDE_CONFIG_DIR);
 // protected sites are machine-specific: they live in the local config, never in guard-rules.json
 const PSITE = 'real-data.localhost';
-fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), JSON.stringify({ protectedSites: [PSITE] }));
+fs.writeFileSync(path.join(env.CLAUDE_CONFIG_DIR, 'foreman.local.json'), JSON.stringify({ protectedSites: [PSITE], minFreeGB: 0 })); // the real free disk must not decide a test
 const results = [];
 const t = (name, ok, detail = '') => results.push({ name, ok, detail });
 
