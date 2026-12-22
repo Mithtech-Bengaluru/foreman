@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.1.0 (2026-12-22): coordinator fix: `programs.mjs next <slug>` names the next step, the orchestrate skill has one event table, `worker.mjs --answer` closes questions. Installed on the Mac mini; not pushed. On hold until the owner starts them, one at a time: test rules, planning gates, question rules.
 - 3.0.13 (2026-12-22): session rules: orchestrate text matches the warn-only route guard and says the program approval is the ask; Sonnet and Opus ids 5.6. Not pushed or installed.
 - 3.0.11 (2026-12-20): the self-updater is removed.
 - 3.0.10 (2026-12-20): Foreman Read view (`kit/lib/sets.mjs`, wireframe `docs/programs/foreman/wireframe-sets.html`); rules-audit pass 2 merged from five sessions, notes in `docs/programs/rules-audit/pass2/`. Installed on the Mac mini; not pushed. Other computers need a pull and `install.mjs --update`. To check: that Claude receives the `ui-hint` line in a live session (the command line was at its weekly limit).

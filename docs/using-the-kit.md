@@ -105,6 +105,12 @@ To continue later, write `ORCHESTRATE resume <slug>`. The program's files are in
 node <clone>/kit/scripts/programs.mjs pending
 ```
 
+To see the one next step of a program (it changes nothing):
+
+```bash
+node <clone>/kit/scripts/programs.mjs next <slug>
+```
+
 ## 5. Close out parallel work
 Write `CONSOLIDATE <project>`. Claude finishes open work, merges every branch, worktree and other clone of the project on this computer into one, runs the gate, removes worktrees, deletes finished sessions and pushes to the upstream only (GitHub copies follow their sync job). `node <kit>/scripts/consolidate.mjs` shows the same table without changing anything.
 

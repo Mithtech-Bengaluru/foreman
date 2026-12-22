@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.0
+- New `programs.mjs next <slug>`: reads the approvals, briefs, tracker, questions, logs, git branches, machine health and last gate pass, and prints one next step, the reason, the command and who acts. It starts and writes nothing. Missing or disagreeing files are named. A visible session leaves no log, so its branch state is shown.
+- Orchestrate: one table of events (event, action, script, who) replaces the prose it overlaps. The skill is no longer than before.
+- `worker.mjs` prints the next step below its result line. `--answer` marks the unit's lines in `questions.md` as `[answered]`; `programs.mjs pending` and the desktop app count only open lines.
+- The brief parser moved to `kit/lib/brief.mjs`. `health.mjs` has `peek()`, a reading that stores nothing.
+
 ## 3.0.13
 - Orchestrate: the program approval counts as the user's request for unit sessions; a refused start runs headless. The route-guard step says the guard warns, not blocks, a setting above the caller's.
 - Routing: Sonnet and Opus model ids are 5.6.

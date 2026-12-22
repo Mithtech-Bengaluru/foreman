@@ -13,6 +13,7 @@ import * as R from '../lib/route.mjs';
 import { gitTests } from './git.mjs';
 import { checksAuditTests } from './checks-audit.mjs';
 import { consolidateAuditTests } from './consolidate-audit.mjs';
+import { nextTests } from './next.mjs';
 import { guardAuditTests } from './guard-audit.mjs';
 import { stampGate } from '../lib/git.mjs';
 import { makeTmp, removeStale } from './tmp.mjs';
@@ -572,6 +573,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   await gitTests(t, tmp, env);
   await checksAuditTests(t, tmp, env);
   await consolidateAuditTests(t, tmp, env);
+  await nextTests(t, tmp, env);
   guardAuditTests(t, tmp, hook);
 }
 

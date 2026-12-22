@@ -2,19 +2,22 @@
 // Starts one worker session for a unit (run by the orchestrator, from the project root).
 //   node kit/scripts/worker.mjs <slug> --plan               table of all units (starts nothing)
 //   node kit/scripts/worker.mjs <slug> <unit> [--dry-run]   worktree + owns.txt + claude -p
-//   node kit/scripts/worker.mjs <slug> <unit> --answer "<text>"   resume the unit with an answer
+//   node kit/scripts/worker.mjs <slug> <unit> --answer "<text>"   resume the unit with an answer; marks its questions answered
 //   node kit/scripts/worker.mjs <slug> <unit> --merged      after the unit merged: delete its build output folders
 // At most 3 units at once by default (`maxParallel`, 0 = no cap; rule P16); heavy jobs queue on machine-wide slots (P01).
 // A unit never starts twice (P05), never when the drive is below `minFreeGB`, and never when the
 // machine health is at hold or pause (P12).
 // Model/effort come from lib/route.mjs: the brief's `Route:` line (a route id, or legacy model/effort) and `Floor:` line.
 // A unit that failed before is escalated by the ladder (retry once, raise one step, then park).
+// After a unit ends it prints the program's next action (`programs.mjs next`) below the result line.
 // Usage is summed from stream-json; the unit is paused at 150% of its token estimate.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { KIT, readText, readJSON, exists, git, localConfig, IS_WIN, winQuote } from '../lib/common.mjs';
-import { loadRouting, resolve, escalate, logRoute, floorIds } from '../lib/route.mjs';
+import { loadRouting, escalate, logRoute } from '../lib/route.mjs';
+import { parseBrief, briefsDir, tasksDir, units as unitNames, runLog, markAnswered } from '../lib/brief.mjs';
+import { nextAction, showNext } from '../lib/programs.mjs';
 import { diskCheck } from '../lib/slots.mjs';
 import { check as healthCheck } from '../lib/health.mjs';
 import { strayFiles } from '../lib/guard.mjs';
@@ -27,36 +30,19 @@ if (!slug || !root) { console.error('usage: node kit/scripts/worker.mjs <slug> (
 const cfg = localConfig();
 const maxPar = Number(cfg.maxParallel ?? 3);
 const routing = loadRouting();
-const briefsDir = path.join(root, 'docs', 'programs', slug, 'briefs');
-const tasks = path.join(root, '.claude', 'tasks', slug);
+const tasks = tasksDir(root, slug);
 
-function parseBrief(unit) {
-  const t = readText(path.join(briefsDir, `${unit}.md`));
-  if (!t) throw new Error(`no brief docs/programs/${slug}/briefs/${unit}.md`);
-  const block = (name) => ((t.match(new RegExp('```' + name + '\\n([\\s\\S]*?)```')) || [])[1] || '').split('\n').map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
-  const rv = (t.match(/^[\s>*-]*Route:[ \t]*([a-z][\w./-]*)/im) || [])[1] || 'feature';
-  const floors = ((t.match(/^[\s>*-]*Floor:[ \t]*([^\n|]+)/im) || [])[1] || '').split(/[,\s]+/).filter((f) => floorIds(routing).includes(f));
-  const reason = (t.match(/Route:[^\n]*\|\s*Reason:\s*(.+)/i) || [])[1];
-  let r;
-  try { r = resolve(rv, { floors, routing, cfg }); } catch (e) { console.error(`bad Route/Floor in brief ${unit}: ${e.message}`); process.exit(2); }
-  return {
-    unit, owner: ((t.match(/Owner:\s*([^\n|]+)/i) || [])[1] || 'session').trim(),
-    wave: ((t.match(/Wave:\s*([^\n|]+)/i) || [])[1] || '?').trim(),
-    route: rv, floors, model: r.alias, effort: r.effort, reason: reason ? `${reason.trim()}${floors.length ? ` (floor ${floors.join(', ')})` : ''}` : r.reason,
-    tokens: Number(((t.match(/Token estimate:\s*([\d_,.]+)\s*(k)?/i) || [])[1] || '0').replace(/[_,]/g, '')) * (/Token estimate:\s*[\d_,.]+\s*k/i.test(t) ? 1000 : 1),
-    owns: block('owns'), contracts: block('contracts'), gate: ((t.match(/## Gate command\s*\n+`([^`]+)`/) || [])[1] || ''),
-  };
-}
+const parse = (unit) => { try { return parseBrief(root, slug, unit, { routing, cfg }); } catch (e) { console.error(e.message); process.exit(2); } };
 
 if (flag('--plan')) {
-  const units = exists(briefsDir) ? fs.readdirSync(briefsDir).filter((f) => f.endsWith('.md')).map((f) => parseBrief(f.slice(0, -3))) : [];
+  const units = unitNames(root, slug).map(parse);
   console.log('| Unit | Wave | Owned files | Model/effort | Reason | Token estimate | Owner |\n|---|---|---|---|---|---|---|');
   for (const u of units) console.log(`| ${u.unit} | ${u.wave} | ${u.owns.join('<br>')} | ${u.model}/${u.effort} | ${u.reason} | ${u.tokens.toLocaleString('en')} | ${u.owner} |`);
   console.log(`\n${units.length} unit(s), ${units.reduce((a, u) => a + u.tokens, 0).toLocaleString('en')} tokens estimated. No session started. Max parallel: ${maxPar || 'no cap'}.`);
   process.exit(0);
 }
 
-const u = parseBrief(unitArg);
+const u = parse(unitArg);
 if (u.owner.startsWith('person:')) { console.log(`${u.unit} | blocked | assigned to ${u.owner}; give them docs/programs/${slug}/briefs/${u.unit}.md | 0 | none`); process.exit(0); }
 
 // parallel limit
@@ -83,9 +69,7 @@ if (health.code > 0) { console.log(`${u.unit} | blocked | machine health ${healt
 // worktree on unit/<slug>/<unit> from feat/<slug>
 const branch = `unit/${slug}/${u.unit}`;
 // stop rule as code: failed runs of this unit (since its last finish) -> retry once, raise one step, then park
-const tlog = readText(path.join(tasks, 'tokens.log')).split('\n').filter((l) => l.split(' | ')[1] === u.unit);
-let failures = 0;
-for (const l of tlog) { const st = l.split(' | ').pop().trim(); if (st === 'finished') failures = 0; else if (st.startsWith('exit-')) failures++; }
+const { failures } = runLog(root, slug, u.unit);
 const base = { model: u.model, effort: u.effort };
 const esc = escalate(base, failures, { routing, cfg });
 if (esc.action === 'park') { console.log(`${u.unit} | blocked | failed ${failures} time(s); ${esc.reason}; ask: simplify, split or stop | 0 | escalation`); process.exit(0); }
@@ -116,7 +100,7 @@ const excl = path.join(common, 'info', 'exclude');
 if (!readText(excl).includes('.claude/owns.txt')) fs.appendFileSync(excl, '\n.claude/owns.txt\n.claude/tasks/\n');
 fs.mkdirSync(path.join(wt, '.claude', 'tasks', slug), { recursive: true });
 fs.writeFileSync(path.join(wt, '.claude', 'owns.txt'), u.owns.concat(u.contracts.map((c) => `contract:${c}`)).join('\n') + '\n');
-fs.copyFileSync(path.join(briefsDir, `${u.unit}.md`), path.join(wt, '.claude', 'tasks', slug, 'brief.md'));
+fs.copyFileSync(path.join(briefsDir(root, slug), `${u.unit}.md`), path.join(wt, '.claude', 'tasks', slug, 'brief.md'));
 
 logRoute({ cwd: root, program: slug, label: u.unit, model, effort: u.effort, reason: u.reason });
 // the unit's own changes start where its branch left the program branch (covers earlier runs too)
@@ -126,7 +110,10 @@ const unitBase = () => git(wt, 'merge-base', 'HEAD', `feat/${slug}`).out || star
 const childEnv = { ...process.env, CARGO_TARGET_DIR: path.join(wt, 'target'), CARGO_BUILD_JOBS: process.env.CARGO_BUILD_JOBS || '4', FOREMAN_UNIT: u.unit, FOREMAN_PROGRAM: slug };
 if (IS_WIN) fs.writeFileSync(sysFile, sysText);
 const child = spawn('claude', IS_WIN ? cmd.map(winQuote) : cmd, { cwd: wt, shell: IS_WIN, stdio: ['ignore', 'pipe', 'pipe'], env: childEnv });
-fs.writeFileSync(path.join(running, u.unit), String(child.pid));
+if (child.pid) {
+  fs.writeFileSync(path.join(running, u.unit), String(child.pid));
+  if (val('--answer')) markAnswered(root, slug, u.unit); // the unit has the answer now
+}
 let used = 0, cost = 0, result = '', paused = false, buf = '';
 const perMsg = new Map(); // message id -> tokens (last usage seen wins)
 const noCap = exists(path.join(tasks, 'nocap')) || (cfg.noTokenCap || []).includes(path.basename(root));
@@ -156,4 +143,5 @@ child.on('close', (code) => {
   if (strays.length) { process.exitCode = 1; console.log(`${u.unit} | blocked | changed outside owns: ${strays.join(', ')}; review or revert before merge | ${used} | owns`); }
   else if (paused) console.log(`${u.unit} | blocked | paused at ${used} tokens (150% of ${u.tokens}); ask: continue, simplify or stop | ${used} | budget`);
   else console.log(result.includes('|') ? result : `${u.unit} | ${code === 0 ? 'done' : 'blocked'} | ${result || 'no summary'}${next ? ` (next run: ${next.action} ${next.model.replace('claude-', '')}/${next.effort})` : ''} | ${used} | see questions.md`);
+  try { console.log(showNext(nextAction(slug, { repo: root, cfg }))); } catch (e) { console.log(`next: not known (${e.message})`); }
 });
