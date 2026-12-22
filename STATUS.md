@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.1.2 (2026-12-23): test script fixes: style changes run the tests that name the file, a site wait ends after 10 minutes, and printed worktree commands take the site lock. Not pushed.
 - 3.1.1 (2026-12-23): tests: levels by how new and how risky the work is (`kit/templates/test-levels.md`, E06); `test-changed.mjs` prints the exact command when it cannot help, uses the repo's own Python or unittest, and takes a free site from the pool; `node kit/foreman.mjs tests` shows where test time goes. Not pushed. Baseline, 14 days to 2026-12-23: 120 h added up, 63 h in runs over 5 minutes, 29% inside the tests. Measure again 2026-12-30; target: half the hours over 5 minutes, and count escaped bugs.
 - 3.1.0 (2026-12-22): coordinator fix: `programs.mjs next <slug>` names the next step, the orchestrate skill has one event table, `worker.mjs --answer` closes questions. Installed on the Mac mini; not pushed. On hold until the owner starts them, one at a time: planning gates, question rules.
 - 3.0.13 (2026-12-22): session rules: orchestrate text matches the warn-only route guard and says the program approval is the ask; Sonnet and Opus ids 5.6. Not pushed or installed.
@@ -12,7 +13,7 @@
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- Tests: the site pool is empty until the Frappe rules session makes the sites (`testSites` in the local config: a name, or `{ "site", "apps" }`). TonalDepth's gate is made faster in its own repo. Proven blocks wait for the owner's decision on the feature map.
+- Tests: the site pool is empty until the Frappe rules session makes the sites (`testSites` in the local config: a name, or `{ "site", "apps" }`). TonalDepth's gate, a save-and-load test for generated screens and a review of the 984 accepted findings run in its own repo. Proven blocks wait for the owner's decision on the feature map.
 - Owner: let `test-changed.mjs` run Frappe worktrees itself (it now prints the command). About 70% of Frappe test runs were made that way.
 - **`foreman-next`** (L, goes to the next developer): `docs/programs/foreman-next/prompt.md`. Points 3 and 4 touch the MCP servers parked 2026-12-15: confirm first.
 - Owner: open suggestions in `docs/programs/kit-rules-review/second-cut.md` not taken up by the rules audit; outside skills overlapping kit rules (impeccable, refero-design, design-taste-frontend, `run` against Offload); old Claude project folders for removed paths.
@@ -24,6 +25,7 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-23: a test pass on the same code counts on every site of the bench; the sites share one bench.
 - 2026-12-23: tests follow novelty and risk (E06): proven and unchanged gets connection tests; money, permissions, data and shared contracts get the module's full suite; slow runs once, when the change is complete; one full gate per push stays.
 - 2026-12-20 (rules-audit pass 2): single-project lessons stay; clone addresses may stay in README and the guide; F22 and E35 stay; V05 and M04 may name the owner's own projects; consolidate makes the one push when it follows orchestrate; the self-updater goes; B03 (exact amounts, Frappe way) and B12 (`gst-india` at checkout allowed) reworded.
 - 2026-12-20: the guard asks before `gh pr merge` and a remote branch or tag delete (E07). `pkill` and database dumps get no prompt; a plain push stays unasked.

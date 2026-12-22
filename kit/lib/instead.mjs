@@ -57,7 +57,8 @@ export function worktreeCommands(top, app, modules, site) {
   const main = (git(top, 'worktree', 'list', '--porcelain').out.match(/^worktree (.+)$/m) || [])[1];
   const apps = findUp(top, 'sites/apps.txt') || (main && findUp(main, 'sites/apps.txt')), bench = apps && path.dirname(path.dirname(apps));
   if (!bench || !exists(path.join(bench, 'apps', app))) return null;
-  const one = (m) => `PYTHONPATH=${q(top)} bench --site ${site || '<dev site>'} run-tests --app ${app} --module ${m}`;
+  // the same lock test-changed.mjs takes, so two sessions never test on one site at the same time
+  const on = site || '<dev site>', one = (m) => `PYTHONPATH=${q(top)} node ${q(path.join(KIT, 'scripts', 'slot.mjs'))} run --site ${on} --label ${q(path.basename(top))} -- bench --site ${on} run-tests --app ${app} --module ${m}`;
   // several modules: one line that runs them all and still fails when one fails
   return { bench, cmds: modules.length < 2 ? modules.map((m) => `(cd ${q(bench)} && ${one(m)})`) : [`(cd ${q(bench)}; f=0; for m in ${modules.join(' ')}; do ${one('$m')} || f=1; done; exit $f)`] };
 }

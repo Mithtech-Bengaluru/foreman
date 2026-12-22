@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Run only the tests that belong to the changed files. Picks the runner per package: Vitest, Jest, Cargo, pytest or Frappe.
-//   node kit/scripts/test-changed.mjs [--base <ref>] [--site <dev site>] [--failfast] [--again] [--dry-run]
+//   node kit/scripts/test-changed.mjs [--base <ref>] [--site <dev site>] [--wait <minutes>] [--failfast] [--again] [--dry-run]
 // Runners work side by side. A run that passed on exactly the same code in the last 2 hours is not repeated (--again).
 // Changed files: everything since the base, committed or not. Base: --base, else feat/<slug> on a unit/<slug>/<unit>
 // branch, else the default branch on the remote, else HEAD.
-// Frappe site: --site, else the first free site of the pool (`testSites` in the local config). One run per site at a time.
+// Frappe site: --site, else the first free site of the pool (`testSites` in the local config). One run per site at a time;
+// it waits at most --wait minutes (10) and then names who holds the site. A pass on the same code counts on every site of the bench.
 // Nothing to run, a full suite needed, or a run that cannot start: it prints the exact command to use instead.
 // Exit 0 pass, 1 a test failed, 2 cannot run, 3 no test belongs to the changed files.
 // This is not the gate: the full suite still runs before a push.
@@ -13,7 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { run, git, exists, readText, readJSON, IS_WIN } from '../lib/common.mjs';
 import { devBench, isDevSite } from '../lib/site.mjs';
-import { poolSites, takeSite } from '../lib/sitepool.mjs';
+import { poolSites, takeSite, WAIT_MIN } from '../lib/sitepool.mjs';
 import { release } from '../lib/slots.mjs';
 import { pyRunner, withPytest, suiteFor, checkFor, lintFor, worktreeCommands } from '../lib/instead.mjs';
 import { record, state, stillGood } from '../lib/runs.mjs';
@@ -49,17 +50,30 @@ const pyTests = (f) => {
   const uses = new RegExp(`(?<![\\w.])${esc(mod.join('.'))}(?!\\w)${mod.length > 1 ? `|from\\s+${esc(mod.slice(0, -1).join('.'))}\\s+import\\s+(\\([^)]*|[^\\n]*)\\b${esc(last)}\\b` : ''}`);
   return tests.filter((t) => uses.test(readText(path.join(top, t))));
 };
+// style tests: test files that read or name a style sheet. A change runs the ones that name its file.
+let styled; const styleTests = () => (styled ??= tracked.filter((t) => /(\.(test|spec)\.[cm]?[jt]sx?|(^|\/)(test_[^/]*|[^/]*_test)\.py)$/.test(t) && exists(path.join(top, t))).map((t) => ({ t, s: readText(path.join(top, t)) })).filter((x) => /\.(css|scss|less)\b/.test(x.s)));
+const jsRunner = (f) => {
+  const dir = up(f, 'package.json'), p = dir && readJSON(path.join(dir, 'package.json'), {}), deps = { ...p?.dependencies, ...p?.devDependencies };
+  const runner = dir && (bin(dir, 'vitest') && (deps.vitest || /vitest/.test(p.scripts?.test || '')) ? 'vitest' : bin(dir, 'jest') && (deps.jest || /jest/.test(p.scripts?.test || '')) ? 'jest' : null);
+  return { runner, dir };
+};
+const addJs = ({ runner, dir }, f) => add(`${runner}:${dir}`, () => ({ runner, dir, cmd: (i) => [bin(dir, runner), ...(runner === 'vitest' ? ['related', '--run', '--passWithNoTests'] : ['--passWithNoTests', '--findRelatedTests']), ...i] }), path.join(top, f));
+const addPy = (t) => (app ? add(`frappe:${t}`, () => ({ runner: 'frappe', module: t.replace(/\.py$/, '').split('/').join('.') })) : add('python', () => ({ runner: pyRunner(top).name, dir: top, cmd: (i) => [...pyRunner(top).cmd, ...i] }), t));
+const addStyle = ({ t, s }) => {
+  if (/\.py$/.test(t)) return addPy(t);
+  if (/['"]node:test['"]/.test(s)) return add('node', () => ({ runner: 'node --test', dir: top, cmd: (i) => ['node', '--test', ...i] }), t);
+  const j = jsRunner(t); if (j.runner) return addJs(j, t);
+  none.push(t);
+};
 const MANY = 8; // more test files than this import it: a shared module, so the suite runs once instead
 
 for (const f of changed) {
   const name = path.basename(f), gone = !exists(path.join(top, f));
   if (/^(package\.json|Cargo\.toml|pyproject\.toml|conftest\.py|hooks\.py|patches\.txt)$|lock(\.ya?ml|\.json)?$|\.config\.[cm]?[jt]s$/.test(name)) { full.push(f); continue; }
   if (/\.([cm]?[jt]sx?|vue|svelte)$/.test(name)) {
-    const dir = up(f, 'package.json');
-    const p = dir && readJSON(path.join(dir, 'package.json'), {}), deps = { ...p?.dependencies, ...p?.devDependencies };
-    const runner = dir && (bin(dir, 'vitest') && (deps.vitest || /vitest/.test(p.scripts?.test || '')) ? 'vitest' : bin(dir, 'jest') && (deps.jest || /jest/.test(p.scripts?.test || '')) ? 'jest' : null);
-    if (!runner || gone) { none.push(f); continue; }
-    add(`${runner}:${dir}`, () => ({ runner, dir, cmd: (i) => [bin(dir, runner), ...(runner === 'vitest' ? ['related', '--run', '--passWithNoTests'] : ['--passWithNoTests', '--findRelatedTests']), ...i] }), path.join(top, f));
+    const j = jsRunner(f);
+    if (!j.runner || gone) { none.push(f); continue; }
+    addJs(j, f);
   } else if (/\.rs$/.test(name)) {
     const dir = up(f, 'Cargo.toml'), pkg = dir && (readText(path.join(dir, 'Cargo.toml')).match(/\[package\][^[]*?\bname\s*=\s*"([^"]+)"/) || [])[1];
     if (!pkg) { none.push(f); continue; }
@@ -68,12 +82,13 @@ for (const f of changed) {
     const ts = pyTests(f);
     if (!ts.length) { none.push(f); continue; }
     if (ts.length > MANY) { full.push(f); continue; }
-    if (app) for (const t of ts) add(`frappe:${t}`, () => ({ runner: 'frappe', module: t.replace(/\.py$/, '').split('/').join('.') }));
-    else for (const t of ts) add('python', () => ({ runner: pyRunner(top).name, dir: top, cmd: (i) => [...pyRunner(top).cmd, ...i] }), t);
+    ts.forEach(addPy);
   } else if (app && /\/doctype\/([^/]+)\/\1\.json$/.test(f) && pyTests(f).length) {
-    for (const t of pyTests(f)) add(`frappe:${t}`, () => ({ runner: 'frappe', module: t.replace(/\.py$/, '').split('/').join('.') }));
-  } else if (/\.(css|scss|less)$/.test(name)) style.push(f);
-  else if (/\.(json|html|go|dart)$/.test(name)) none.push(f);
+    pyTests(f).forEach(addPy);
+  } else if (/\.(css|scss|less)$/.test(name)) {
+    const names = new RegExp(`(?<![\\w.-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`), named = styleTests().filter((x) => names.test(x.s));
+    if (!styleTests().length) style.push(f); else if (named.length > MANY) full.push(f); else if (named.length) named.forEach(addStyle); else none.push(f);
+  } else if (/\.(json|html|go|dart)$/.test(name)) none.push(f);
 }
 
 // Frappe tests run on the bench's own checkout and a dev site; anything else would test other code or real data
@@ -82,14 +97,14 @@ let blocked = 0, lock = null, waited = 0;
 if (app) {
   const mods = [...jobs.values()].filter((j) => j.runner === 'frappe').map((j) => j.module), given = val('--site');
   instead.app = app; if (given && isDevSite(given)) instead.site = given;
-  const wt = worktreeCommands(top, app, mods, instead.site); if (wt) { instead.bench = wt.bench; if (fs.realpathSync(path.join(wt.bench, 'apps', app)) !== fs.realpathSync(top)) instead.tree = top; }
+  const wt = worktreeCommands(top, app, mods, instead.site || (given ? null : poolSites(app)[0])); if (wt) { instead.bench = wt.bench; if (fs.realpathSync(path.join(wt.bench, 'apps', app)) !== fs.realpathSync(top)) instead.tree = top; }
   if (mods.length) {
     try {
       const pool = given ? [given] : poolSites(app);
       const { bench, site } = devBench(top, app, pool[0]); instead.site = site;
       let use = site;
       if (!dry) {
-        const t = await takeSite(pool.length ? pool : [site], { label: `test-changed ${app}`, onWait: (l) => console.log(`test-changed: waiting for a free test site (${l.join(', ')})`) });
+        const t = await takeSite(pool.length ? pool : [site], { label: `test-changed ${app}`, waitMs: (Number(val('--wait') ?? WAIT_MIN) || 0) * 6e4, onWait: (l) => console.log(`test-changed: waiting for a free test site (${l.join(', ')})`) });
         ({ site: use, lock, waited } = t); process.on('exit', () => release(lock)); instead.site = use;
         if (waited) console.log(`test-changed: waited ${waited} s for ${use}`);
       }
@@ -98,7 +113,7 @@ if (app) {
     } catch (e) {
       for (const [k, j] of jobs) if (j.runner === 'frappe') jobs.delete(k);
       blocked++; console.error(`test-changed: ${e.message}`);
-      if (instead.tree) console.error(`  this is a worktree. Run its code on a dev site that holds its DocTypes${instead.site ? '' : ' (name one)'}:\n${wt.cmds.map((c) => `  ${c}`).join('\n')}`);
+      if (instead.tree) console.error(`  this is a worktree. Run its code on a dev site that holds its DocTypes${instead.site || poolSites(app).length ? '' : ' (name one)'}:\n${wt.cmds.map((c) => `  ${c}`).join('\n')}`);
     }
   }
 }

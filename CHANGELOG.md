@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.1.2
+- `test-changed.mjs`: a style change runs the tests that name the file. "No test needed" appears only in a repo without style tests (3.1.1 said it everywhere, also in TonalDepth).
+- A run waits at most 10 minutes for a test site (`--wait <minutes>`), then stops and names who holds it.
+- `slot.mjs run --site <site>`: one run per test site, with the lock `test-changed.mjs` takes. The command printed for a Frappe worktree uses it.
+- A pass on the same code counts on every site of the bench (owner), now fixed by a test.
+
 ## 3.1.1
 - Tests follow how new and how risky the work is (owner). New `kit/templates/test-levels.md`: style, connection, changed, new, critical. E06, P09, the stack skills, the worker and the brief point to it. A run over one minute waits until the change is complete.
 - `test-changed.mjs`: prints the exact command when no test belongs to a file, a full suite is needed or a run cannot start. Finds Python tests that import the changed module. Uses uv, a virtual environment or `python3`, and unittest when none has pytest; unittest that finds 0 tests is "cannot run", never a pass. A DocType JSON runs its own test. A style change needs no test.
