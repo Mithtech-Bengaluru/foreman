@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// COLLECT (maintainer only, manual, zero tokens). Reads inbox/*.json on main (one branch only), validates each
+// COLLECT (maintainer only, manual, zero tokens). Reads inbox/*.json from main and from the inbox branch as data
+// (that branch is never merged: anyone who can push it could change kit code), validates each
 // entry, shows a summary of 10 lines or fewer and accepts nothing without your yes. On yes:
 // writes lessons into kit/lessons/<stack>.md, catalogue entries into catalog/,
 // regenerates RULES.md and the skill rule blocks, bumps the version, tags a release, pushes
-// main and the tag, and removes the processed inbox files.
+// main and the tag, and removes the processed inbox files. Nothing in the checkout changes before the yes.
 //   node kit/maintain.mjs [--dry-run]
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { KIT, REPO, readJSON, writeJSON, readText, git, run, semverCmp } from './lib/common.mjs';
@@ -17,20 +19,39 @@ const die = (m) => { console.error(m); process.exit(1); };
 if (git(REPO, 'rev-parse', '--abbrev-ref', 'HEAD').out !== 'main') die('switch the kit repo to main first');
 if (git(REPO, 'status', '--porcelain', '--untracked-files=no').out) die('the kit repo has uncommitted changes; commit or stash them first');
 git(REPO, 'fetch', '--quiet', '--prune', 'origin', '+refs/heads/main:refs/remotes/origin/main');
-if (git(REPO, 'merge', '--ff-only', '--quiet', 'origin/main').code !== 0) die('local main is not a fast-forward of origin/main');
+// no pull here: the checkout stays as it is until the yes
+if (git(REPO, 'merge-base', '--is-ancestor', 'origin/main', 'HEAD').code !== 0) die('local main is behind origin/main; run: git pull --ff-only');
 
-// entries wait on the `inbox` branch (contribute.mjs flush); bring its files into this checkout
-const hasInbox = git(REPO, 'fetch', '--quiet', 'origin', '+refs/heads/inbox:refs/remotes/origin/inbox').code === 0;
-if (hasInbox && git(REPO, 'merge-base', '--is-ancestor', 'origin/inbox', 'HEAD').code !== 0 && git(REPO, 'merge', '--quiet', '--no-edit', 'origin/inbox').code !== 0) die('could not merge the inbox branch into main; merge it by hand first');
-const inboxFiles = fs.existsSync(path.join(REPO, 'inbox')) ? fs.readdirSync(path.join(REPO, 'inbox')).filter((f) => /^[\w.-]+\.json$/.test(f)).map((f) => `inbox/${f}`) : [];
+// entries wait on the `inbox` branch (contribute.mjs flush); only its inbox/*.json files are read, never merged
+const fetchInbox = () => git(REPO, 'fetch', '--quiet', 'origin', '+refs/heads/inbox:refs/remotes/origin/inbox').code === 0;
+const hasInbox = fetchInbox();
+// regular files only (no symlinks): { path -> { blob, size } }
+function entries(ref) {
+  const out = new Map();
+  for (const line of git(REPO, 'ls-tree', '-l', ref, 'inbox/').out.split('\n')) {
+    const m = line.match(/^100(?:644|755) blob ([0-9a-f]+) +(\d+)\t(inbox\/[\w.-]+\.json)$/);
+    if (m) out.set(m[3], { blob: m[1], size: Number(m[2]) });
+  }
+  return out;
+}
+const local = entries('HEAD'), found = new Map(local);
+if (hasInbox) {
+  // only what the inbox branch added or changed since it left main: a processed entry does not come back
+  const diff = git(REPO, 'diff', '--name-only', '--no-renames', '--diff-filter=AM', 'HEAD...origin/inbox', '--', 'inbox');
+  if (diff.code !== 0) die('could not compare the inbox branch with main');
+  const remote = entries('origin/inbox');
+  for (const f of diff.out.split('\n')) if (remote.has(f)) found.set(f, remote.get(f));
+}
+const inboxFiles = [...found.keys()].sort();
 const rules = loadRules();
 rules.lessons ||= [];
 const allRules = [...rules.groups.flatMap((g) => g.rules.map((r) => r.text)), ...rules.lessons.map((l) => l.text)];
 const accepted = { lesson: [], catalog: [] }, rejected = [];
 const seen = new Set();
 for (const f of inboxFiles) {
-  const raw = readText(path.join(REPO, f));
-  if (raw.length > 4000) { rejected.push([f, 'file too large']); continue; }
+  const { blob, size } = found.get(f);
+  if (size > 4000) { rejected.push([f, 'file too large']); continue; }
+  const raw = git(REPO, 'cat-file', 'blob', blob).out;
   const v = validate(raw);
   if (!v.ok) { rejected.push([f, v.errs.join('; ')]); continue; }
   const e = v.entry;
@@ -83,13 +104,31 @@ const next = accepted.lesson.length ? `${ma}.${mi + 1}.0` : `${ma}.${mi}.${pa + 
 fs.writeFileSync(path.join(KIT, 'VERSION'), next + '\n');
 const pj = path.join(KIT, '.claude-plugin', 'plugin.json');
 writeJSON(pj, { ...readJSON(pj), version: next });
-git(REPO, 'rm', '--quiet', '--ignore-unmatch', '--', ...inboxFiles);
-git(REPO, 'add', 'kit', 'catalog', 'RULES.md', 'LESSONS.md', 'SKILLS.md');
+if (local.size) git(REPO, 'rm', '--quiet', '--ignore-unmatch', '--', ...local.keys());
+if (git(REPO, 'add', 'kit', 'catalog', 'RULES.md', 'SKILLS.md').code !== 0) die('git add failed');
 const msg = `kit v${next}: ${accepted.lesson.length} lesson(s), ${accepted.catalog.length} catalogue entr(ies)`;
 if (git(REPO, 'commit', '--quiet', '-m', msg).code !== 0) die('commit failed');
 const signed = !!git(REPO, 'config', 'user.signingkey').out;
 git(REPO, 'tag', signed ? '-s' : '-a', `v${next}`, '-m', msg);
 const push = git(REPO, 'push', '--quiet', '--atomic', 'origin', 'main', `v${next}`);
 if (push.code !== 0) die(`push failed: ${push.err.split('\n')[0]}. The commit and tag v${next} exist locally; fix the cause, then: git pull --rebase && git push --atomic origin main v${next}`);
-if (hasInbox) git(REPO, 'push', '--quiet', 'origin', 'main:refs/heads/inbox'); // fast-forward: inbox restarts from the release
+// the inbox branch restarts from the release: a new commit on top of it with main's files, so the push is a
+// fast-forward and main never takes its history. Entries that arrived meanwhile stay on it.
+function resetInbox() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'foreman-collect-'));
+  const idx = (...a) => run('git', ['-C', REPO, ...a], { env: { ...process.env, GIT_INDEX_FILE: path.join(dir, 'index') } });
+  const processed = new Set([...found].map(([f, v]) => `${f} ${v.blob}`));
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (!fetchInbox()) return false;
+      if (idx('read-tree', 'HEAD').code !== 0) return false;
+      for (const [f, v] of entries('origin/inbox')) if (!processed.has(`${f} ${v.blob}`)) idx('update-index', '--add', '--cacheinfo', `100644,${v.blob},${f}`);
+      const tree = idx('write-tree').out;
+      const commit = git(REPO, 'commit-tree', tree, '-p', 'origin/inbox', '-p', 'HEAD', '-m', `inbox: restart from v${next}`).out;
+      if (commit && git(REPO, 'push', '--quiet', 'origin', `${commit}:refs/heads/inbox`).code === 0) return true;
+    }
+    return false;
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+if (hasInbox && !resetInbox()) console.error('the inbox branch could not be restarted; its processed entries stay there');
 console.log(`released v${next}; ${inboxFiles.length} inbox file(s) processed. ${signed ? 'Tag signed.' : 'Tag not signed (set user.signingkey to sign).'}`);

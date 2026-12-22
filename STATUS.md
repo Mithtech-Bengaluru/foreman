@@ -1,7 +1,7 @@
 # Foreman: status
 
 ## Now
-- 3.2.1 (2026-12-23): shell advice and settings per operating system in `kit/os/`; zsh passes unmatched wildcards through in Claude's commands. Windows and Linux only simulated. Not pushed. Older system checks stay spread over about 17 kit files; moving them is a separate job.
+- 3.3.2 (2026-12-23): shell advice and settings per operating system in `kit/os/`; zsh passes unmatched wildcards through in Claude's commands. Windows and Linux only simulated. Not pushed. Older system checks stay spread over about 17 kit files; moving them is a separate job.
 - 3.2.0 (2026-12-23): coordinator: units run headless at the route's own setting; failed starts raise nothing; `next` adds a `meanwhile` step; visible sessions log start and end. Installed on the Mac mini; not pushed. Not yet tried on a real program. Later: record whether a unit passes its check the first time, to tune the routes.
 - 3.1.2 (2026-12-23): test script fixes: style changes run the tests that name the file, a site wait ends after 10 minutes, and printed worktree commands take the site lock. Not pushed.
 - 3.1.1 (2026-12-23): tests: levels by how new and how risky the work is (`kit/templates/test-levels.md`, E06); `test-changed.mjs` prints the exact command when it cannot help, uses the repo's own Python or unittest, and takes a free site from the pool; `node kit/foreman.mjs tests` shows where test time goes. Not pushed. Baseline, 14 days to 2026-12-23: 120 h added up, 63 h in runs over 5 minutes, 29% inside the tests. Measure again 2026-12-30; target: half the hours over 5 minutes, and count escaped bugs.

@@ -47,7 +47,7 @@ Full guide: [docs/using-the-kit.md](docs/using-the-kit.md).
 ## Updates and contributions
 - Updates never install themselves. Pull, then run `node <kit>/install.mjs --update`. To go back, check out an earlier commit and run the same command.
 - The repo has one working branch, `main`. Lessons and catalogue entries are saved on this computer by `node <kit>/scripts/contribute.mjs ...` and sent to the `inbox` branch only with `contribute.mjs flush`.
-- Maintainer only: `node kit/maintain.mjs` merges the `inbox` branch, validates the entries, shows a summary, accepts nothing without a yes, then releases.
+- Maintainer only: `node kit/maintain.mjs` reads the entries from the `inbox` branch (it never merges it), validates them, shows a summary, accepts nothing without a yes, then releases.
 - Skills have their own daily sync (see Skills below).
 
 ## Skills
