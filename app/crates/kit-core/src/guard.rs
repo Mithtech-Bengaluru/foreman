@@ -136,27 +136,49 @@ fn expand(p: &str, dir: &str) -> String {
     };
     norm(&resolve(dir, &p))
 }
+fn unbrace(s: &str) -> String {
+    let mut parts = s.split("${");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for p in parts {
+        let n = p.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(p.len());
+        if n > 0 && p[n..].starts_with('}') {
+            out.push('$');
+            out.push_str(&p[..n]);
+            out.push_str(&p[n + 1..]);
+        } else {
+            out.push_str("${");
+            out.push_str(p);
+        }
+    }
+    out
+}
 /// Split into simple commands; follow `cd DIR` so later git calls use the right repo.
 fn commands(cmd: &str, cwd: &str) -> Vec<Cmd> {
     let mut out = Vec::new();
     let mut dir = cwd.to_string();
     let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for seg in Re::new(SPLIT, "").split(&structural(cmd)) {
+    // ${NAME} and $NAME are the same word; unbraced first, or a quoted "${NAME}" or a brace split loses the name
+    for seg in Re::new(SPLIT, "").split(&structural(&unbrace(cmd))) {
         let mut w = js::words(seg);
+        let mut set: Vec<(String, Option<String>)> = Vec::new();
         if w.first().is_some_and(|x| x == "export") && w.get(1).is_some_and(|x| assignment(x)) {
             w.remove(0);
         }
         let skip = w.iter().take_while(|x| assignment(x) || WRAPPERS.contains(&x.as_str())).count();
         for x in w.drain(..skip) {
             if let Some((name, val)) = x.split_once('=').filter(|(n, _)| assignment(&format!("{n}="))) {
-                if !val.is_empty() && !val.contains(['$', '`', '*', '?', '~', '\\']) && val != "''" {
-                    vars.insert(name.to_string(), val.to_string());
-                } else {
-                    vars.remove(name);
-                }
+                let plain = !val.is_empty() && !val.contains(['$', '`', '*', '?', '~', '\\']) && val != "''";
+                set.push((name.to_string(), plain.then(|| val.to_string())));
             }
         }
+        // a shell keeps NAME=value only when no command follows it on the same segment
         if w.is_empty() {
+            for (name, val) in set {
+                match val {
+                    Some(v) => vars.insert(name, v),
+                    None => vars.remove(&name),
+                };
+            }
             continue;
         }
         if w[0] == "cd" && w.len() > 1 {
@@ -170,6 +192,41 @@ fn commands(cmd: &str, cwd: &str) -> Vec<Cmd> {
         out.push(Cmd { w, dir: dir.clone(), vars: vars.clone() });
     }
     out
+}
+fn sub_vars(x: &str, vars: &std::collections::HashMap<String, String>) -> String {
+    let mut out = String::new();
+    let mut rest = x;
+    while let Some(i) = rest.find('$') {
+        out.push_str(&rest[..i]);
+        let tail = &rest[i + 1..];
+        let braced = tail.starts_with('{');
+        let body = if braced { &tail[1..] } else { tail };
+        let n = body.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(body.len());
+        let closed = !braced || body[n..].starts_with('}');
+        match vars.get(&body[..n]).filter(|_| n > 0 && closed) {
+            Some(v) => {
+                out.push_str(v);
+                rest = &body[n + usize::from(braced)..];
+            }
+            None => {
+                out.push('$');
+                rest = tail;
+            }
+        }
+    }
+    out + rest
+}
+/// commands that run the bench command they are given
+const RUNNERS: [&str; 5] = ["timeout", "gtimeout", "lockf", "flock", "caffeinate"];
+/// words with variables filled in and `--site=x` split
+fn bench_words(w: &[String], vars: &std::collections::HashMap<String, String>) -> Vec<String> {
+    w.iter()
+        .map(|x| sub_vars(x, vars))
+        .flat_map(|x| match x.strip_prefix("--site=") {
+            Some(s) => vec!["--site".to_string(), s.to_string()],
+            None => vec![x],
+        })
+        .collect()
 }
 /// git: skip global options.
 fn git_call(c: &Cmd) -> Option<GitCall<'_>> {
@@ -311,16 +368,12 @@ impl Guard {
 
     // bench site commands. Protected sites: nothing but a backup (which asks).
     fn bench_site(&self, c: &Cmd) -> Option<Decision> {
-        if base(&c.w[0]) != "bench" {
+        let start = if RUNNERS.contains(&base(&c.w[0])) { c.w.iter().position(|x| base(x) == "bench").unwrap_or(0) } else { 0 };
+        if base(&c.w[start]) != "bench" {
             return None;
         }
-        let w: Vec<&str> =
-            c.w.iter()
-                .flat_map(|x| match x.strip_prefix("--site=") {
-                    Some(s) => vec!["--site", s],
-                    None => vec![x.as_str()],
-                })
-                .collect();
+        let words = bench_words(&c.w[start..], &c.vars);
+        let w: Vec<&str> = words.iter().map(String::as_str).collect();
         let prot = self.protected_sites();
         let si = w.iter().position(|x| *x == "--site");
         let site = si.and_then(|i| w.get(i + 1)).copied().unwrap_or("");
@@ -356,6 +409,33 @@ impl Guard {
             return Some(allow(format!("{sub} on dev site {site}")));
         }
         (!site.is_empty() && !is_dev && SITE_WRITES.contains(&sub)).then(|| ask(format!("bench {sub} on non-dev site {site}")))
+    }
+    // drop, restore, reinstall and a nested migrate run unasked when every such bench call names a local dev site
+    fn dev_bench_only(&self, cmd: &str, verbs: &str, cwd: &str) -> bool {
+        if has(r"(^|[\s;&|(])(ssh|docker|kubectl|offload)\s", cmd) {
+            return false;
+        }
+        let named = Re::new(&format!(r#"(^|[\s"'])({verbs})(?=$|[\s"';&|)])"#), "");
+        let named = cmd.split_inclusive(|c: char| c.is_whitespace() || c == '"' || c == '\'').collect::<Vec<_>>();
+        let word = Re::new(&format!(r#"^({verbs})([;&|)].*)?$"#), "");
+        let named = named.iter().filter(|p| word.test(p.trim_end_matches(|c: char| c.is_whitespace() || c == '"' || c == '\''))).count();
+        let verb = Re::new(&format!("^({verbs})$"), "");
+        let mut seen = 0;
+        for c in commands(&cmd.replace(['"', '\''], " "), cwd) {
+            let w = bench_words(&c.w, &c.vars);
+            let Some(b) = w.iter().position(|x| base(x) == "bench") else { continue };
+            let Some(k) = (b + 1..w.len()).find(|i| verb.test(&w[*i])) else { continue };
+            let site = if w[k] == "drop-site" {
+                w[k + 1..].iter().find(|x| !x.starts_with('-'))
+            } else {
+                w.iter().position(|x| x == "--site").and_then(|i| w.get(i + 1))
+            };
+            if !site.is_some_and(|s| !s.contains(['$', '`', '%']) && self.is_dev_site(s)) {
+                return false;
+            }
+            seen += 1;
+        }
+        seen > 0 && seen >= named
     }
     // shell commands that change files under a protected site's folder
     fn protected_files(&self, c: &Cmd) -> Option<Decision> {
@@ -612,7 +692,7 @@ impl Guard {
         if wait.is_some() {
             return wait;
         }
-        if raw && has(r"\bbench\b[^;&|\n]*\bmigrate\b", cmd) {
+        if raw && has(r"\bbench\b[^;&|\n]*\bmigrate\b", cmd) && !self.dev_bench_only(cmd, "migrate", cwd) {
             return Some(ask("bench migrate inside a nested shell; check the site"));
         }
         if has(r"\b(psql|mysql|mariadb|mysqladmin)\b", &bare) && has_i(r"\bdrop\s+(database|schema)\b", cmd) {
@@ -632,7 +712,11 @@ impl Guard {
                 continue;
             }
             let local = str_of(r, "local");
-            if !local.is_empty() && !raw && text == bare {
+            if local == "bench" {
+                if self.dev_bench_only(cmd, "drop-site|restore|reinstall", cwd) {
+                    continue;
+                }
+            } else if !local.is_empty() && !raw && text == bare {
                 let own: Vec<(String, &str)> =
                     cmds.iter().map(|c| (c.w.join(" "), c.dir.as_str())).filter(|(s, _)| re.test(s)).collect();
                 if !own.is_empty() && own.iter().all(|(s, dir)| self.local_dev(local, s, &bare, dir)) {

@@ -181,6 +181,28 @@ t('plain command allowed', bash('ls -la').code === 0 && !bash('ls -la').out);
   fs.writeFileSync(path.join(b2, 'sites', 'apps.txt'), 'frappe\n');
   t('dev-site migrate needs no backup', allows(bash('bench --site x.localhost migrate', b2)));
   t('dev-site run-tests pre-approved', allows(bash('bench --site x.localhost run-tests --app a', b2)));
+  // local test sites run unasked (owner, 2026-12-23)
+  for (const [name, cmd] of [
+    ['drop', 'bench drop-site x.localhost --db-root-password unused --force'],
+    ['drop after cd and lockf', 'cd sites && lockf -k -t 600 /tmp/a.lock bench drop-site x.localhost'],
+    ['drop by variable', 'S=x.localhost; bench drop-site $S'],
+    ['reinstall', 'bench --site x.localhost reinstall --yes'],
+    ['nested migrate', 'lockf -k /tmp/l bash -c "bench --site x.localhost migrate 2>&1 | tail -1"'],
+    ['nested migrate by variable', 'S=x.localhost; bash -c "bench --site ${S} migrate"'],
+    ['set-config by variable', 'S=x.localhost; bench --site $S set-config allow_tests true'],
+    ['execute by braced variable', 'S=x.localhost\nbench --site "${S}" execute frappe.ping'],
+  ]) t(`local dev site: ${name} runs unasked`, !asks(bash(cmd, b2)) && bash(cmd, b2).code === 0);
+  for (const [name, cmd] of [
+    ['drop of another site', 'bench drop-site erp.example.com'],
+    ['drop of two sites, one other', 'bench drop-site x.localhost; bench drop-site erp.example.com'],
+    ['drop over ssh', 'ssh host "bench drop-site x.localhost"'],
+    ['drop by unknown variable', 'bench drop-site $S'],
+    ['nested migrate of another site', 'bash -c "bench --site erp.example.com migrate"'],
+    ['prefix assignment does not fill the same command', 'S=x.localhost bench --site $S set-config a 1'],
+    ['dropdb', 'dropdb x'],
+  ]) t(`still asks: ${name}`, asks(bash(cmd, b2)));
+  t('protected site: timeout-wrapped migrate blocked', bash(`timeout 280 bench --site ${P} migrate`).code === 2);
+  t('protected site: drop by variable blocked', bash(`S=${P}; bench drop-site $S`).code === 2);
   t('bench execute on a non-dev site asks', asks(bash('bench --site erp.example.com execute frappe.ping')));
   t('medusa db:migrate asks', asks(bash('npx medusa db:migrate')));
   // secret reads: file arguments only

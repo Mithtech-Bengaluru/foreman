@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.4.1
+- Guard: no prompt on local dev sites for `bench drop-site`, `restore`, `reinstall` or a migrate inside `bash -c` (owner). A `$S` that the same command sets is read, so `set-config` and `execute` stop asking. E28 text changed to match.
+- Guard: `bench` behind `timeout`, `lockf` or `flock` is checked like a plain call; a protected site could slip through before.
+
 ## 3.4.0
 - Questions (owner): a local merge inside an approved plan needs no new yes (E07, P09); a push, publish, remote merge and delete of unmerged work still do. A swap to TonalDepth parts needs no approval per screen (U01). Choices that are easy to undo are made, and listed at the end as "Decided for you" (E04). Open questions go together in one prompt (E37).
 - New hook `ask-hint.mjs` (report only, Node only): when a question looked covered, the session reads one line about it. Claude Code delivers that line with the answer, so it helps the next question. It stores nothing.

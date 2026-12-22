@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.4.1 (2026-12-23): guard is quiet on local dev sites (drop, restore, reinstall, nested migrate, `$S` sites). Not pushed or installed.
 - 3.4.0 (2026-12-23): fewer questions and shorter plans: E04, E07, U01, P09 and E37 changed, `ask-hint` hook, question kinds in `insights`, one `plan.md` per program. Installed on the Mac mini; not pushed. Baseline, 14 days to 2026-12-23: 407 prompts, 63.5 h; 20 merge or look questions by the kit's own count (`insights`); about 13 of 60 sampled prompts avoidable. Measure 14 days after install: 10 or fewer merge and look questions, 5 or fewer of 60, no push, delete or production change without a yes. Then decide on a hook that stops a covered question.
 - 3.3.2 (2026-12-23): shell advice and settings per operating system in `kit/os/`; zsh passes unmatched wildcards through in Claude's commands. Windows and Linux only simulated. Installed on the Mac mini; not pushed. Older system checks stay spread over about 17 kit files; moving them is a separate job.
 - 3.2.0 (2026-12-23): coordinator: units run headless at the route's own setting; failed starts raise nothing; `next` adds a `meanwhile` step; visible sessions log start and end. Installed on the Mac mini; not pushed. Not yet tried on a real program. Later: record whether a unit passes its check the first time, to tune the routes.
@@ -28,6 +29,7 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
+- 2026-12-23: the guard does not ask before drop, restore or reinstall of a local dev site (E28 changed).
 - 2026-12-23: a local merge inside an approved plan, a swap to TonalDepth parts and choices that are easy to undo need no question. Push, publish, production, money, permissions, data, unmerged work, dependencies and scope always do. One plan file per program; new checks only report.
 - 2026-12-23: program units run headless, critical ones too; visible sessions only for work the owner wants to watch or decide. The app lowers a visible session to the coordinator's setting.
 - 2026-12-23: a test pass on the same code counts on every site of the bench; the sites share one bench.

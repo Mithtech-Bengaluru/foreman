@@ -51,8 +51,13 @@
       "why": "a package publish needs your yes (rule E07)"
     },
     {
-      "re": "\\b(dropdb|mysqladmin\\s+drop|drop\\s+database)\\b|\\bbench\\b.*\\b(drop-site|restore|reinstall)\\b|\\bpg_restore\\b|\\bmysql\\b[^|]*<",
+      "re": "\\b(dropdb|mysqladmin\\s+drop|drop\\s+database)\\b|\\bpg_restore\\b|\\bmysql\\b[^|]*<",
       "why": "a database drop or restore needs your yes (rule E28)"
+    },
+    {
+      "re": "\\bbench\\b.*\\b(drop-site|restore|reinstall)\\b",
+      "why": "a database drop or restore needs your yes (rule E28)",
+      "local": "bench"
     },
     {
       "re": "\\bmedusa\\s+db:(migrate|sync)\\b",

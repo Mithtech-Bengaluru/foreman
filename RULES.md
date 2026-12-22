@@ -22,7 +22,7 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 
 ## Data and secrets
 - E08: Deploy without asking only when the project's SSH key is in its folder and `gate.mjs` passed on this commit with no uncommitted changes. A push still needs the E07 yes. Get approval before every production data change. *Why: The owner wants finished, tested work on the server without a prompt. You cannot take back a data change.* *Enforced by: guard (deploy gate; ask).*
-- E28: Back up before you migrate anything but a local development database. Never touch a protected site (real data). Never copy, drop or restore a database without asking. *Why: A migration without a backup, or a test run on real books, cannot be undone.* *Enforced by: guard (protected sites, dev sites only, drop/restore ask).*
+- E28: Never touch a protected site (real data). Except on a local dev site, back up before you migrate, and ask before copying, dropping or restoring a database. *Why: A migration without a backup, or a test run on real books, cannot be undone.* *Enforced by: guard (protected sites, dev sites only, drop/restore ask outside local dev sites).*
 - E10: Take secrets from environment variables; keep them out of git, images, logs and shared files. Never read or edit .env, key, credential or site config files. *Why: You must rotate a secret that enters a transcript, a log or git.* *Enforced by: guard; settings deny.*
 - E35: Test logins and local passwords are 123qwe456; never on production or real data. *Why: The owner signs in to test sites by hand, often on a phone; one known value removes the need to ask.*
 

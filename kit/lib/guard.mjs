@@ -63,21 +63,27 @@ function commands(cmd, cwd) {
   const out = [];
   let dir = cwd;
   const vars = {}; // NAME=value set earlier on the same command line (plain values only)
-  for (const seg of structural(cmd).split(SPLIT)) {
+  // ${NAME} and $NAME are the same word; unbraced first, or a quoted "${NAME}" or a brace split loses the name
+  for (const seg of structural(cmd.replace(/\$\{(\w+)\}/g, '$$$1')).split(SPLIT)) {
     let w = seg.trim().split(/\s+/).filter(Boolean);
+    const set = {};
     if (w[0] === 'export' && /^\w+=/.test(w[1] || '')) w.shift();
     while (w.length && (/^\w+=/.test(w[0]) || WRAPPERS.has(w[0]))) {
       const m = w[0].match(/^(\w+)=(.*)$/);
-      if (m) { if (m[2] && !/[$`*?~\\]/.test(m[2]) && m[2] !== "''") vars[m[1]] = m[2]; else delete vars[m[1]]; }
+      if (m) set[m[1]] = m[2] && !/[$`*?~\\]/.test(m[2]) && m[2] !== "''" ? m[2] : null;
       w.shift();
     }
-    if (!w.length) continue;
+    // a shell keeps NAME=value only when no command follows it on the same segment
+    if (!w.length) { for (const [k, v] of Object.entries(set)) if (v === null) delete vars[k]; else vars[k] = v; continue; }
     if (w[0] === 'cd' && w[1]) { dir = path.resolve(dir, w[1].replace(/^~(?=\/|$)/, HOME)); continue; }
     out.push({ w, dir, vars: { ...vars } });
   }
   return out;
 }
 const base = (w0) => w0.split('/').pop();
+const subVars = (x, vars) => x.replace(/\$\{(\w+)\}|\$(\w+)/g, (m, a, b) => vars?.[a || b] ?? m);
+// commands that run the bench command they are given
+const RUNNERS = new Set(['timeout', 'gtimeout', 'lockf', 'flock', 'caffeinate']);
 const expand = (p, dir) => norm(path.resolve(dir, p.replace(/^~(?=\/|$)/, HOME)));
 
 // git: skip global options; returns { sub, args, dir } or null.
@@ -200,9 +206,10 @@ function envDump(cmd) {
 // bench site commands. Protected sites: nothing but a backup (which asks). Migrate: dev sites only, and
 // pre-approved without a backup (owner, 2026-12-15: dev sites hold no real data). Dev-site backup and run-tests too.
 const SITE_WRITES = new Set(['execute', 'console', 'mariadb', 'postgres', 'set-config', 'set-admin-password', 'install-app', 'uninstall-app', 'remove-from-installed-apps', 'run-patch', 'import-doc', 'data-import', 'clear-cache', 'clear-website-cache', 'reload-doc', 'reload-doctype', 'partial-restore', 'trim-database', 'trim-tables', 'run-tests', 'run-ui-tests', 'migrate', 'reinstall', 'restore', 'drop-site']);
-function benchSite({ w, dir }, cfg) {
+function benchSite({ w, vars }, cfg) {
+  if (RUNNERS.has(base(w[0]))) w = w.slice(Math.max(0, w.findIndex((x) => base(x) === 'bench')));
   if (base(w[0]) !== 'bench') return null;
-  w = w.flatMap((x) => (x.startsWith('--site=') ? ['--site', x.slice(7)] : [x]));
+  w = w.map((x) => subVars(x, vars)).flatMap((x) => (x.startsWith('--site=') ? ['--site', x.slice(7)] : [x]));
   const prot = protectedSites(cfg);
   const si = w.indexOf('--site');
   const site = si >= 0 ? w[si + 1] : null;
@@ -220,6 +227,25 @@ function benchSite({ w, dir }, cfg) {
   if (isDev && ['backup', 'run-tests'].includes(sub)) return { decision: 'allow', reason: `Foreman: ${sub} on dev site ${site}.` };
   if (site && !isDev && SITE_WRITES.has(sub)) return ask(`bench ${sub} on non-dev site ${site}`);
   return null;
+}
+// Drop, restore, reinstall and a migrate inside a nested shell run unasked when every such bench call names a
+// local dev site (owner, 2026-12-23). A remote or container shell still asks.
+function devBenchOnly(cmd, verbs, cwd, cfg) {
+  if (/(^|[\s;&|(])(ssh|docker|kubectl|offload)\s/.test(cmd)) return false;
+  const named = (cmd.match(new RegExp(`(^|[\\s"'])(${verbs})(?=$|[\\s"';&|)])`, 'g')) || []).length;
+  const verb = new RegExp(`^(${verbs})$`);
+  let seen = 0;
+  for (const c of commands(cmd.replace(/["']/g, ' '), cwd)) {
+    const w = c.w.map((x) => subVars(x, c.vars)).flatMap((x) => (x.startsWith('--site=') ? ['--site', x.slice(7)] : [x]));
+    const b = w.findIndex((x) => base(x) === 'bench');
+    const k = b < 0 ? -1 : w.findIndex((x, i) => i > b && verb.test(x));
+    if (k < 0) continue;
+    const si = w.indexOf('--site');
+    const site = w[k] === 'drop-site' ? w.slice(k + 1).find((x) => !x.startsWith('-')) : si >= 0 ? w[si + 1] : null;
+    if (!site || /[$`%]/.test(site) || !isDevSite(site, cfg)) return false;
+    seen++;
+  }
+  return seen > 0 && seen >= named;
 }
 // Shell commands that change files under a protected site's folder.
 function protectedFiles({ w }, cfg) {
@@ -293,7 +319,7 @@ function bash(cmd, cwd, cfg) {
     if (d && d.decision === 'allow') allow = allow || d;
   }
   if (wait) return wait;
-  if (raw && /\bbench\b[^;&|\n]*\bmigrate\b/.test(cmd)) return ask('bench migrate inside a nested shell; check the site');
+  if (raw && /\bbench\b[^;&|\n]*\bmigrate\b/.test(cmd) && !devBenchOnly(cmd, 'migrate', cwd, cfg)) return ask('bench migrate inside a nested shell; check the site');
   if (/\b(psql|mysql|mariadb|mysqladmin)\b/.test(structural(cmd)) && /\bdrop\s+(database|schema)\b/i.test(cmd)) return ask('database drop needs your yes (rule E28)');
   if (/NODE_ENV=production[^;&|\n]*medusa\s+db:(migrate|sync)|medusa\s+db:(migrate|sync)[^;&|\n]*--production/.test(cmd)) return deny('production Medusa migrations are blocked (rule E28)');
   // a remote command is quoted text: for ssh, check the whole command, quotes included
@@ -303,7 +329,9 @@ function bash(cmd, cwd, cfg) {
   // database, publish and infrastructure asks win over a ready deploy
   for (const r of R.bashAsk || []) {
     if (!rx(r.re).test(text)) continue;
-    if (r.local && !raw && text === plain) {
+    if (r.local === 'bench') {
+      if (devBenchOnly(cmd, 'drop-site|restore|reinstall', cwd, cfg)) continue;
+    } else if (r.local && !raw && text === plain) {
       const own = cmds.filter((c) => rx(r.re).test(c.w.join(' ')));
       if (own.length && own.every((c) => localDev(r.local, c.w.join(' '), plain, c.dir, cfg))) continue;
     }
