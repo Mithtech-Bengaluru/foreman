@@ -21,6 +21,7 @@ if (a[0] === 'new-site') fs.mkdirSync('sites/' + a[1], { recursive: true });
 if (a[0] === 'new-site' && a[1] === 'bad.localhost') { console.log('Installing erpnext\\nboom'); process.exit(1); }
 if (a[0] === 'drop-site') { fs.mkdirSync('archived/sites', { recursive: true }); fs.renameSync('sites/' + a[1], 'archived/sites/' + a[1]); }
 if (a.includes('backup')) fs.writeFileSync(at('--backup-path-db'), 'dump');
+if (a.includes('list-apps') && a[1] === 'lost.localhost') { const f = process.env.CLAUDE_CONFIG_DIR + '/foreman.local.json'; const c = JSON.parse(fs.readFileSync(f)); delete c.sites; fs.writeFileSync(f, JSON.stringify(c)); }
 if (a.includes('list-apps')) console.log('frappe 16 version-16\\nerpnext 16 version-16');
 `);
   const e = { ...env, FOREMAN_BENCH_BIN: fake, FOREMAN_DB_ROOT_PASSWORD: '' };
@@ -74,6 +75,9 @@ if (a.includes('list-apps')) console.log('frappe 16 version-16\\nerpnext 16 vers
   r = hook('session-start.mjs', { cwd: B, source: 'startup' });
   t('session start: an old Frappe release is reported', /monthly update is due/.test(r.out), r.out);
 
+  // last: it drops every record, as an older installer does
+  r = run('new', 'lost.localhost', '--apps', 'erpnext', '--owner', 'p3');
+  t('sites: a record dropped by another writer is written again', r.status === 0 && read().sites['lost.localhost']?.kind === 'scratch' && read().sites['lost.localhost'].made, r.stdout + r.stderr);
   const hooks = JSON.parse(fs.readFileSync(path.join(KIT, 'hooks', 'hooks.json'), 'utf8')).hooks.PreToolUse.map((h) => new RegExp(`^(${h.matcher})$`));
   t('hooks: the connector calls reach the guard', hooks.some((m) => m.test('mcp__abc__call_document_method')));
   if (before) fs.writeFileSync(lc, before); else fs.rmSync(lc, { force: true });

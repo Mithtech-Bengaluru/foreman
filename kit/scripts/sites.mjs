@@ -178,7 +178,8 @@ if (cmd === 'new') {
     const how = (await claim(dir, name, set, record)) ? 'spare' : await makeSite(dir, name, set, record);
     for (const u of users) must(dir, ['--site', name, 'add-user', u.mail, '--first-name', u.mail.split('@')[0], '--password', PASSWORD, ...u.roles.flatMap((r) => ['--add-role', r])], `add-user ${u.mail}`);
     const apps = installed(dir, name);
-    await update((c) => { c.sites[name].apps = apps; if (record.kind === 'pool') { dropPool(c, name); c.testSites = [...(c.testSites || []), { site: name, apps }]; } });
+    // an older installer running beside this can drop the record; write it again, whole
+    await update((c) => { c.sites[name] = { ...record, made: true, date: today(), key: set.key, set: set.set, ...c.sites[name], apps }; if (record.kind === 'pool') { dropPool(c, name); c.testSites = [...(c.testSites || []), { site: name, apps }]; } });
     console.log(`${name} ready in ${Math.round((Date.now() - t0) / 1000)}s (${how}). Apps: ${apps.join(', ')}. Log in as Administrator${users.length ? ` or ${users.map((u) => u.mail).join(', ')}` : ''} with the E35 test password.`);
   } catch (e) { die(e.message); }
   if (record.kind === 'scratch') background(['spare', '--apps', set.apps.join(',')], dir);
