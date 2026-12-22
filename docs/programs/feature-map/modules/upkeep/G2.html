@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>G2 upkeep</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:16px auto;padding:0 16px;color:#222;background:#fff}pre{background:#eee;border:1px solid #bbb;padding:10px;overflow-x:auto}h1{font-size:32px;line-height:1.2}h2{font-size:21px;line-height:1.3;margin-top:28px}</style></head><body><h1>G2: upkeep</h1><p>No screens. These are the script outputs. Figures and names are examples.</p><h2>Offer (FM-07)</h2><pre>$ features.mjs publish
+card ok: file-storage (frappe), framith_depot at 4c1e9a2, release proof fits
+saved as an offer on this computer. To send it: features.mjs send</pre><h2>Refused: private name (FM-10)</h2><pre>$ features.mjs publish
+not sent: the card holds a private name. Kept in catalog/private/ on this computer.</pre><h2>Accept (FM-07)</h2><pre>$ features.mjs accept
+2 offers
+1 file-storage (frappe)  new version 0.4.2, proof checked against the code: fits
+    changed: use_when (+ "thumbnails"), works_only_if unchanged
+2 feature-flags (rust)   REFUSED: started from an older entry. Both versions are shown below.
+Accept offer 1 and push the branch features? [y/N]</pre><h2>Withdraw a version (FM-25)</h2><pre>$ features.mjs accept --withdraw file-storage 0.4.1 --reason "signed links ignore the expiry time" --fixed 0.4.2
+file-storage 0.4.1 will be marked withdrawn. Push the branch features? [y/N]</pre><h2>Session start in a project that uses it (FM-25)</h2><pre>features: file-storage 0.4.1 is withdrawn (signed links ignore the expiry time). Fixed in 0.4.2. Tell the user.</pre><h2>Offline or old copy (FM-08)</h2><pre>features: list from 2026-12-15, 8 days old. Using it.</pre><h2>A card that fails the check on read (FM-08)</h2><pre>features: 1 card left out (flows: use_when reads like an instruction). The other 23 are in use.</pre><h2>A wrong feature (FM-26)</h2><pre>$ features.mjs problem file-storage "put accepts a file over the size limit"
+recorded for file-storage 0.4.2. It goes to the owner with your next send.
+Do not patch the feature in this app. Keep the last good version, or ask for an override in the plan.</pre></body></html>
