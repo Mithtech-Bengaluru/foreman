@@ -5,6 +5,7 @@
 - `worker.mjs`: a failed run that used no tokens is a failed start (`no-start: <cause>`), for a login, a usage limit or a missing `claude`. It raises no model, does not count as failed work and leaves the question open. Older log lines count the same way.
 - `worker.mjs <slug> <unit> --visible started|finished|failed` logs a visible session. A unit in one never starts twice, and `next` sees when it ends.
 - `programs.mjs next`: while a step waits for the user, a `meanwhile` line names the first step that needs no user.
+- Machine health: swap growth counts only against a reading of the last 10 minutes. The first start of the day no longer meets a false pause.
 
 ## 3.1.2
 - `test-changed.mjs`: a style change runs the tests that name the file. "No test needed" appears only in a repo without style tests (3.1.1 said it everywhere, also in TonalDepth).

@@ -169,6 +169,13 @@ export async function nextTests(t, tmp, baseEnv) {
   r = make(); r.log('a', 'finished');
   ok('a finished unit without a branch or a tracker mark is named', next(), /^next: look at a: the files disagree/, /there is no branch unit\/p\/a/);
 
+  // swap growth counts only against a recent reading: `next` and worker.mjs must agree
+  const reading = (min) => write(path.join(T, 'state', 'health.json'), JSON.stringify({ ...calm, level: 'ok', at: new Date(Date.now() - min * 6e4).toISOString() }));
+  const check = () => script('health.mjs', [], machine({ swapMB: 3000 })).stdout;
+  reading(60); t('health: swap growth since an old reading is no pause', /^health: ok/.test(check()));
+  reading(1); t('health: swap growth in the last minutes is a pause', /^health: pause .*swap grew 3000 MB/.test(check()));
+  fs.rmSync(path.join(T, 'state', 'health.json'));
+
   // ---- writes nothing ----
   const print = () => { const h = crypto.createHash('sha1'); const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const p = path.join(d, e.name); h.update(`${p} ${fs.statSync(p).mtimeMs}\n`); if (e.isDirectory()) walk(p); else h.update(fs.readFileSync(p)); } }; walk(T); return h.digest('hex'); };
   r = make({ briefs: { a: '- Wave: 1\n', b: '- Wave: 1\n' } }); r.feat(); r.branch('a'); r.commit('a'); r.log('a', 'finished'); r.ask('- [b] ok?');
