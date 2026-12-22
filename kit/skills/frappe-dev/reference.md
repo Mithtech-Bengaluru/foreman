@@ -4,13 +4,13 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 
 ## Rules
 - F09: List every vendored app in `.claude/vendored.txt` as `apps/<app>/**`; the guard blocks edits there (E09). Every other app is OWN.
-- F12: Before you change an app without the `framith_` prefix, report what it holds and the risk. Change it only with an approved plan, a backup and a trial on a site copy.
+- F12: Before you change an app without the `framith_` prefix, report what it holds and the risk. Change it only with an approved plan and a trial on a test site.
 - F20: Make apps distributable: required_apps, a version branch, README, CHANGELOG, semver, and clean after_install and before_uninstall hooks.
 - F25: Keep a generic app on a feature branch. Merge it only when you have built and tested every requirement ID in its approved spec. This is the exception to E32.
-- F26: Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it, or for a program (P04).
+- F29: Each month, and sooner for a security fix, offer to update Frappe, the bench CLI and every third-party app to the latest stable release. Never update without the user's yes. Follow `<kit>/patterns/bench-update.md`.
 
 ## Lessons
-- FG01: Run deletes in bench console and call frappe.db.commit(). bench execute did not commit a frappe.client.delete.
+- FG01: Change dev-site data from bench console only with the user's yes, and call frappe.db.commit(); never probe this way (F28). Run a script file through a one-line runner that calls exec with a fresh globals dict. bench execute did not commit a delete, and a piped multi-line script breaks at blank lines.
 - FG02: Drop the database column yourself after you delete a test Custom Field on a dev site. Frappe keeps the column.
 - FG03: Name the controller class exactly as the DocType, without spaces and with acronyms as written (`SCException`). With a title-cased class, migrate deletes the DocType as an orphan.
 - FG04: Guard engine-only fields and acting-user fields with a higher permlevel or a validate check, and prove each with a test. Frappe does not enforce read-only fields on the server, so the REST API can change them. Frappe 16 refuses only an owner change on save.
@@ -24,7 +24,7 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 - FG14: Translate labels at request time only. A translation at module import freezes the first request's language in each worker.
 - FG15: Put the nvm Node 24 folder first on PATH before get-app or build on a server. A non-interactive ssh shell picks the system Node.
 - FG16: Patch shared dicts once in the main thread, around the worker threads. mock.patch.dict inside a thread leaks the patched value.
-- FG17: Look for a missing ready line in the error log, force-stop the hung server, let launchd restart it. Then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
+- FG17: Look for a missing ready line in the error log. Ask the user before you force-stop the hung server; launchd restarts it. Then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
 - FG19: Share a guest's own DocType with them, and edit custom DocTypes in the DocType form. Custom DocPerm rows never apply to DocType, and Customize Form refuses custom DocTypes.
 - FG20: Make per-visitor DocTypes at sign-in. Migrate shared dev sites from one checkout. The Desk router learns DocTypes at page load. A bench migrate from a worktree deletes DocTypes held only by another branch.
 - FG21: Rehearsals render every public route (home links, catalogue, product, cart) on the migrated copy before the window. A server rehearsal that checked migrate and figures missed a storefront 500 caused by a removed upstream helper.
@@ -40,8 +40,7 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 - FG32: Rehearse every demo release on a copy of live data with the live apps before switching. Apps on the live demo changed new user roles in ways the test bench never showed.
 - FG34: Probe every whitelisted method that takes a record name as a second user. Test reads and writes, with commits and mail blocked, then roll back. Repeat the probe in the rehearsal on a copy of production data. Methods that check only a role let a user read or change any record. Tests of lists and forms miss it.
 - FG36: Check Link and Dynamic Link targets on save, and test a standard insert as a second user. Scope hooks limit reads only: a user's own record could still link to another user's.
-- FG37: Compare the live site config with the last rehearsal, and set test limits on the throwaway copy only. A copied site inherits live rate limits, so an end to end test from one address can fail part way.
-- FG38: Pipe a one-line runner that calls exec on the script file with a fresh globals dict. Piping a multi-line script into the bench console breaks function bodies at blank lines.
+- FG37: Ask the user to compare the live site config with the last rehearsal (E10), and set test limits on the throwaway copy only. A copied site inherits live rate limits, so an end to end test from one address can fail part way.
 - FG39: Create interview types with their skills first, then link each interview to a type. In Frappe HR version sixteen, interview rounds are gone. Each interview links to an interview type with expected skills.
 - FG40: Turn on provident fund and professional tax for the company, and set the employment state on each salary assignment. India Payroll computes provident fund and professional tax itself. Both stay zero until its statutory settings are on.
 - FG41: Build documents that controllers treat as new with frappe.new_doc(doctype) then update(), not frappe.get_doc(dict). Frappe.get_doc(dict).is_new() is False (no __islocal), so HRMS Appraisal put KRAs in the wrong table and scored 0.
@@ -57,11 +56,11 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 - FG54: Bump the modified stamp in the JSON, and test the synced record, not only the file. A changed workspace or sidebar JSON does not sync on migrate unless you bump its modified stamp.
 - FG55: Judge outside clicks by the composed path, read error text from messages, and check CRM screens live. Widgets in a shadow root inside Frappe CRM break outside-click checks, and frappe-ui errors keep their text in messages.
 - FG56: Mock the delete calls and the index drop in uninstall tests and assert on the mocks. A test that runs an uninstall hook must mock every destructive call. Index DDL commits and makes deletes stick on a shared test site.
-- FG57: Restart the MariaDB service before any drop or migrate, and do not read those errors as lost data. If MariaDB data sits on an external drive that remounts, the server keeps a dead handle and every site fails as if tables were missing.
+- FG57: When every site reports missing tables, ask the user to restart MariaDB before any drop or migrate; do not read it as lost data. If MariaDB data sits on an external drive that remounts, the server keeps a dead handle and every site fails as if tables were missing.
 - FG58: Save a copy of the bench app list before you add an app or install requirements. Append with a leading newline, and install server dependencies app by app. Afterwards check that each entry imports, and compare the list with the copy. A new app, a joined line or a full requirements install can rewrite the list with names that do not import. That breaks every bench command.
 - FG62: Create custom fields after commit or in a patch/after_migrate, never inside a save. Custom Field creation in a doc's on_update runs DDL, which commits mid-transaction and leaks test rows into the shared site.
 - FG63: Check pages read-only first, copy the system files, then start once read-only with force recovery, dump everything and reload. A torn redo log after the external drive drops mid-write stops InnoDB recovery even when every data page passes its checksum.
-- FG64: Run the gate on a fresh copy of the committed version and of the prepared test site. Give the copy the same installed apps as production, and carry the encryption key. A checkout with an uncommitted file, or a site with setup-rehearsal data or no key, gives false results.
+- FG64: Run the gate on a fresh copy of the committed version and of the prepared test site. Give the copy the same installed apps as production; the user copies the encryption key (E10). A checkout with an uncommitted file, or a site with setup-rehearsal data or no key, gives false results.
 - FG65: List each app's frontend compile step in its gate. Frappe asset compiling skips Vite frontends that lack a root script. After merging SPA work, compile the frontend and check the page date.
 - FG67: Fetch assets.json with cache: no-cache (ETag revalidation) in any custom bundle loader. Frappe nginx serves /assets/assets.json with a one-year Cache-Control. A client that fetches it gets stale bundle names after a deploy.
 - FG68: Restore the symlink before the merge, re-link it after, and copy the private package folder over from the dev computer. A tracked dependency-folder symlink to a path on the dev computer blocks git merge on the server, and private registry packages cannot install there.
@@ -81,3 +80,4 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 - FG86: Wrap it in Promise.resolve(frappe.call(...)) before chaining .finally. Frappe.call returns a jQuery promise: .then works but .finally does not exist.
 - FG88: Keep web processes stopped during the whole install and migrate window. Adding an app to a live bench: old web processes return 500 after install, even in maintenance mode.
 - OG07: Remove every manual step before maintenance starts. Arm a server timer that rolls back and reopens without any session. A rollout held seven sites in maintenance for hours while a hook-blocked step waited on a person.
+- FG89: When a new site refuses login as read only, set `maintenance_mode` 0 on that site. A failed `bench update` leaves maintenance mode on for the whole bench.

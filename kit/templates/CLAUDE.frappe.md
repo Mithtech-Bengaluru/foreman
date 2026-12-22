@@ -8,7 +8,7 @@ Purpose: {{PURPOSE}}
 ## Gate (must pass before "done")
 - While working: `bench --site {{DEV_SITE}} run-tests --app <app> --module <module>`
 - Before push: `bench --site {{DEV_SITE}} run-tests --app <app>`; `bench build --app <app>` for changed apps only
-- Before release, and weekly on live customer sites: `node <kit>/driftcheck.mjs {{DEV_SITE}}` and `node <kit>/dupcheck.mjs`
+- Before release: `node <kit>/driftcheck.mjs {{DEV_SITE}}` and `node <kit>/dupcheck.mjs`. Each week, run driftcheck on each live customer site.
 
 ## Where things live
 - Apps: `apps/<app>` (each its own repo). Sites: `sites/<site>`. Index: `.claude/index/frappe.txt`.

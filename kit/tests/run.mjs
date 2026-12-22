@@ -18,6 +18,7 @@ import { planningTests } from './planning.mjs';
 import { osTests } from './os.mjs';
 import { testingTests } from './testing.mjs';
 import { guardAuditTests } from './guard-audit.mjs';
+import { sitesTests } from './sites.mjs';
 import { stampGate } from '../lib/git.mjs';
 import { makeTmp, removeStale } from './tmp.mjs';
 
@@ -413,7 +414,7 @@ t('checkRouting is clean on routing.json', R.checkRouting(RT, NOCFG).length === 
 t('checkRouting reports an unknown route model', badList.some((x) => /route light: unknown model "gpt"/.test(x)), badList.join('; '));
 t('checkRouting reports a bad model id', badList.some((x) => /opus: id "opus-x"/.test(x)));
 t('checkRouting reports a bad effort and a bad remap', badList.some((x) => /unknown effort "turbo"/.test(x)) && badList.some((x) => /modelRemap sonnet -> nope/.test(x)));
-t('install.mjs keeps the minimax and health local settings on reinstall', /pick\(cfg, \[[^\]]*'health', 'minimax'\]/.test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8')));
+t('install.mjs keeps the minimax, health and site local settings on reinstall', ['health', 'minimax', 'sites', 'testSites', 'benchDb'].every((k) => new RegExp(`pick\\(cfg, \\[[^\\]]*'${k}'`).test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8'))));
 t('install.mjs --doctor calls checkRouting', /checkRouting\(/.test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8')));
 const sync = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'route.mjs'), '--sync-agents', '--check'], { encoding: 'utf8', env });
 t('kit agents match their routes', sync.status === 0, sync.stdout.trim());
@@ -631,6 +632,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   osTests(t, tmp, env, BIN);
   await testingTests({ t, tmp, env });
   guardAuditTests(t, tmp, hook);
+  sitesTests(t, tmp, env, hook);
 }
 
 // tidy --apply: removes only safe things, only after a yes, only with a person at the terminal

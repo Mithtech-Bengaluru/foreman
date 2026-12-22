@@ -60,6 +60,10 @@
       "local": "bench"
     },
     {
+      "re": "\\bbench\\s+(-\\S+\\s+)*update\\b",
+      "why": "bench update changes every app and migrates every site, the protected one too; it needs your yes (rule F29)"
+    },
+    {
       "re": "\\bmedusa\\s+db:(migrate|sync)\\b",
       "why": "a Medusa migration needs your yes unless its database is local (add the repo folder to localDatabases in the local config); back up real data first (rule E28)",
       "local": "medusa"

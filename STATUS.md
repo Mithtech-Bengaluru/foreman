@@ -1,6 +1,7 @@
 # Foreman: status
 
 ## Now
+- 3.5.0 (2026-12-23): Frappe bench rules, `sites.mjs` for scratch sites, guard asks before `bench update`, client sites and live connector writes. Merged into `main`; not pushed.
 - 3.4.1 (2026-12-23): guard is quiet on local dev sites (drop, restore, reinstall, nested migrate, `$S` sites). Not pushed or installed.
 - 3.4.0 (2026-12-23): fewer questions and shorter plans: E04, E07, U01, P09 and E37 changed, `ask-hint` hook, question kinds in `insights`, one `plan.md` per program. Installed on the Mac mini; not pushed. Baseline, 14 days to 2026-12-23: 407 prompts, 63.5 h; 20 merge or look questions by the kit's own count (`insights`); about 13 of 60 sampled prompts avoidable. Measure 14 days after install: 10 or fewer merge and look questions, 5 or fewer of 60, no push, delete or production change without a yes. Then decide on a hook that stops a covered question.
 - 3.3.2 (2026-12-23): shell advice and settings per operating system in `kit/os/`; zsh passes unmatched wildcards through in Claude's commands. Windows and Linux only simulated. Installed on the Mac mini; not pushed. Older system checks stay spread over about 17 kit files; moving them is a separate job.
@@ -17,7 +18,12 @@
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- Tests: the site pool is empty until the Frappe rules session makes the sites (`testSites` in the local config: a name, or `{ "site", "apps" }`). TonalDepth's gate, a save-and-load test for generated screens and a review of the 984 accepted findings run in its own repo. Proven blocks wait for the owner's decision on the feature map.
+- Test site pool: `sites.mjs` is building two pool sites. Check that both are in `testSites`, each with a passed test run. `framith_quotematch` (needs the unit 'Nos', which the setup wizard creates) and `framith_setter` cannot install on a fresh site: each needs a fix in its own app before its tests can use the pool.
+- Owner: about 44 bench sites have no record. Say which hold client data or must stay, then record them (`sites.mjs adopt <site> --kind client|keep`). Until then the guard lets a session drop any unrecorded `.localhost` site unasked; only rule F26 tells it to ask.
+- Owner: maintenance mode seems to be on for the whole bench, probably left by a failed `bench update` (reported, not checked). Find what set it and that no update is half done, then decide.
+- Guard gap, older than 3.5.0: a drop, restore or reinstall inside `bash -c "..."` never asks, on a non-dev or `client` site too (a protected site is still blocked). Fix it as nested migrate is done, in the Node and Rust guards, with a test.
+- Tests, offered and not approved: put about 10 fixed bugs back in a scratch copy and compare the old and new test method.
+- TonalDepth's faster gate (18.5 minutes reported), its save-and-load tests and the review of the 984 accepted findings are on a branch in its own repo. Proven blocks wait for the feature library.
 - Owner: let `test-changed.mjs` run Frappe worktrees itself (it now prints the command). About 70% of Frappe test runs were made that way.
 - **`foreman-next`** (L, goes to the next developer): `docs/programs/foreman-next/prompt.md`. Points 3 and 4 touch the MCP servers parked 2026-12-15: confirm first.
 - Owner: open suggestions in `docs/programs/kit-rules-review/second-cut.md` not taken up by the rules audit; outside skills overlapping kit rules (impeccable, refero-design, design-taste-frontend, `run` against Offload); old Claude project folders for removed paths.
@@ -29,7 +35,8 @@
 - Parked: cloud sessions; MCP servers from the kit; Android rule and emulator captures. Foreman (bac78d2): Claude tagging pass waits for the owner.
 
 ## Decided
-- 2026-12-23: the guard does not ask before drop, restore or reinstall of a local dev site (E28 changed).
+- 2026-12-23 (owner): clean-up of a session's own work runs unasked (scratch sites, spares, build output, merged branches, clean worktrees); this replaces the 2026-12-15 line for those. No backup before a migrate of a local test site. One bench, few sites; never wait on the owner for a test user or a local login.
+- 2026-12-23: the guard does not ask before drop, restore or reinstall of a local dev site (E28 changed). In 3.5.0 a site recorded as `keep` or `client` still asks; an unrecorded one does not.
 - 2026-12-23: a local merge inside an approved plan, a swap to TonalDepth parts and choices that are easy to undo need no question. Push, publish, production, money, permissions, data, unmerged work, dependencies and scope always do. One plan file per program; new checks only report.
 - 2026-12-23: program units run headless, critical ones too; visible sessions only for work the owner wants to watch or decide. The app lowers a visible session to the coordinator's setting.
 - 2026-12-23: a test pass on the same code counts on every site of the bench; the sites share one bench.

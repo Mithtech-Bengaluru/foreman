@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KIT, readJSON, readText, globToRegex, findUp, git, localConfig, HOME } from './common.mjs';
-import { protectedSites, isDevSite } from './site.mjs';
+import { protectedSites, isDevSite, isClientSite, siteRecord } from './site.mjs';
 
 const R = readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {});
 const rx = (s) => new RegExp(s, 'i');
@@ -26,6 +26,8 @@ export function decide(input) {
   const ti = input.tool_input || {};
   const cwd = input.cwd || process.cwd();
   const cfg = localConfig();
+  // a connector signed in to a Frappe site: these calls can change its data
+  if (/^mcp__.+__(create_document|update_document|delete_document|call_method|call_document_method)$/.test(tool)) return ask('this connector call can change a live Frappe site (rule E08)');
   if (tool === 'Bash') return bash(String(ti.command || ''), cwd, cfg);
   const file = ti.file_path || ti.notebook_path || ti.path || '';
   if (['Read', 'Grep', 'Glob', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(tool)) {
@@ -221,6 +223,7 @@ function benchSite({ w, vars }, cfg) {
   if (sub === 'migrate') {
     if (!site) return ask('bench migrate without --site runs on the default site or every site; name the site');
     if (/[$%]/.test(site)) return deny(`write the site name in the command itself; the guard cannot see what ${site} holds`);
+    if (isClientSite(site, cfg)) return ask(`${site} holds client data; a migrate needs your yes (rules E28, F22)`);
     if (!isDev) return deny(`migrate on non-dev site ${site} is blocked (rule F22)`);
     return { decision: 'allow', reason: `Foreman: migrate on dev site ${site}.` };
   }
@@ -229,7 +232,7 @@ function benchSite({ w, vars }, cfg) {
   return null;
 }
 // Drop, restore, reinstall and a migrate inside a nested shell run unasked when every such bench call names a
-// local dev site (owner, 2026-12-23). A remote or container shell still asks.
+// local dev site (owner, 2026-12-23). A remote or container shell still asks, and so does a site recorded as `keep`.
 function devBenchOnly(cmd, verbs, cwd, cfg) {
   if (/(^|[\s;&|(])(ssh|docker|kubectl|offload)\s/.test(cmd)) return false;
   const named = (cmd.match(new RegExp(`(^|[\\s"'])(${verbs})(?=$|[\\s"';&|)])`, 'g')) || []).length;
@@ -242,7 +245,7 @@ function devBenchOnly(cmd, verbs, cwd, cfg) {
     if (k < 0) continue;
     const si = w.indexOf('--site');
     const site = w[k] === 'drop-site' ? w.slice(k + 1).find((x) => !x.startsWith('-')) : si >= 0 ? w[si + 1] : null;
-    if (!site || /[$`%]/.test(site) || !isDevSite(site, cfg)) return false;
+    if (!site || /[$`%]/.test(site) || !isDevSite(site, cfg) || (verbs !== 'migrate' && siteRecord(site, cfg)?.kind === 'keep')) return false;
     seen++;
   }
   return seen > 0 && seen >= named;

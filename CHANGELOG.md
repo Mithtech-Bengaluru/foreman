@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.0
+- Frappe bench: one bench, few sites. A task that changes the schema or runs beside another gets its own scratch site, made and deleted by the new `kit/scripts/sites.mjs` without asking (F26, P04, E28, E32, E35). It renames a ready spare, else loads a prepared database, else installs in full.
+- Guard (Node and Rust): a drop, restore or reinstall of a site recorded as `keep` or `client` asks; other local dev sites stay unasked, as in 3.4.1. It also asks before `bench update`, before writes to a site recorded as `client`, and before connector write calls to a live site.
+- Monthly update rule F29 with `kit/patterns/bench-update.md`; the session start says when the installed Frappe release is over 35 days old.
+- No backup before a migrate of a local dev, test or scratch site. A delete of a merged branch or clean worktree needs no yes (E07).
+- Lessons: FG38 merged into FG01; FG17, FG37, FG57 and FG64 no longer conflict with E10 and P06.
+- `sites.mjs` removes a half-made site when `new-site` fails, and names the app that was installing.
+- The installer keeps `sites`, `testSites` and `benchDb` in the local config.
+
 ## 3.4.1
 - Guard: no prompt on local dev sites for `bench drop-site`, `restore`, `reinstall` or a migrate inside `bash -c` (owner). A `$S` that the same command sets is read, so `set-config` and `execute` stop asking. E28 text changed to match.
 - Guard: `bench` behind `timeout`, `lockf` or `flock` is checked like a plain call; a protected site could slip through before.

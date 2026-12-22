@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # tidy
 
-The user starts this with `/foreman:tidy [area] [project]`. Never offer it or start it yourself. No project: use the repo of the current folder. No area: run all of them.
+The user starts this with `/foreman:tidy [area] [project]`. Never offer it or start it yourself; the own-work clean-up of rule E32 needs no start. No project: use the repo of the current folder. No area: run all of them.
 
 1. Run `node <kit>/scripts/tidy.mjs [work|rules|deps|disk|lessons|kit] [--dir <repo>]`. It only reads, and it prints findings.
 2. Check each finding before you propose a change. A finding is a hint, not proof.

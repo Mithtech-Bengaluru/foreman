@@ -4,7 +4,7 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 
 ## Rules
 - P02: Delete a unit's build output when it merges: `node <kit>/scripts/worker.mjs <slug> <unit> --merged`. Do this before the close gate.
-- P04: Give each program its own test site. Run release gates on a fresh private copy; the approved plan names it, and that approval is the E28 yes. Tests count only the rows they create. Migrate a shared dev site only from the bench checkout.
+- P04: Use a pool test site for a quick run; `test-changed.mjs` locks it. Use your scratch site (`--site`) to migrate or to run beside other tasks. Count only the rows your tests create. Run release gates on a scratch copy named in the approved plan; that approval is the E28 yes.
 - P05: Count deleted files before every merge. After a failed start, fix the cause and wait.
 - P06: Stop only processes you started, by process id or your own port. Never kill by name pattern. Keep scripts and temp files in your own worktree.
 - P07: Run one program per session. With three or more programs, one director session starts one coordinator per program and registers it: `node <kit>/scripts/programs.mjs register`. Only the user or the director briefs a coordinator. A coordinator briefs only its own workers.

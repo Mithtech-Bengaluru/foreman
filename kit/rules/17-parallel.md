@@ -17,10 +17,10 @@ Delete a unit's build output when it merges: `node <kit>/scripts/worker.mjs <slu
 - ref: true
 
 ## P04
-Give each program its own test site. Run release gates on a fresh private copy; the approved plan names it, and that approval is the E28 yes. Tests count only the rows they create. Migrate a shared dev site only from the bench checkout.
+Use a pool test site for a quick run; `test-changed.mjs` locks it. Use your scratch site (`--site`) to migrate or to run beside other tasks. Count only the rows your tests create. Run release gates on a scratch copy named in the approved plan; that approval is the E28 yes.
 - title: Give each program its own test site
 - why: Sessions sharing one site undid each other's rows and failed each other's gates.
-- check: programs.mjs register refuses a site another live program holds
+- check: test-changed.mjs locks a free pool site for each run
 - ref: true
 
 ## P05

@@ -2,7 +2,7 @@
 - stack: frappe
 
 ## FG01
-Run deletes in bench console and call frappe.db.commit(). bench execute did not commit a frappe.client.delete.
+Change dev-site data from bench console only with the user's yes, and call frappe.db.commit(); never probe this way (F28). Run a script file through a one-line runner that calls exec with a fresh globals dict. bench execute did not commit a delete, and a piped multi-line script breaks at blank lines.
 - source: kit
 - added: 2026-11-08
 
@@ -72,7 +72,7 @@ Patch shared dicts once in the main thread, around the worker threads. mock.patc
 - added: 2026-11-17
 
 ## FG17
-Look for a missing ready line in the error log, force-stop the hung server, let launchd restart it. Then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
+Look for a missing ready line in the error log. Ask the user before you force-stop the hung server; launchd restarts it. Then re-run tests after Redis returns. MariaDB can hang in replica init before signals work: it holds file locks, never handshakes, and launchd loops failed duplicates.
 - source: frappe
 - added: 2026-11-24
 
@@ -152,14 +152,9 @@ Check Link and Dynamic Link targets on save, and test a standard insert as a sec
 - added: 2026-12-01
 
 ## FG37
-Compare the live site config with the last rehearsal, and set test limits on the throwaway copy only. A copied site inherits live rate limits, so an end to end test from one address can fail part way.
+Ask the user to compare the live site config with the last rehearsal (E10), and set test limits on the throwaway copy only. A copied site inherits live rate limits, so an end to end test from one address can fail part way.
 - source: frappe
 - added: 2026-12-01
-
-## FG38
-Pipe a one-line runner that calls exec on the script file with a fresh globals dict. Piping a multi-line script into the bench console breaks function bodies at blank lines.
-- source: frappe
-- added: 2026-11-17
 
 ## FG39
 Create interview types with their skills first, then link each interview to a type. In Frappe HR version sixteen, interview rounds are gone. Each interview links to an interview type with expected skills.
@@ -237,7 +232,7 @@ Mock the delete calls and the index drop in uninstall tests and assert on the mo
 - added: 2026-12-03
 
 ## FG57
-Restart the MariaDB service before any drop or migrate, and do not read those errors as lost data. If MariaDB data sits on an external drive that remounts, the server keeps a dead handle and every site fails as if tables were missing.
+When every site reports missing tables, ask the user to restart MariaDB before any drop or migrate; do not read it as lost data. If MariaDB data sits on an external drive that remounts, the server keeps a dead handle and every site fails as if tables were missing.
 - source: frappe
 - added: 2026-12-03
 
@@ -257,7 +252,7 @@ Check pages read-only first, copy the system files, then start once read-only wi
 - added: 2026-12-05
 
 ## FG64
-Run the gate on a fresh copy of the committed version and of the prepared test site. Give the copy the same installed apps as production, and carry the encryption key. A checkout with an uncommitted file, or a site with setup-rehearsal data or no key, gives false results.
+Run the gate on a fresh copy of the committed version and of the prepared test site. Give the copy the same installed apps as production; the user copies the encryption key (E10). A checkout with an uncommitted file, or a site with setup-rehearsal data or no key, gives false results.
 - source: frappe
 - added: 2026-12-05
 
@@ -355,3 +350,8 @@ Keep web processes stopped during the whole install and migrate window. Adding a
 Remove every manual step before maintenance starts. Arm a server timer that rolls back and reopens without any session. A rollout held seven sites in maintenance for hours while a hook-blocked step waited on a person.
 - source: frappe
 - added: 2026-11-26
+
+## FG89
+When a new site refuses login as read only, set `maintenance_mode` 0 on that site. A failed `bench update` leaves maintenance mode on for the whole bench.
+- source: frappe
+- added: 2026-12-23

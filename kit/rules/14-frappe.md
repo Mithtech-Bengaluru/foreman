@@ -37,7 +37,7 @@ Make site-only changes freely while you work. Before production, package this ta
 - title: Package site changes before production
 
 ## F12
-Before you change an app without the `framith_` prefix, report what it holds and the risk. Change it only with an approved plan, a backup and a trial on a site copy.
+Before you change an app without the `framith_` prefix, report what it holds and the risk. Change it only with an approved plan and a trial on a test site.
 - title: Check an unknown app before you change it
 - ref: true
 
@@ -73,7 +73,7 @@ Apply E06 with a test class for every DocType you change. Use the test base clas
 - title: Test every DocType you change
 
 ## F22
-Migrate only on dev and test sites (E28).
+Migrate only on dev and test sites (E28). Migrate the `dev` site only from the bench checkout. A site recorded as `client` holds real data: get the user's yes before each write.
 - title: Migrate only dev and test sites
 - check: guard
 
@@ -83,10 +83,10 @@ Keep a generic app on a feature branch. Merge it only when you have built and te
 - ref: true
 
 ## F26
-Reuse one demo or dev site. Create a new site only when the work conflicts with what is on it, or for a program (P04).
-- title: Reuse one demo site
-- why: Each extra site costs disk, setup time and a place for stale data.
-- ref: true
+Run one bench; add a second only for a release rehearsal. Keep the protected site, one dev site and two pool test sites. Give a task that changes the schema, or runs beside another, its own scratch site. Use `node <kit>/scripts/sites.mjs` to create it and its users. Delete it and its archive copy when the task ends. Ask the user for none of this. Record each copy of client data as `client`. Delete an unrecorded or `client` site only with the user's yes.
+- title: One bench, few sites
+- why: 45 sites piled up on one bench with no owner or purpose, and sessions sharing one site undid each other's rows.
+- check: guard (asks before a drop, restore or reinstall unless sites.mjs made the site)
 
 ## F27
 Before you plan an M or L task on a Frappe app (ERPNext and HRMS included), run `node <kit>/scripts/frappe-docs.mjs search <term>`, then read only its pages with `get <url>`. Never plan from memory. Skip this for S. Name the pages and the installed Frappe version in the plan. If core or an installed app has the feature, reuse it (E01). If docs.frappe.io is unreachable, use the bench source and say so.
@@ -98,3 +98,9 @@ Never call `frappe.init` or connect by hand. Run probes only under `run-tests`, 
 - title: Do not connect to a site by hand
 - why: Probes outside the test runner left rows on test sites.
 - check: check-changed.mjs (report only)
+
+## F29
+Each month, and sooner for a security fix, offer to update Frappe, the bench CLI and every third-party app to the latest stable release. Never update without the user's yes. Follow `<kit>/patterns/bench-update.md`.
+- why: Updates waited until something broke, and an update changes every site on the bench.
+- check: guard (asks before bench update); session-start (old release reminder)
+- ref: true

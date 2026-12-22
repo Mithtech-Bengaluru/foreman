@@ -10,7 +10,7 @@ Follow the session-start lines and load the skill they name before you change co
 - check: session-start
 
 ## E33
-Run commands yourself; hand one to the user only when you cannot run it, and say why. Use the built-in browser; use the user's Chrome when the task needs their own interaction or a password sign-in.
+Run commands yourself; hand one over only if you cannot, and say why. Use the built-in browser; use the user's Chrome for their own interaction or a real password.
 - title: Run commands, do not hand them over
 - why: A command handed over is work handed back (the owner asked often). The built-in browser has no password manager; Chrome does.
 - was: E34
