@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, kitVersion, findUp } from '../lib/common.mjs';
+import { KIT, STATE, readJSON, writeJSON, readStdin, readText, git, exists, localConfig, localConfigBroken, kitVersion, findUp } from '../lib/common.mjs';
 import { line as agentsLine } from '../lib/agents.mjs';
 import { protectedSites } from '../lib/site.mjs';
 import { osSetup, writeEnv } from '../lib/os.mjs';
@@ -43,6 +43,7 @@ if (!inRepo && stack === 'other' && childRepos.length) out.push(`project: none (
 else out.push(`project: ${path.basename(top)} | stack: ${stack} | branch: ${branch} | skill: foreman:${skill}${stack === 'frappe bench' ? ' | each app under apps/ is its own repo' : ''}`);
 // hooks run from the plugin cache, scripts from the clone: say so when they differ
 const cfg0 = localConfig();
+if (localConfigBroken()) safety.push('kit: ~/.claude/foreman.local.json is not valid JSON, so the protected sites and other settings are unknown. Tell the user.');
 const cloneV = cfg0.kitPath ? readText(path.join(cfg0.kitPath, 'kit', 'VERSION')).trim() : '';
 if (cloneV && cloneV !== kitVersion()) safety.push(`kit: hooks are v${kitVersion()} but scripts are v${cloneV}. Run node ${path.join(cfg0.kitPath, 'kit', 'install.mjs')} --update, then restart.`);
 if (/^frappe/.test(stack)) {

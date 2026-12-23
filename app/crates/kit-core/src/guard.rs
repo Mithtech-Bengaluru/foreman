@@ -724,6 +724,9 @@ impl Guard {
         if base(&c.w[start]) != "bench" {
             return None;
         }
+        if env::local_config_broken() {
+            return Some(ask("foreman.local.json is not valid JSON, so the protected sites are unknown; repair it first (rule E28)"));
+        }
         let words = bench_words(&c.w[start..], &c.vars);
         let w: Vec<&str> = words.iter().map(String::as_str).collect();
         let prot = self.protected_sites();

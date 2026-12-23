@@ -1,7 +1,8 @@
 # Foreman: status
 
 ## Now
-- 3.5.1 (2026-12-23): audit of 3.5.0; serious guard gaps, the consolidate push step and two wrong instructions fixed. Installed on the Mac mini.
+- 3.5.2 (2026-12-23): six audit bugs fixed (test sites, gate record, local config, installer settings). Installed on the Mac mini; not pushed.
+- 3.5.1 (2026-12-23): audit of 3.5.0; serious guard gaps, the consolidate push step and two wrong instructions fixed. Pushed.
 - 3.5.0 (2026-12-23): Frappe bench rules, `sites.mjs` for scratch sites, guard asks before `bench update`, client sites and live connector writes. Installed on the Mac mini. Consolidated 2026-12-23 with 3.2.0 to 3.4.1.
 - 3.4.1 (2026-12-23): guard is quiet on local dev sites (drop, restore, reinstall, nested migrate, `$S` sites). Pushed.
 - 3.4.0 (2026-12-23): fewer questions and shorter plans: E04, E07, U01, P09 and E37 changed, `ask-hint` hook, question kinds in `insights`, one `plan.md` per program. Pushed. Baseline, 14 days to 2026-12-23: 407 prompts, 63.5 h; 20 merge or look questions by the kit's own count (`insights`); about 13 of 60 sampled prompts avoidable. Measure 14 days after install: 10 or fewer merge and look questions, 5 or fewer of 60, no push, delete or production change without a yes. Then decide on a hook that stops a covered question.
@@ -20,9 +21,9 @@
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- Audit: 20 script bugs and some guard and rule points are open, ranked in `docs/programs/foreman-audit/findings.md`. Start with S1 to S6 (test sites, gate record, local config).
+- Audit: 14 script bugs (S7 to S20) and some guard and rule points are open, ranked in `docs/programs/foreman-audit/findings.md`.
 - Test site pool: `pool-1.localhost` and `pool-2.localhost` are ready (15 apps each, test runs passed) and listed in `testSites`. `pool-1` was adopted, so `sites.mjs delete` refuses it. `framith_quotematch` cannot install on a fresh site (it needs the unit "Nos" before the setup wizard) and needs its own fix; `framith_setter` needs an approval by design.
-- Owner: 47 bench sites have no record. In 42 no client data was found; 5 did not open, two of those hold uploads. Say which hold client data or must stay, then record them (`sites.mjs adopt <site> --kind client|keep`). Until then the guard lets a session drop any unrecorded `.localhost` site unasked; only rule F26 tells it to ask.
+- Bench sites: 12 are recorded as `keep` (the 5 that did not open and 7 with demo data), so the guard asks before a drop. The other unrecorded `.localhost` sites are dropped unasked; no client data was found in them.
 - Owner: maintenance mode is still on for bench sites without their own setting. A `bench update --pull --requirements --no-backup` of 2026-12-20 17:44 set it and evidently never finished (`logs/bench.log`). Check which apps are half updated, then turn it off with a yes: it also covers the protected site. Until then, no new `bench update`.
 - App update to the latest stable versions: the owner asked for it "after work ends"; not done. About ten bench apps are behind. Back up first, after the maintenance mode is settled. The owner decides on the backup and migrate of the protected site.
 - After 3.5.0: point the site list in the bench `CLAUDE.md` at `sites.mjs list`, replace its `/tmp` test-lock lines, and clean stale `devSites` entries in the local config.

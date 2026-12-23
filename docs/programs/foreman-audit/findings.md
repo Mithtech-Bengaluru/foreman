@@ -7,15 +7,14 @@ Three read-only reviews: guard, scripts, rules and instructions. "Repro" = the r
 - `consolidate.mjs finish`: it gated one branch and pushed another, took staged files into the last commit, and deleted every merged remote branch, `release` too.
 - Consolidate no longer starts by itself after a program ends. Workers name no Frappe site, so the test site pool is used.
 
+## Fixed in 3.5.2
+- S1 to S3: half-built spare handed out, hand-made site deleted by name, older archives removed (`sites.mjs`).
+- S4: gate pass recorded for untested code (`gate.mjs`, `ship.mjs`).
+- S5, S6: local config lost after a torn read; settings dropped by the installer.
+
 ## Open, scripts (most harmful first)
 | # | Where | What goes wrong | Fix | Evidence |
 |---|---|---|---|---|
-| S1 | `sites.mjs` spare, claim | a half-built spare is handed out as ready | set `ready` after the last step; claim needs it | repro |
-| S2 | `sites.mjs` delete | a hand-made site with a recorded name, in another bench, can be deleted | record bench and `db_name`; both must match | repro |
-| S3 | `sites.mjs` drop | older backup archives of the same name are removed | remove only archives made by this drop | repro |
-| S4 | `gate.mjs` stamp | a pass is recorded for uncommitted code, or for a commit made during the run | record only when HEAD is unchanged and the tree is clean | repro |
-| S5 | `common.mjs` writeJSON, readJSON | a half-written local config reads as empty; the next writer saves it, and the protected sites are lost | write to a temp file and rename; stop on a parse error | repro |
-| S6 | `install.mjs` ensureLocalConfig | drops `skillsExclude`, `shortcut`, `noTokenCap`, `devicePrefix` | start from the existing config | repro |
 | S7 | `worker.mjs` worktree path | units with one name in two programs share a worktree | add the program slug to the path | repro |
 | S8 | `common.mjs` run | git output is cut at 1 MB, so a changed tree can reuse a pass | larger `maxBuffer`; treat an error as a failure | repro |
 | S9 | `approvals.mjs`, `programs.mjs` | an approval can cover a file changed after it was shown | send and compare the hash | repro |

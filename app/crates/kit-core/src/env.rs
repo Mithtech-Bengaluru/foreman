@@ -21,6 +21,13 @@ pub fn home() -> String {
 pub fn claude_dir() -> PathBuf {
     var("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|| Path::new(&home()).join(".claude"))
 }
+/// True when the local config is there and cannot be read: its protected sites are then unknown.
+pub fn local_config_broken() -> bool {
+    std::fs::read(claude_dir().join("foreman.local.json")).is_ok_and(|b| {
+        let text = String::from_utf8_lossy(&b);
+        parse(&text).is_none() && !is_json(&text)
+    })
+}
 pub fn local_config() -> Value {
     let dir = claude_dir();
     read_json(&dir.join("foreman.local.json"))

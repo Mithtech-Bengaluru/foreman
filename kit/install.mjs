@@ -18,7 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   KIT, REPO, HOME, CLAUDE_DIR, LOCAL_CFG, MANIFEST, IS_WIN, readJSON, writeJSON, readText, exists,
-  backup, recordCreated, run, git, localConfig, saveLocalConfig, kitVersion, semverCmp, today,
+  backup, recordCreated, run, git, localConfig, localConfigBroken, saveLocalConfig, kitVersion, semverCmp, today,
 } from './lib/common.mjs';
 import { scanConflicts } from './lib/conflicts.mjs';
 import { inventory, problems } from './lib/inventory.mjs';
@@ -49,6 +49,7 @@ function claude(...a) { return run('claude', a, { timeout: 120000 }); }
 
 // ---------- local config ----------
 function ensureLocalConfig() {
+  if (localConfigBroken()) { console.error(`FAIL ${LOCAL_CFG} is not valid JSON. Repair it, then run this again; nothing was changed in it.`); process.exit(1); }
   const cfg = localConfig();
   // 2.6.0 changed two defaults that older installs wrote into the file; a value the user chose stays
   if (!cfg.defaults && cfg.minFreeGB === 60) delete cfg.minFreeGB;
@@ -56,6 +57,7 @@ function ensureLocalConfig() {
   const given = allRoots(), had = codingRoots(cfg);
   const roots = given.length ? given : had.length ? had : [path.dirname(REPO)], codingRoot = roots[0];
   const next = {
+    ...cfg, // a setting this list does not name stays
     _doc: 'Per-machine kit config. Never committed. Holds machine-specific names (dev sites, customer apps, production patterns).',
     codingRoot, codingRoots: roots, machine: val('--machine') || cfg.machine || os.hostname().split('.')[0].replace(/[^\w.-]/g, '-'),
     maxParallel: cfg.maxParallel ?? 3, heavySlots: cfg.heavySlots ?? 2, minFreeGB: cfg.minFreeGB ?? 30, leanWorkers: cfg.leanWorkers ?? true, modelRemap: cfg.modelRemap || {}, models: cfg.models || {},
@@ -65,7 +67,6 @@ function ensureLocalConfig() {
     benchPath: cfg.benchPath || null, allowFable: cfg.allowFable ?? false,
     // --shared-root auto (or no value ever set): use <Syncthing "default" folder>/0000.codesync
     sharedRoot: val('--shared-root') === 'auto' ? undefined : val('--shared-root') || cfg.sharedRoot || undefined,
-    ...pick(cfg, ['worktreeRoot', 'lastModelProbe', 'protectedSites', 'skillsFromMain', 'tools', 'toolsExclude', 'autoScan', 'lastScan', 'ignoredFolders', 'pins', 'hiddenProjects', 'health', 'minimax', 'sites', 'testSites', 'benchDb']),
   };
   // the app passes --auto-scan when the user chose folders from a scan: later scans add new projects by themselves
   if (has('--auto-scan')) { next.autoScan = true; next.lastScan = new Date().toISOString(); }
@@ -75,7 +76,6 @@ function ensureLocalConfig() {
   if (!dry) { if (!exists(LOCAL_CFG)) recordCreated(LOCAL_CFG); saveLocalConfig(next); }
   return next;
 }
-const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
 // ---------- plugin ----------
 // Version Claude Code has cached for the kit plugin (null when not installed).

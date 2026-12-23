@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.5.2
+- `sites.mjs`: a spare is handed out only when it is finished; a half-built one from a dead run is replaced. A site is deleted only when its folder holds the mark that this script wrote, so a hand-made site with the same name stays, in this bench or another. Delete keeps older archives of the same name.
+- `gate.mjs` and `git ship`: a pass is recorded only for the code that was tested. With uncommitted changes, or a commit made during the run, it prints "PASS but not recorded" and the reason. Commit first, then run the gate.
+- Local config: files are written whole. A `foreman.local.json` that is not valid JSON is never overwritten; the session start says so, and the guard asks before every bench command.
+- The installer keeps every setting in the local config, also ones it does not know.
+
 ## 3.5.1
 - Guard (Node and Rust): it reads a command line as a shell does, so comments, continued lines, here-docs, `${x}` and quotes no longer hide a command or cause a false block. Text that `bash -c`, `eval` or a shell here-doc runs is checked like a typed command.
 - Guard: keywords (`then`, `do`) and wrappers with options (`sudo -u x`, `timeout 5`, `xargs -n 1`) are looked through; options before the verb (`kubectl -n x delete`) no longer skip a question.

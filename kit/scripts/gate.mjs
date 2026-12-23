@@ -4,6 +4,7 @@
 // Prints one line on a pass and only the failures otherwise; the full output is in the git folder (kit-gate.log).
 // No gate declared: it runs the lint, type and test commands the repo already names (lib/derive.mjs). That pass
 // does not unlock a deploy. --init writes the command to .claude/gate so you can edit it.
+// A pass is recorded only when the tested code is the commit: no uncommitted changes, and no new commit during the run.
 // After a pass it lists findings on changed lines (lib/checks.mjs). Findings never fail the gate.
 // --verbose: show the output as it runs.
 // --reuse: skip the run when the same command passed on this commit, less than 2 hours ago, with a clean tree.
@@ -14,7 +15,7 @@
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { runLogged, runLoggedAsync, summary, failures } from '../lib/quiet.mjs';
-import { repoInfo, stampGate, freshGate, readStamp, g } from '../lib/git.mjs';
+import { repoInfo, treeState, recordPass, freshGate, readStamp, g } from '../lib/git.mjs';
 import { acquire, release, slotCount } from '../lib/slots.mjs';
 import { findGate } from './ship.mjs';
 import fs from 'node:fs';
@@ -58,13 +59,14 @@ async function staged(stages) {
   }
   return { code: 0, text, secs };
 }
+const before = treeState(info.dir);
 const r = gate.stages && !args.includes('--verbose') ? await staged(gate.stages) : args.includes('--verbose') ? { code: spawnSync(gate.cmd, { ...opts, shell: true, stdio: 'inherit' }).status ?? 1, text: '' } : runLogged(gate.cmd, log, opts);
 release(lock);
 record({ kind: 'Full gate', project: path.basename(info.dir), what: gate.from, ok: r.code === 0, secs: r.secs || 0 });
 const where = args.includes('--verbose') ? '' : `log: ${log}`;
 if (r.code !== 0) { if (r.text) console.log(failures(r.text)); console.error(`gate: FAILED (exit ${r.code}); no pass recorded${where ? ` (${where})` : ''}`); console.error(`gate: if the user may be away, send one PushNotification: "${path.basename(info.dir)}: gate failed" and the first failure`); process.exit(r.code); }
-const st = stampGate(info.dir, gate.cmd, gate.derived);
-console.log(`gate: PASS recorded for ${st.head.slice(0, 7)}${[summary(r.text), r.secs === undefined ? '' : `${r.secs} s`, where].filter(Boolean).map((x) => `, ${x}`).join('')}`);
+const { stamp: st, why } = recordPass(info.dir, gate.cmd, gate.derived, before);
+console.log(`gate: PASS ${st ? `recorded for ${st.head.slice(0, 7)}` : `but not recorded: ${why}`}${[summary(r.text), r.secs === undefined ? '' : `${r.secs} s`, where].filter(Boolean).map((x) => `, ${x}`).join('')}`);
 try {
   const c = checkChanged(info.dir);
   if (c.found.length) { console.log(`changed lines: ${c.found.length} finding(s) to look at (they do not fail the gate)`); for (const l of report(c, 10)) console.log(l); }

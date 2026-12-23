@@ -169,6 +169,9 @@ pub fn run(input: &Value) -> Session {
     }
     // hooks run from the plugin cache, scripts from the clone: say so when they differ
     let cfg = env::local_config();
+    if env::local_config_broken() {
+        safety.push("kit: ~/.claude/foreman.local.json is not valid JSON, so the protected sites and other settings are unknown. Tell the user.".into());
+    }
     if let Some(clone) = cfg.get("kitPath").and_then(Value::as_str).filter(|p| !p.is_empty()) {
         let v = js::trim(&env::read_text(&Path::new(clone).join("kit").join("VERSION"))).to_string();
         if !v.is_empty() && v != env::kit_version() {

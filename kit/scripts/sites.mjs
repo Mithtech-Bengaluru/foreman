@@ -44,6 +44,18 @@ async function update(fn) {
   const lock = await acquire('sites-config', { n: 1, pollMs: 100, label: 'sites' });
   try { const cfg = localConfig(); cfg.sites ||= {}; const out = fn(cfg); saveLocalConfig(cfg); return out; } finally { release(lock); }
 }
+// A name is not proof: another bench, or a later hand-made site, can have it. A site made here holds a mark with an id
+// that its record holds too. Records from before 3.5.2 have none: there the folder must not be newer than the record.
+const markFile = (dir, name) => path.join(siteDir(dir, name), '.foreman-site');
+const readMark = (dir, name) => { try { return fs.readFileSync(markFile(dir, name), 'utf8').trim(); } catch { return ''; } };
+const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const elsewhere = (r, dir) => !!r?.bench && r.bench !== real(dir);
+function sameSite(r, dir, name) {
+  if (!exists(siteDir(dir, name))) return true;
+  if (r.id) return readMark(dir, name) === r.id || (r.ready === false && !readMark(dir, name));
+  const born = fs.statSync(siteDir(dir, name)).birthtime, day = `${born.getFullYear()}-${String(born.getMonth() + 1).padStart(2, '0')}-${String(born.getDate()).padStart(2, '0')}`;
+  return !r.date || day <= r.date;
+}
 const dropPool = (cfg, name) => { if (cfg.testSites) cfg.testSites = cfg.testSites.filter((s) => (typeof s === 'string' ? s : s.site) !== name); };
 
 // ---------- bench ----------
@@ -82,12 +94,14 @@ const dumpOf = (key) => path.join(DBS, `${key}.sql.gz`);
 
 // drop-site moves the folder into an archive; a site made here needs no copy
 function drop(dir, name) {
+  const same = new RegExp(`^${name.replace(/\./g, '\\.')}\\d*$`);
+  const archives = () => ['archived/sites', 'archived_sites'].map((x) => path.join(dir, x)).filter(exists).flatMap((a) => fs.readdirSync(a).filter((f) => same.test(f)).map((f) => path.join(a, f)));
+  const older = new Set(archives()); // backups of an earlier site with this name are not ours to remove
   const { socket, root } = db();
   if (socket) bench(dir, ['--site', name, 'set-config', 'db_socket', socket]);
   const r = bench(dir, ['drop-site', name, '--no-backup', ...root]);
   if (!r.ok) return r;
-  const same = new RegExp(`^${name.replace(/\./g, '\\.')}\\d*$`);
-  for (const a of ['archived/sites', 'archived_sites'].map((x) => path.join(dir, x))) if (exists(a)) for (const f of fs.readdirSync(a)) if (same.test(f)) fs.rmSync(path.join(a, f), { recursive: true, force: true });
+  for (const f of archives()) if (!older.has(f)) fs.rmSync(f, { recursive: true, force: true });
   return r;
 }
 
@@ -96,13 +110,15 @@ async function makeSite(dir, name, set, record) {
   const lock = await acquire('site-new', { n: 1, pollMs: 2000, label: name }); // bench allows one new-site at a time
   try {
     if (exists(siteDir(dir, name))) throw new Error(`${name} exists`);
-    await update((c) => { c.sites[name] = { ...record, made: true, date: today(), key: set.key, set: set.set }; });
+    const id = crypto.randomUUID();
+    await update((c) => { c.sites[name] = { ...record, made: true, ready: false, id, bench: real(dir), date: today(), key: set.key, set: set.set }; });
     const { socket, root } = db();
     const dump = dumpOf(set.key), ready = exists(dump);
     const a = ['new-site', name, ...root, ...(socket ? ['--db-socket', socket] : []), '--admin-password', PASSWORD,
       ...(ready ? ['--source-sql', dump] : set.apps.flatMap((x) => ['--install-app', x]))];
     let r = bench(dir, a);
     for (let i = 0; i < 30 && !r.ok && /bench_new_site|filelock|LockTimeout/i.test(r.out); i++) { await new Promise((s) => setTimeout(s, 10000)); r = bench(dir, a); }
+    if (exists(siteDir(dir, name))) fs.writeFileSync(markFile(dir, name), `${id}\n`);
     if (!r.ok) {
       // the folder did not exist before, so what is there now is ours to remove
       const gone = !exists(siteDir(dir, name)) || drop(dir, name).ok;
@@ -121,15 +137,16 @@ async function makeSite(dir, name, set, record) {
     must(dir, ['--site', name, 'set-config', 'allow_tests', '1', '--parse'], 'set-config');
     // a failed bench update leaves maintenance mode on for the whole bench, and then nobody can log in
     must(dir, ['--site', name, 'set-config', 'maintenance_mode', '0', '--parse'], 'set-config');
+    await update((c) => { if (c.sites[name]) c.sites[name].ready = true; }); // only now can a spare be handed out
     return ready ? 'prepared database' : 'full install';
   } finally { release(lock); }
 }
 
-const spares = (dir, set) => Object.entries(localConfig().sites || {}).filter(([n, r]) => r.kind === 'spare' && r.made && r.set === set && exists(siteDir(dir, n))).map(([n, r]) => ({ name: n, key: r.key }));
+const spares = (dir, set) => Object.entries(localConfig().sites || {}).filter(([, r]) => r.kind === 'spare' && r.made && r.set === set).map(([n, r]) => ({ name: n, key: r.key, ready: r.ready === true && exists(siteDir(dir, n)) }));
 
 // a current spare becomes the asked-for site by renaming its folder
 const claim = (dir, name, set, record) => update((c) => {
-  const hit = Object.entries(c.sites).find(([n, r]) => r.kind === 'spare' && r.made && r.key === set.key && exists(siteDir(dir, n)));
+  const hit = Object.entries(c.sites).find(([n, r]) => r.kind === 'spare' && r.made && r.ready === true && r.key === set.key && exists(siteDir(dir, n)) && sameSite(r, dir, n));
   if (!hit) return false;
   fs.renameSync(siteDir(dir, hit[0]), siteDir(dir, name));
   c.sites[name] = { ...hit[1], ...record, date: today() };
@@ -146,15 +163,17 @@ const background = (a, dir) => {
 };
 
 // ---------- delete: only what this script made ----------
-function refusal(name, cfg = localConfig()) {
+function refusal(dir, name, cfg = localConfig()) {
   if (protectedSites(cfg).includes(name)) return 'it is a protected site';
   const r = siteRecord(name, cfg);
   if (!r?.made || !['scratch', 'spare', 'pool'].includes(r.kind)) return 'sites.mjs did not make it, or it is kept: ask the user, then run bench drop-site';
+  if (elsewhere(r, dir)) return `its record is for another bench (${r.bench})`;
+  if (!sameSite(r, dir, name)) return 'this folder is not the site that sites.mjs made: ask the user, then run bench drop-site';
   if (holders(`site-${name}`).length) return 'a test run holds it';
   return null;
 }
 async function remove(dir, name) {
-  const why = refusal(name);
+  const why = refusal(dir, name);
   if (why) { console.log(`kept ${name}: ${why}`); return false; }
   if (exists(siteDir(dir, name))) {
     const r = drop(dir, name);
@@ -170,6 +189,7 @@ if (cmd === 'new') {
   const dir = benchDir(), name = names[0];
   if (!/^[a-z0-9][a-z0-9-]*\.localhost$/.test(name || '')) die('usage: new <name>.localhost --apps a,b', 2);
   if (protectedSites().includes(name) || exists(siteDir(dir, name))) die(`${name} exists or is protected; pick another name`);
+  { const was = siteRecord(name); if (elsewhere(was, dir) && exists(siteDir(was.bench, name))) die(`${name} is recorded for another bench (${was.bench}); pick another name`); }
   const users = vals('--user').map((u) => { const [mail, roles = ''] = u.split(':'); return { mail, roles: roles.split(',').filter(Boolean) }; });
   if (users.some((u) => !/^[^@\s]+@[^@\s]+$/.test(u.mail))) die('--user needs mail@domain:Role,Role', 2);
   const set = appSet(dir), t0 = Date.now();
@@ -179,14 +199,17 @@ if (cmd === 'new') {
     for (const u of users) must(dir, ['--site', name, 'add-user', u.mail, '--first-name', u.mail.split('@')[0], '--password', PASSWORD, ...u.roles.flatMap((r) => ['--add-role', r])], `add-user ${u.mail}`);
     const apps = installed(dir, name);
     // an older installer running beside this can drop the record; write it again, whole
-    await update((c) => { c.sites[name] = { ...record, made: true, date: today(), key: set.key, set: set.set, ...c.sites[name], apps }; if (record.kind === 'pool') { dropPool(c, name); c.testSites = [...(c.testSites || []), { site: name, apps }]; } });
+    await update((c) => { c.sites[name] = { ...record, made: true, ready: true, id: readMark(dir, name), bench: real(dir), date: today(), key: set.key, set: set.set, ...c.sites[name], apps }; if (record.kind === 'pool') { dropPool(c, name); c.testSites = [...(c.testSites || []), { site: name, apps }]; } });
     console.log(`${name} ready in ${Math.round((Date.now() - t0) / 1000)}s (${how}). Apps: ${apps.join(', ')}. Log in as Administrator${users.length ? ` or ${users.map((u) => u.mail).join(', ')}` : ''} with the E35 test password.`);
   } catch (e) { die(e.message); }
   if (record.kind === 'scratch') background(['spare', '--apps', set.apps.join(',')], dir);
 } else if (cmd === 'spare') {
   const dir = benchDir(), set = appSet(dir), mine = spares(dir, set.set);
-  for (const s of mine.filter((x) => x.key !== set.key)) await remove(dir, s.name); // built from older code
-  if (mine.some((x) => x.key === set.key)) console.log('a current spare is ready');
+  const current = mine.find((x) => x.key === set.key && x.ready), building = !!holders('site-new').length;
+  // built from older code, or left half-built by a run that died; while a build runs, a half-built one may be that one
+  for (const s of mine.filter((x) => (x.ready ? x.key !== set.key : !building))) await remove(dir, s.name);
+  if (current) console.log('a current spare is ready');
+  else if (building && mine.some((x) => x.key === set.key && !x.ready)) console.log('a spare is being built');
   else if (!diskCheck(dir).ok) console.log('no spare: the drive is under minFreeGB');
   else {
     const name = `spare-${set.set}-${crypto.randomBytes(2).toString('hex')}.localhost`;
@@ -217,7 +240,7 @@ if (cmd === 'new') {
   console.log(`${name} recorded as ${kind}`);
 } else if (cmd === 'delete') {
   const dir = benchDir(), owner = val('--owner');
-  const targets = owner ? Object.entries(localConfig().sites || {}).filter(([, r]) => r.owner === owner && r.kind === 'scratch' && r.made).map(([n]) => n) : names;
+  const targets = owner ? Object.entries(localConfig().sites || {}).filter(([, r]) => r.owner === owner && r.kind === 'scratch' && r.made && !elsewhere(r, dir)).map(([n]) => n) : names;
   if (!targets.length) die(owner ? `no scratch site of ${owner}` : 'usage: delete <site>... | --owner <x>', owner ? 0 : 2);
   if (has('--background')) { background(['delete', ...targets], dir); console.log(`deleting in the background: ${targets.join(', ')}`); }
   else { let ok = true; for (const n of targets) ok = (await remove(dir, n)) && ok; process.exit(ok ? 0 : 1); }

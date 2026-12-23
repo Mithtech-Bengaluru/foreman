@@ -75,6 +75,46 @@ if (a.includes('list-apps')) console.log('frappe 16 version-16\\nerpnext 16 vers
   r = hook('session-start.mjs', { cwd: B, source: 'startup' });
   t('session start: an old Frappe release is reported', /monthly update is due/.test(r.out), r.out);
 
+  // audit S1: a spare is handed out only when it is finished
+  const save = (fn) => { const c = read(); fn(c); fs.writeFileSync(lc, JSON.stringify(c)); }, spare = () => Object.entries(read().sites).find(([, x]) => x.kind === 'spare');
+  run('spare', '--apps', 'erpnext');
+  const [half] = spare(); t('sites: a finished spare is marked ready', spare()[1].ready === true && !!spare()[1].id);
+  save((c) => { c.sites[half].ready = false; });
+  r = run('new', 'four.localhost', '--apps', 'erpnext', '--owner', 'p4');
+  t('sites: a half-built spare is not handed out', r.status === 0 && !/\(spare\)/.test(r.stdout) && site(half), r.stdout + r.stderr);
+  r = run('spare', '--apps', 'erpnext');
+  t('sites: a spare that a dead run left half-built is replaced', r.status === 0 && !site(half) && spare()[0] !== half && spare()[1].ready === true, r.stdout + r.stderr);
+
+  // audit S2: a name alone never proves that a site was made here
+  const B2 = path.join(T, 'bench2'), run2 = (...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'sites.mjs'), ...a, '--bench', B2], { env: e, encoding: 'utf8' });
+  put(path.join(B2, 'sites', 'apps.txt'), 'frappe\nerpnext\n'); put(path.join(B2, 'sites', 'four.localhost', 'x'), ''); for (const a of ['frappe', 'erpnext']) put(path.join(B2, 'apps', a, 'x'), '');
+  r = run2('delete', 'four.localhost'); const own2 = run2('delete', '--owner', 'p4');
+  t('sites: a hand-made site of the same name in another bench is kept, and so is the record', r.status === 1 && own2.status === 0 && fs.existsSync(path.join(B2, 'sites', 'four.localhost')) && !!read().sites['four.localhost'], r.stdout + own2.stderr);
+  r = run2('new', 'one-four.localhost', '--apps', 'erpnext'); const taken = (fs.rmSync(path.join(B2, 'sites', 'four.localhost'), { recursive: true }), run2('new', 'four.localhost', '--apps', 'erpnext'));
+  t('sites: a name recorded for another bench is not taken over', r.status === 0 && taken.status === 1 && /another bench/.test(taken.stderr), r.stderr + taken.stderr);
+  fs.rmSync(path.join(B, 'sites', 'four.localhost'), { recursive: true }); put(path.join(B, 'sites', 'four.localhost', 'x'), '');
+  r = run('delete', 'four.localhost');
+  t('sites: a hand-made site that took a recorded name is kept', r.status === 1 && /not the site/.test(r.stdout) && site('four.localhost'), r.stdout);
+  save((c) => { c.sites['four.localhost'] = { kind: 'scratch', made: true, date: '2020-01-01' }; });
+  t('sites: an old record does not cover a newer folder', run('delete', 'four.localhost').status === 1 && site('four.localhost'));
+
+  // audit S3: archives of an earlier site with the same name stay
+  put(path.join(B, 'archived', 'sites', 'five.localhost', 'db.sql.gz'), 'mine');
+  put(fake, fs.readFileSync(fake, 'utf8').replace("fs.renameSync('sites/' + a[1], 'archived/sites/' + a[1])", "let n = 0; while (fs.existsSync('archived/sites/' + a[1] + (n || ''))) n++; fs.renameSync('sites/' + a[1], 'archived/sites/' + a[1] + (n || ''))"));
+  run('new', 'five.localhost', '--apps', 'erpnext'); r = run('delete', 'five.localhost');
+  t('sites: delete removes its own archive and keeps an older one', r.status === 0 && !site('five.localhost') && fs.readdirSync(path.join(B, 'archived', 'sites')).filter((f) => /^five/.test(f)).join() === 'five.localhost' && fs.existsSync(path.join(B, 'archived', 'sites', 'five.localhost', 'db.sql.gz')), r.stdout + r.stderr);
+
+  // audit S5: a local config that cannot be read is never overwritten, and its loss is said
+  const whole = fs.readFileSync(lc, 'utf8'), torn = whole.slice(0, whole.length / 2);
+  fs.writeFileSync(lc, torn);
+  r = run('adopt', 'two.localhost', '--kind', 'dev');
+  const start = hook('session-start.mjs', { cwd: B, source: 'startup' }), g1 = bash('bench --site real-data.localhost migrate');
+  const inst = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), '--dry-run'], { env: e, encoding: 'utf8' });
+  t('local config: a torn file stays as it is and the command fails', r.status !== 0 && fs.readFileSync(lc, 'utf8') === torn && /not valid JSON/.test(r.stderr), r.stdout + r.stderr);
+  t('local config: the session start and the guard say that it cannot be read', /foreman\.local\.json is not valid JSON/.test(start.out) && asks(g1) && /protected sites are unknown/.test(g1.out + g1.err), start.out + g1.out);
+  t('local config: the installer stops on a torn file', inst.status === 1 && /not valid JSON/.test(inst.stderr) && fs.readFileSync(lc, 'utf8') === torn, inst.stdout + inst.stderr);
+  fs.writeFileSync(lc, whole);
+
   // last: it drops every record, as an older installer does
   r = run('new', 'lost.localhost', '--apps', 'erpnext', '--owner', 'p3');
   t('sites: a record dropped by another writer is written again', r.status === 0 && read().sites['lost.localhost']?.kind === 'scratch' && read().sites['lost.localhost'].made, r.stdout + r.stderr);

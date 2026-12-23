@@ -117,7 +117,9 @@ function finish() {
   if (g(top, 'status', '--porcelain', '--untracked-files=no').out) { console.log('consolidate: uncommitted changes; commit them first. Nothing pushed'); process.exit(1); }
   const node = process.execPath, gate = spawnSync(node, [path.join(KIT, 'scripts', 'gate.mjs'), '--reuse'], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   if (gate.status !== 0) { console.log(`${gate.stdout}consolidate: gate failed; nothing pushed`); process.exit(1); }
-  const s = readStamp(top), last = (gate.stdout.match(/^gate: PASS.*$/m) || [`gate: PASS at ${s?.at}`])[0];
+  const s = readStamp(top);
+  if (s?.head !== g(top, 'rev-parse', 'HEAD').out) { console.log(`${gate.stdout}consolidate: the gate recorded no pass for this commit; nothing pushed`); process.exit(1); }
+  const last = (gate.stdout.match(/^gate: PASS.*$/m) || [`gate: PASS at ${s?.at}`])[0];
   const pushed = !g(top, 'merge-base', '--is-ancestor', 'HEAD', `${upstream}/${target}`).code;
   const msg = g(top, 'log', '-1', '--format=%B').out;
   if (!pushed && !/^Gate: /m.test(msg) && s) {

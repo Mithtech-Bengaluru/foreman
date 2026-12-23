@@ -1,7 +1,7 @@
 // Decision logic for the PreToolUse guard hook. Pure function of the hook input, plus git and files.
 import fs from 'node:fs';
 import path from 'node:path';
-import { KIT, readJSON, readText, globToRegex, findUp, git, localConfig, HOME } from './common.mjs';
+import { KIT, readJSON, readText, globToRegex, findUp, git, localConfig, localConfigBroken, HOME } from './common.mjs';
 import { protectedSites, isDevSite, isClientSite, siteRecord } from './site.mjs';
 
 const R = readJSON(path.join(KIT, 'hooks', 'guard-rules.json'), {});
@@ -343,6 +343,7 @@ function benchSite({ w, vars }, cfg) {
   if (inside) w = w.slice(Math.max(0, w.findLastIndex((x) => base(x) === 'bench')));
   if (base(w[0]) !== 'bench') return null;
   w = w.map((x) => subVars(x, vars)).flatMap((x) => (x.startsWith('--site=') ? ['--site', x.slice(7)] : [x]));
+  if (localConfigBroken()) return ask('foreman.local.json is not valid JSON, so the protected sites are unknown; repair it first (rule E28)');
   const prot = protectedSites(cfg);
   const si = w.indexOf('--site');
   const site = si >= 0 ? w[si + 1] : null;

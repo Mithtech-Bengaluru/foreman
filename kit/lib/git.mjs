@@ -93,10 +93,23 @@ export const sharedRoot = (cfg = {}, home) => cfg.sharedRoot || defaultSharedRoo
 
 // Gate stamp: written after the project's gate passes; the guard reads it before a deploy (rule E08).
 export const GATE_STAMP = 'kit-gate-pass';
-export function stampGate(dir, cmd, derived = false) {
+// What a gate run is about: the commit, and whether tracked files differ from it or untracked files lie beside it.
+export function treeState(dir) {
+  const st = g(dir, 'status', '--porcelain').out.split('\n').filter(Boolean);
+  return { head: g(dir, 'rev-parse', 'HEAD').out, changed: st.some((l) => !l.startsWith('??')), untracked: st.some((l) => l.startsWith('??')) };
+}
+// Records a pass only for the code that was tested. Returns { stamp } or { why }.
+export function recordPass(dir, cmd, derived, before) {
+  const now = treeState(dir);
+  if (now.head !== before.head) return { why: 'a commit was made during the run; run the gate again', moved: true };
+  if (before.changed) return { why: 'there were uncommitted changes; commit them and run the gate again' };
+  if (now.changed) return { why: 'files changed during the run; commit or undo them and run the gate again' };
+  return { stamp: stampGate(dir, cmd, derived, before.untracked) };
+}
+export function stampGate(dir, cmd, derived = false, untracked = false) {
   const info = repoInfo(dir);
   if (!info) return null;
-  const stamp = { head: g(dir, 'rev-parse', 'HEAD').out, at: new Date().toISOString(), ...(cmd ? { cmd } : {}), ...(derived ? { derived } : {}) };
+  const stamp = { head: g(dir, 'rev-parse', 'HEAD').out, at: new Date().toISOString(), ...(cmd ? { cmd } : {}), ...(derived ? { derived } : {}), ...(untracked ? { untracked } : {}) };
   fs.writeFileSync(path.join(info.gitDir, GATE_STAMP), JSON.stringify(stamp) + '\n');
   return stamp;
 }
@@ -107,7 +120,8 @@ export function readStamp(dir) {
 // Time of a pass that still counts: same command, same commit, under 2 hours old, nothing changed or untracked.
 export function freshGate(dir, cmd, minutes = 120) {
   const s = readStamp(dir);
-  if (!s?.head || s.cmd !== cmd || s.head !== g(dir, 'rev-parse', 'HEAD').out) return null;
+  // a pass that untracked files may have helped is not reused, even when they are gone now
+  if (!s?.head || s.untracked || s.cmd !== cmd || s.head !== g(dir, 'rev-parse', 'HEAD').out) return null;
   const age = Date.now() - Date.parse(s.at);
   if (!(age >= 0 && age <= minutes * 60e3)) return null;
   const st = g(dir, 'status', '--porcelain');

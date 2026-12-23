@@ -414,7 +414,6 @@ t('checkRouting is clean on routing.json', R.checkRouting(RT, NOCFG).length === 
 t('checkRouting reports an unknown route model', badList.some((x) => /route light: unknown model "gpt"/.test(x)), badList.join('; '));
 t('checkRouting reports a bad model id', badList.some((x) => /opus: id "opus-x"/.test(x)));
 t('checkRouting reports a bad effort and a bad remap', badList.some((x) => /unknown effort "turbo"/.test(x)) && badList.some((x) => /modelRemap sonnet -> nope/.test(x)));
-t('install.mjs keeps the minimax, health and site local settings on reinstall', ['health', 'minimax', 'sites', 'testSites', 'benchDb'].every((k) => new RegExp(`pick\\(cfg, \\[[^\\]]*'${k}'`).test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8'))));
 t('install.mjs --doctor calls checkRouting', /checkRouting\(/.test(fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8')));
 const sync = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'route.mjs'), '--sync-agents', '--check'], { encoding: 'utf8', env });
 t('kit agents match their routes', sync.status === 0, sync.stdout.trim());
@@ -1006,6 +1005,35 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   gg('add', 'b'); gg('commit', '-qm', 'b'); run('--reuse'); t('gate --reuse runs again on a new commit', n() === 4);
   const sf = path.join(gr, '.git', 'kit-gate-pass'); const s = JSON.parse(fs.readFileSync(sf, 'utf8')); s.at = new Date(Date.now() - 3 * 3600e3).toISOString(); fs.writeFileSync(sf, JSON.stringify(s));
   run('--reuse'); t('gate --reuse runs again after 2 hours', n() === 5);
+  // audit S4: a pass is recorded only for the code that was tested
+  const stamp = () => (fs.existsSync(sf) ? JSON.parse(fs.readFileSync(sf, 'utf8')) : null), gateRun = (c) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'gate.mjs'), '--gate', c], { cwd: gr, env, encoding: 'utf8' });
+  fs.rmSync(sf); fs.writeFileSync(path.join(gr, 'a'), 'fixed'); let u = run();
+  t('gate: a pass with uncommitted changes is not recorded', u.status === 0 && /PASS but not recorded: there were uncommitted/.test(u.stdout) && !stamp(), u.stdout + u.stderr);
+  gg('checkout', '-q', '--', 'a'); u = gateRun('git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -q --allow-empty -m during');
+  t('gate: a commit made during the run is not recorded as tested', u.status === 0 && /not recorded: a commit was made/.test(u.stdout) && !stamp(), u.stdout + u.stderr);
+  u = gateRun(`node -e "require('fs').writeFileSync('a','made')"`); gg('checkout', '-q', '--', 'a');
+  t('gate: tracked files changed by the run are not recorded', /files changed during/.test(u.stdout) && !stamp(), u.stdout);
+  fs.writeFileSync(path.join(gr, 'extra'), '1'); const c0 = n(); run(); fs.rmSync(path.join(gr, 'extra')); run('--reuse');
+  t('gate: a pass that had untracked files beside it is not reused without them', n() === c0 + 2 && !stamp().untracked);
+}
+
+// the local config: written whole, and the installer keeps settings it does not know
+{
+  const { writeJSON } = await import(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href), d = path.join(tmp, 'wj'); fs.mkdirSync(d);
+  const f = path.join(d, 'real.json'), l = path.join(d, 'link.json'); fs.writeFileSync(f, '{}', { mode: 0o600 });
+  if (!IS_WIN_T) { fs.symlinkSync(f, l); writeJSON(l, { a: 1 }); t('writeJSON replaces the file whole, keeps a link and its mode, leaves no part file', fs.lstatSync(l).isSymbolicLink() && JSON.parse(fs.readFileSync(f, 'utf8')).a === 1 && (fs.statSync(f).mode & 0o777) === 0o600 && fs.readdirSync(d).length === 2); }
+  const cc = path.join(tmp, 'keepkeys'); fs.mkdirSync(cc);
+  const mine = { skillsExclude: ['x'], shortcut: false, noTokenCap: ['p'], devicePrefix: 'air', somethingNew: { a: 1 }, health: { a: 1 }, minimax: { on: false }, testSites: ['t.localhost'], benchDb: { socket: '/x' }, protectedSites: ['p.localhost'], sites: { 's.localhost': { kind: 'keep' } } };
+  fs.writeFileSync(path.join(cc, 'foreman.local.json'), JSON.stringify(mine));
+  const src = fs.readFileSync(path.join(KIT, 'install.mjs'), 'utf8'), body = src.slice(src.indexOf('function ensureLocalConfig()'), src.indexOf('// ---------- plugin ----------'));
+  const probe = path.join(cc, 'probe.mjs');
+  fs.writeFileSync(probe, `import os from 'node:os'; import path from 'node:path';
+import { REPO, CLAUDE_DIR, LOCAL_CFG, exists, recordCreated, localConfig, localConfigBroken, saveLocalConfig } from ${JSON.stringify(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href)};
+const args = [], has = () => false, val = () => undefined, dry = false, allRoots = () => [], codingRoots = () => [], expand = (x) => x;
+${body}
+ensureLocalConfig();`);
+  const pr = spawnSync(process.execPath, [probe], { env: { ...env, CLAUDE_CONFIG_DIR: cc }, encoding: 'utf8' }), kept = JSON.parse(fs.readFileSync(path.join(cc, 'foreman.local.json'), 'utf8'));
+  t('install keeps every setting it does not know', pr.status === 0 && Object.entries(mine).every(([k, v]) => JSON.stringify(kept[k]) === JSON.stringify(v)) && kept.kitPath, pr.stderr);
 }
 
 // quiet output and test-changed: fake runners stand in for vitest and bench

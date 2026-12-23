@@ -26,7 +26,15 @@ export function readJSON(p, fallback = null) {
 }
 export function writeJSON(p, data) {
   fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, JSON.stringify(data, null, 2) + '\n');
+  const text = JSON.stringify(data, null, 2) + '\n';
+  // a reader sees the old file or the new one, never half of one; a link stays a link
+  let to = p, mode; try { to = fs.realpathSync(p); mode = fs.statSync(to).mode & 0o777; } catch { /* a new file */ }
+  const part = `${to}.${process.pid}.part`;
+  try { fs.writeFileSync(part, text, mode === undefined ? {} : { mode }); fs.renameSync(part, to); } catch (e) {
+    fs.rmSync(part, { force: true });
+    if (!IS_WIN) throw e;
+    fs.writeFileSync(to, text); // Windows refuses to replace a file that another program holds open
+  }
 }
 export function readText(p, fallback = '') {
   try { return fs.readFileSync(p, 'utf8'); } catch { return fallback; }
@@ -60,11 +68,22 @@ export function run(cmd, args, opts = {}) {
 }
 export const git = (cwd, ...args) => run('git', ['-C', cwd, ...args]);
 
+// True when the local config is there and cannot be read: its protected sites are then unknown.
+let unreadable = false;
+export function localConfigBroken() {
+  let text; try { text = fs.readFileSync(LOCAL_CFG, 'utf8'); } catch { return false; }
+  try { JSON.parse(text); return false; } catch { return true; }
+}
 export function localConfig() {
+  unreadable = localConfigBroken();
   // the old file name, until install.mjs has moved it (3.x only): the guard must not lose the protected sites
   return readJSON(LOCAL_CFG, null) ?? readJSON(path.join(CLAUDE_DIR, 'mithtech-kit.local.json'), {});
 }
-export function saveLocalConfig(cfg) { writeJSON(LOCAL_CFG, cfg); }
+export function saveLocalConfig(cfg) {
+  // what was read may be empty for this reason: saving it would lose every setting
+  if (unreadable || localConfigBroken()) throw new Error(`${LOCAL_CFG} is not valid JSON; nothing was saved. Repair it, then try again`);
+  writeJSON(LOCAL_CFG, cfg);
+}
 
 export function readStdin() {
   try { return fs.readFileSync(0, 'utf8'); } catch { return ''; }
