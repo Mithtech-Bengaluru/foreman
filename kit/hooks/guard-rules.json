@@ -12,7 +12,7 @@
       "why": "key files are never read or edited (rule E10)"
     },
     {
-      "re": "(^|/)\\.aws(/|$)|(^|/)\\.npmrc$|(^|/)credentials(/|$)|(^|/)credentials\\.(json|ya?ml|txt|csv|env)$|(^|/)000-credentials(/|$)|_pw\\.txt$",
+      "re": "(^|/)\\.aws(/|$)|(^|/)\\.(npmrc|netrc)$|(^|/)\\.config/gh/hosts\\.yml$|(^|/)\\.docker/config\\.json$|(^|/)\\.kube/config$|(^|/)credentials(/|$)|(^|/)credentials\\.(json|ya?ml|txt|csv|env)$|(^|/)000-credentials(/|$)|_pw\\.txt$",
       "why": "credential files are never read or edited (rule E10)"
     },
     {
@@ -20,7 +20,7 @@
       "why": "site config files hold database passwords and are never read or edited (rule E10)"
     }
   ],
-  "secretPathAllow": "(^|/)\\.env\\.(example|sample|template)$",
+  "secretPathAllow": "(^|/)\\.env(\\.[\\w-]+)*\\.(example|sample|template)$|(^|/)credentials/([^/]+/)*[\\w.-]+\\.(tsx?|jsx?|mjs|cjs|py|rs|go|vue|svelte)$",
   "secretRaw": [
     {
       "re": "(^|[\\s;&|(<'\"=])(cat|less|more|head|tail|bat|nl|strings|xxd|od|cp|scp|rsync|source|\\.|base64)\\s[^;&|\\n]*((?<=[\\s/'\"=])\\.env(?!\\.example|\\.sample|\\.template)(\\.[\\w.-]+)?(?=$|[\\s'\"])|/\\.ssh/|~/\\.ssh|\\.pem\\b|/credentials/|\\.aws/|\\.npmrc\\b|000-credentials|_pw\\.txt|site_config\\.json)",
@@ -39,19 +39,19 @@
   ],
   "bashAsk": [
     {
-      "re": "\\bgh\\s+(-\\S+\\s+(\\S+\\s+)?)*pr\\s+merge\\b",
-      "why": "a pull request merge needs your yes (rule E07)"
+      "re": "\\b(gh|tea)\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*pr\\s+merge\\b|\\bgh\\s+api\\b[^;&|\\n]*(/merge\\b|(-X|--method)[\\s=]*DELETE\\b)|\\bgh\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*repo\\s+(delete|edit|archive)\\b",
+      "why": "a pull request merge, or a change to the remote repository itself, needs your yes (rule E07)"
     },
     {
       "re": "\\bgit\\s+((-C|-c)\\s+\\S+\\s+|--\\S+\\s+)*push\\b[^;&|\\n]*\\s(--delete\\b|-d\\b|:[\\w./-]+)",
       "why": "deleting a remote branch or tag needs your yes (rule E07)"
     },
     {
-      "re": "\\b(npm|pnpm|yarn)\\s+publish\\b|\\bcargo\\s+publish\\b",
+      "re": "\\b(npm|pnpm|yarn|bun|cargo|uv|poetry)\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*publish\\b|\\btwine\\s+upload\\b|\\bdocker\\s+(buildx\\s+)?build\\b[^;&|\\n]*\\s--push\\b",
       "why": "a package publish needs your yes (rule E07)"
     },
     {
-      "re": "\\b(dropdb|mysqladmin\\s+drop|drop\\s+database)\\b|\\bpg_restore\\b|\\bmysql\\b[^|]*<",
+      "re": "\\b(dropdb|mysqladmin\\s+drop|drop\\s+database)\\b|\\bpg_restore\\b|(\\bmysql|(^|[;&|(\\n])\\s*mariadb)\\b[^|\\n]*<(?!\\s*/dev/null)|\\bredis-cli\\b[^;&|\\n]*\\s-[hu]\\s[^;&|\\n]*\\bflush(all|db)\\b|\\bprisma\\s+migrate\\s+reset\\b",
       "why": "a database drop or restore needs your yes (rule E28)"
     },
     {
@@ -60,21 +60,21 @@
       "local": "bench"
     },
     {
-      "re": "\\bbench\\s+(-\\S+\\s+)*update\\b",
+      "re": "\\bbench\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*update\\b",
       "why": "bench update changes every app and migrates every site, the protected one too; it needs your yes (rule F29)"
     },
     {
-      "re": "\\bmedusa\\s+db:(migrate|sync)\\b",
+      "re": "\\bmedusa\\s+db:(migrate|sync|rollback)\\b",
       "why": "a Medusa migration needs your yes unless its database is local (add the repo folder to localDatabases in the local config); back up real data first (rule E28)",
       "local": "medusa"
     },
     {
-      "re": "\\bkubectl\\s+(apply|delete|create|patch|replace|scale|rollout|edit|drain|cordon|label|annotate|set)\\b|\\bhelm\\s+(install|upgrade|uninstall|rollback)\\b",
+      "re": "\\bkubectl\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*(apply|delete|create|patch|replace|scale|rollout|edit|drain|cordon|label|annotate|set)\\b|\\bhelm\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*(install|upgrade|uninstall|rollback)\\b",
       "why": "a Kubernetes write outside your own dev namespace (devNamespaces in the local config) needs your yes",
       "local": "k8s"
     },
     {
-      "re": "\\bdocker(-buildx)?\\s+((-H|--host|-c|--context)(=|\\s+)\\S+\\s+)?(push|rm|rmi|system\\s+prune|volume\\s+rm|stop|kill)\\b|\\bdocker\\s+compose\\b[^;&|\\n]*\\b(down|rm)\\b",
+      "re": "\\bdocker(-buildx)?\\s+((-H|--host|-c|--context)(=|\\s+)\\S+\\s+)?(push|rm|rmi|system\\s+prune|volume\\s+(rm|prune)|stop|kill)\\b|\\bdocker[\\s-]compose\\b[^;&|\\n]*\\b(down|rm)\\b",
       "why": "removing volumes or images, pushing an image, or a remote Docker needs your yes",
       "local": "docker"
     },
@@ -93,7 +93,7 @@
       "why": "a new app, crate or project needs your yes; say where it goes and why (rule E03)"
     },
     {
-      "re": "\\bgh\\s+release\\s+create\\b|\\bterraform\\s+apply\\b",
+      "re": "\\bgh\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*release\\s+(create|delete)\\b|\\bterraform\\s+(-\\S+\\s+([^-\\s]\\S*\\s+)?)*(apply|destroy)\\b",
       "why": "a release (rule E07) or an infrastructure change needs your yes"
     },
     {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.5.1
+- Guard (Node and Rust): it reads a command line as a shell does, so comments, continued lines, here-docs, `${x}` and quotes no longer hide a command or cause a false block. Text that `bash -c`, `eval` or a shell here-doc runs is checked like a typed command.
+- Guard: keywords (`then`, `do`) and wrappers with options (`sudo -u x`, `timeout 5`, `xargs -n 1`) are looked through; options before the verb (`kubectl -n x delete`) no longer skip a question.
+- Guard: a protected site is matched in any case, behind a wildcard and in redirects. Bench commands in a container are checked. A migrate of a non-dev site inside `bash -c` is now blocked, as it is when typed directly.
+- Guard: new questions for `git switch -f`, `git checkout -B`, `docker volume prune`, more publish forms and remote repository deletes. `.env*` globs, `git show REF:.env` and `.netrc` count as secrets; `.env.local.example` does not.
+- `consolidate.mjs finish` stops when the checkout is not on the target or has uncommitted changes, and deletes only merged work branches (`unit/`, `feat/`, `fix/` ...).
+- Consolidate starts only when the user asks. Workers name no Frappe site, so tests use the free pool site.
+- Audit findings that stay open: `docs/programs/foreman-audit/findings.md`.
+
 ## 3.5.0
 - Frappe bench: one bench, few sites. A task that changes the schema or runs beside another gets its own scratch site, made and deleted by the new `kit/scripts/sites.mjs` without asking (F26, P04, E28, E32, E35). It renames a ready spare, else loads a prepared database, else installs in full.
 - Guard (Node and Rust): a drop, restore or reinstall of a site recorded as `keep` or `client` asks; other local dev sites stay unasked, as in 3.4.1. It also asks before `bench update`, before writes to a site recorded as `client`, and before connector write calls to a live site.

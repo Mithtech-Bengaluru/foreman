@@ -50,7 +50,9 @@ struct Cmd {
     w: Vec<String>,
     dir: String,
     /// NAME=value set earlier on the same command line (plain values only)
-    vars: std::collections::HashMap<String, String>,
+    vars: Vars,
+    /// texts that a shell started here runs (bash -c "…")
+    runs: Vec<String>,
 }
 /// `git -C dir …` with its exit status: None when git fails.
 fn git_ok(dir: &str, args: &[&str]) -> Option<String> {
@@ -63,7 +65,6 @@ struct GitCall<'a> {
     dir: String,
 }
 
-const WRAPPERS: &[&str] = &["sudo", "env", "command", "time", "nohup", "exec", "nice"];
 const SITE_WRITES: &[&str] = &[
     "execute",
     "console",
@@ -91,37 +92,319 @@ const SITE_WRITES: &[&str] = &[
     "restore",
     "drop-site",
 ];
-const PROTECTED_VERBS: &[&str] =
-    &["rm", "mv", "cp", "truncate", "chmod", "chown", "tar", "rsync", "mysql", "mariadb", "psql", "mysqldump"];
+const FILE_VERBS: &[&str] = &[
+    "rm", "mv", "cp", "truncate", "chmod", "chown", "tar", "rsync", "mysql", "mariadb", "psql", "mysqldump", "tee", "dd", "ln",
+    "unlink", "rmdir", "shred",
+];
 const READERS: &[&str] = &[
     "cat", "less", "more", "head", "tail", "bat", "nl", "strings", "xxd", "od", "grep", "egrep", "fgrep", "rg", "ag", "awk",
     "sed", "cp", "scp", "rsync", "source", ".", "base64", "open", "code", "jq", "yq", "cut", "sort", "diff", "vi", "vim", "nano", "tac", "rev", "paste", "column", "fold", "comm", "join",
 ];
 const PATTERN_FIRST: &[&str] = &["grep", "egrep", "fgrep", "rg", "ag", "awk", "sed", "jq", "yq"];
+/// commands that run the command after them: one-letter options that take a value, then how many plain words come first
+const WRAPPERS: &[(&str, &str, usize)] = &[
+    ("sudo", "ugphCDRrtTU", 0),
+    ("doas", "uC", 0),
+    ("env", "uC", 0),
+    ("command", "", 0),
+    ("builtin", "", 0),
+    ("noglob", "", 0),
+    ("time", "", 0),
+    ("nohup", "", 0),
+    ("setsid", "", 0),
+    ("exec", "a", 0),
+    ("nice", "n", 0),
+    ("ionice", "cnp", 0),
+    ("stdbuf", "ioe", 0),
+    ("timeout", "sk", 1),
+    ("gtimeout", "sk", 1),
+    ("lockf", "t", 1),
+    ("flock", "wE", 1),
+    ("caffeinate", "tw", 0),
+    ("xargs", "nIPLsEdJRS", 0),
+];
+const LONG_VALUE: &[&str] =
+    &["--user", "--group", "--unset", "--chdir", "--signal", "--kill-after", "--adjustment", "--max-args", "--max-procs"];
+const KEYWORDS: &[&str] = &["then", "do", "else", "elif", "if", "while", "until", "!"];
 const SPLIT: &str = r"&&|\|\||[;&|\n()`{}]|\$\(";
+/// text just before a string or a here-doc that a shell will run
+const SHELL_ARG: &str = r"(^|[\s;&|({/])(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\s+$|(^|[\s;&|({])eval\s+$";
+const SHELL_IN: &str = r"(^|[\s;&|({/])(sh|bash|zsh|dash|fish)(\s+-\S+)*\s*$";
+const MARK: char = '\u{1}';
 
-/// Quoted text and here-doc bodies are data, not commands: drop multi-word strings, keep one-word ones as words.
-fn structural(cmd: &str) -> String {
-    let s = Re::new(r#"<<-?\s*(['"]?)([\w.-]+)\1[^\n]*\n[\s\S]*?\n\s*\2\s*(?=\n|$)"#, "").replace_all(cmd, " ");
-    let Ok(quoted) =
-        regex::Regex::new(r#"\$'(?:\\[^\n\r\x{2028}\x{2029}]|[^'\\])*'|'([^']*)'|"((?:\\[^\n\r\x{2028}\x{2029}]|[^"\\])*)""#)
-    else {
-        js::set_unsure();
-        return s;
-    };
-    quoted
-        .replace_all(&s, |c: &regex::Captures| {
-            let v = c.get(1).or_else(|| c.get(2)).map_or("", |m| m.as_str());
-            if v.is_empty() || v.contains(js::is_ws) {
-                "''".to_string()
-            } else if c.get(2).is_some() && (v.contains("$(") || v.contains('`')) {
-                v.to_string()
-            } else {
-                // a one-word string stays a word, but its ; | & ( ) are text, not operators; "$(cmd)" does run
-                v.replace([';', '&', '|', '(', ')', '`', '{', '}'], "_")
+fn wordish(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+fn ends(re: &str, out: &str) -> bool {
+    let from = out.char_indices().rev().nth(199).map_or(0, |(i, _)| i);
+    has(re, &out[from..])
+}
+/// Reads shell text the way a shell does: see scan() in guard.mjs. subs: each $(command); nested: text that a shell runs.
+#[derive(Default)]
+struct Scan {
+    subs: Vec<String>,
+    nested: Vec<String>,
+}
+impl Scan {
+    fn word(&mut self, v: &str, run: String, out: &mut String) {
+        if ends(SHELL_ARG, out) {
+            self.nested.push(run);
+            out.push(MARK);
+            out.push_str(&(self.nested.len() - 1).to_string());
+        } else if v.is_empty() || v.contains(js::is_ws) {
+            out.push_str("''");
+        } else {
+            // a one-word string stays a word, but its ; | & ( ) are text, not operators
+            out.push_str(&v.replace([';', '&', '|', '(', ')', '`', '{', '}'], "_"));
+        }
+    }
+    /// $(…), `…` and ${…} at s[i]: the replacement and the next index
+    fn dollar(&mut self, s: &[char], i: usize, depth: usize) -> Option<(String, usize)> {
+        let next = s.get(i + 1).copied();
+        if s[i] == '$' && next == Some('(') {
+            let (o, j) = self.code(s, i + 2, true, depth + 1);
+            self.subs.push(o);
+            return Some(("$_".into(), j));
+        }
+        if s[i] == '`' {
+            let mut j = i + 1;
+            while j < s.len() && s[j] != '`' {
+                j += if s[j] == '\\' { 2 } else { 1 };
             }
-        })
-        .into_owned()
+            if j >= s.len() {
+                return None;
+            }
+            let text: Vec<char> = s[i + 1..j].iter().collect::<String>().replace("\\`", "`").chars().collect();
+            let o = self.code(&text, 0, false, depth + 1).0;
+            self.subs.push(o);
+            return Some(("$_".into(), j + 1));
+        }
+        if s[i] == '$' && next == Some('{') {
+            let mut j = i + 2;
+            while j < s.len() && wordish(s[j]) {
+                j += 1;
+            }
+            if j > i + 2 && s.get(j) == Some(&'}') {
+                return Some((format!("${}", s[i + 2..j].iter().collect::<String>()), j + 1));
+            }
+            if depth > 20 {
+                self.subs.push(s[j..].iter().collect());
+                return Some(("$_".into(), s.len()));
+            }
+            while j < s.len() && s[j] != '}' {
+                j = if s[j] == '\\' { j + 2 } else { self.dollar(s, j, depth + 1).map_or(j + 1, |d| d.1) };
+            }
+            if j >= s.len() {
+                self.subs.push(s[i + 2..].iter().collect()); // never closed: read it as commands
+            }
+            return Some(("$_".into(), j + 1));
+        }
+        None
+    }
+    /// text in double quotes, or (close false) the body of an unquoted here-doc. None: never closed
+    fn quoted(&mut self, s: &[char], mut i: usize, close: bool, depth: usize) -> Option<(String, usize)> {
+        let mut v = String::new();
+        while i < s.len() {
+            if s[i] == '\\' {
+                if s.get(i + 1) != Some(&'\n') {
+                    v.extend(&s[i..(i + 2).min(s.len())]);
+                }
+                i += 2;
+                continue;
+            }
+            if close && s[i] == '"' {
+                return Some((v, i + 1));
+            }
+            if let Some((o, j)) = self.dollar(s, i, depth) {
+                v.push_str(&o);
+                i = j;
+            } else {
+                v.push(s[i]);
+                i += 1;
+            }
+        }
+        (!close).then_some((v, i))
+    }
+    /// commands, up to the ) that ends a $( when sub is true
+    fn code(&mut self, s: &[char], mut i: usize, sub: bool, depth: usize) -> (String, usize) {
+        let rest = |i: usize| s[i.min(s.len())..].iter().collect::<String>();
+        if depth > 20 {
+            return (rest(i), s.len());
+        }
+        struct Doc {
+            tag: String,
+            strip: bool,
+            plain: bool,
+            at: Option<usize>,
+        }
+        let (mut out, mut open, mut docs) = (String::new(), 0usize, Vec::<Doc>::new());
+        while i < s.len() {
+            let c = s[i];
+            let next = s.get(i + 1).copied();
+            if c == '\\' {
+                if let Some(d) = next.filter(|d| *d != '\n') {
+                    out.push(if js::is_ws(d) || ";&|()`{}<>'\"#".contains(d) { '_' } else { d });
+                }
+                i += 2;
+            } else if c == '#' && out.chars().last().is_none_or(|p| js::is_ws(p) || ";&|()".contains(p)) {
+                while i < s.len() && s[i] != '\n' {
+                    i += 1;
+                }
+            } else if c == '\'' || (c == '$' && next == Some('\'')) {
+                let ansi = c == '$';
+                let from = if ansi { i + 2 } else { i + 1 };
+                let mut j = from;
+                while j < s.len() && s[j] != '\'' {
+                    j += if ansi && s[j] == '\\' { 2 } else { 1 };
+                }
+                if j >= s.len() {
+                    out.push_str(&rest(i)); // never closed: read the rest as commands
+                    i = s.len();
+                    continue;
+                }
+                let mut v = String::new();
+                let mut k = from;
+                while k < j {
+                    if ansi && s[k] == '\\' {
+                        k += 1;
+                        v.push(if s[k] == 'n' || s[k] == 't' { ' ' } else { s[k] });
+                    } else {
+                        v.push(s[k]);
+                    }
+                    k += 1;
+                }
+                self.word(&v, v.clone(), &mut out);
+                i = j + 1;
+            } else if c == '"' {
+                let Some((v, j)) = self.quoted(s, i + 1, true, depth) else {
+                    out.push_str(&rest(i));
+                    i = s.len();
+                    continue;
+                };
+                let mut run = String::new();
+                let mut k = i + 1;
+                while k < j - 1 {
+                    if s[k] == '\\' && k + 1 < j - 1 && "\\\"$`\n".contains(s[k + 1]) {
+                        k += 1;
+                        if s[k] != '\n' {
+                            run.push(s[k]);
+                        }
+                    } else {
+                        run.push(s[k]);
+                    }
+                    k += 1;
+                }
+                self.word(&v, run, &mut out);
+                i = j;
+            } else if c == '<' && next == Some('<') {
+                if s.get(i + 2) == Some(&'<') {
+                    out.push_str("<<<");
+                    i += 3;
+                    continue;
+                }
+                let mut j = i + 2;
+                let strip = s.get(j) == Some(&'-');
+                if strip {
+                    j += 1;
+                }
+                while matches!(s.get(j), Some(' ' | '\t')) {
+                    j += 1;
+                }
+                let q = s.get(j).copied().filter(|q| *q == '\'' || *q == '"');
+                let plain = q.is_none() && s.get(j) != Some(&'\\');
+                if !plain {
+                    j += 1;
+                }
+                let mut tag = String::new();
+                while j < s.len() && s[j] != '\n' && q.map_or(wordish(s[j]) || s[j] == '.' || s[j] == '-', |q| s[j] != q) {
+                    tag.push(s[j]);
+                    j += 1;
+                }
+                if tag.is_empty() {
+                    out.push_str("<<");
+                    i += 2;
+                    continue;
+                }
+                let at = ends(SHELL_IN, &out).then_some(self.nested.len());
+                if let Some(n) = at {
+                    self.nested.push(String::new());
+                    out.push(' ');
+                    out.push(MARK);
+                    out.push_str(&n.to_string());
+                }
+                docs.push(Doc { tag, strip, plain, at });
+                out.push(' ');
+                i = if q.is_some() { j + 1 } else { j };
+            } else if c == '\n' && !docs.is_empty() {
+                out.push('\n');
+                i += 1;
+                for d in docs.drain(..) {
+                    let (mut j, mut end) = (i, None);
+                    while j <= s.len() && end.is_none() {
+                        let stop = s[j..].iter().position(|x| *x == '\n').map_or(s.len(), |k| j + k);
+                        let line: String = s[j..stop].iter().collect();
+                        let line = line.strip_suffix('\r').unwrap_or(&line);
+                        if (if d.strip { line.trim_start_matches('\t') } else { line }) == d.tag {
+                            end = Some(j);
+                            j = stop;
+                        } else {
+                            j = stop + 1;
+                        }
+                    }
+                    if let Some(n) = d.at {
+                        self.nested[n] = s[i.min(s.len())..end.unwrap_or(s.len())].iter().collect();
+                    }
+                    let Some(end) = end else { break }; // never closed: read the rest as commands
+                    if d.plain {
+                        self.quoted(&s[i..end], 0, false, depth + 1); // its $(…) do run
+                    }
+                    i = j;
+                }
+            } else {
+                if let Some((o, j)) = self.dollar(s, i, depth) {
+                    out.push_str(&o);
+                    i = j;
+                    continue;
+                }
+                if sub && c == '(' {
+                    open += 1;
+                }
+                if sub && c == ')' {
+                    if open == 0 {
+                        return (out, i + 1);
+                    }
+                    open -= 1;
+                }
+                out.push(c);
+                i += 1;
+            }
+        }
+        (out, i)
+    }
+}
+/// the text, then each $(command) in it; and the texts that a shell runs
+fn scan(cmd: &str) -> (Vec<String>, Vec<String>) {
+    let s: Vec<char> = cmd.chars().filter(|c| *c != MARK).collect();
+    let mut sc = Scan::default();
+    let mut parts = vec![sc.code(&s, 0, false, 0).0];
+    parts.append(&mut sc.subs);
+    (parts, sc.nested)
+}
+/// text with its marks replaced by '', and the numbers they held
+fn unmark(s: &str) -> (String, Vec<usize>) {
+    let mut parts = s.split(MARK);
+    let (mut out, mut runs) = (parts.next().unwrap_or_default().to_string(), Vec::new());
+    for p in parts {
+        let n = p.find(|c: char| !c.is_ascii_digit()).unwrap_or(p.len());
+        runs.extend(p[..n].parse::<usize>());
+        out.push_str("''");
+        out.push_str(&p[n..]);
+    }
+    (out, runs)
+}
+/// The command line as one text without its quoted text, for the checks that use a pattern.
+fn structural(cmd: &str) -> String {
+    unmark(&scan(cmd).0.join("\n")).0
 }
 fn assignment(w: &str) -> bool {
     w.find('=').is_some_and(|i| i > 0 && w[..i].bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'))
@@ -136,64 +419,94 @@ fn expand(p: &str, dir: &str) -> String {
     };
     norm(&resolve(dir, &p))
 }
-fn unbrace(s: &str) -> String {
-    let mut parts = s.split("${");
-    let mut out = parts.next().unwrap_or_default().to_string();
-    for p in parts {
-        let n = p.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(p.len());
-        if n > 0 && p[n..].starts_with('}') {
-            out.push('$');
-            out.push_str(&p[..n]);
-            out.push_str(&p[n + 1..]);
-        } else {
-            out.push_str("${");
-            out.push_str(p);
+type Vars = std::collections::HashMap<String, String>;
+/// Drops NAME=value, shell keywords and wrappers (sudo -u x, timeout 5, xargs -n 1) before a command.
+fn unwrap_words(w: Vec<String>, set: &mut Vec<(String, Option<String>)>) -> Vec<String> {
+    let mut w: std::collections::VecDeque<String> = w.into();
+    while let Some(first) = w.front().cloned() {
+        if assignment(&first) {
+            let (name, val) = first.split_once('=').unwrap_or_default();
+            let plain = !val.is_empty() && !val.contains(['$', '`', '*', '?', '~', '\\']) && val != "''";
+            set.push((name.to_string(), plain.then(|| val.to_string())));
+            w.pop_front();
+            continue;
+        }
+        if KEYWORDS.contains(&first.as_str()) {
+            w.pop_front();
+            continue;
+        }
+        let Some((name, valued, operands)) = WRAPPERS.iter().find(|(n, ..)| *n == base(&first)) else { break };
+        if *name == "command" && w.get(1).is_some_and(|x| x == "-v" || x == "-V") {
+            break;
+        }
+        w.pop_front();
+        while let Some(o) = w.front().filter(|x| x.starts_with('-')).cloned() {
+            w.pop_front();
+            if o == "--" {
+                break;
+            }
+            let mut cs = o.chars().skip(1);
+            if LONG_VALUE.contains(&o.as_str()) || cs.next().is_some_and(|c| cs.next().is_none() && valued.contains(c)) {
+                w.pop_front();
+            }
+        }
+        for _ in 0..*operands {
+            w.pop_front();
         }
     }
-    out
+    w.into()
 }
 /// Split into simple commands; follow `cd DIR` so later git calls use the right repo.
-fn commands(cmd: &str, cwd: &str) -> Vec<Cmd> {
+fn commands(cmd: &str, cwd: &str, known: &Vars) -> Vec<Cmd> {
     let mut out = Vec::new();
     let mut dir = cwd.to_string();
-    let mut vars: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    // ${NAME} and $NAME are the same word; unbraced first, or a quoted "${NAME}" or a brace split loses the name
-    for seg in Re::new(SPLIT, "").split(&structural(&unbrace(cmd))) {
-        let mut w = js::words(seg);
-        let mut set: Vec<(String, Option<String>)> = Vec::new();
-        if w.first().is_some_and(|x| x == "export") && w.get(1).is_some_and(|x| assignment(x)) {
-            w.remove(0);
-        }
-        let skip = w.iter().take_while(|x| assignment(x) || WRAPPERS.contains(&x.as_str())).count();
-        for x in w.drain(..skip) {
-            if let Some((name, val)) = x.split_once('=').filter(|(n, _)| assignment(&format!("{n}="))) {
-                let plain = !val.is_empty() && !val.contains(['$', '`', '*', '?', '~', '\\']) && val != "''";
-                set.push((name.to_string(), plain.then(|| val.to_string())));
+    let mut vars = known.clone();
+    let (parts, nested) = scan(cmd);
+    for (n, part) in parts.iter().enumerate() {
+        let start = dir.clone();
+        for seg in Re::new(SPLIT, "").split(part) {
+            let mut w = js::words(seg);
+            let mut set = Vec::new();
+            if w.first().is_some_and(|x| x == "export") && w.get(1).is_some_and(|x| assignment(x)) {
+                w.remove(0);
             }
-        }
-        // a shell keeps NAME=value only when no command follows it on the same segment
-        if w.is_empty() {
-            for (name, val) in set {
-                match val {
-                    Some(v) => vars.insert(name, v),
-                    None => vars.remove(&name),
+            let w = unwrap_words(w, &mut set);
+            // a shell keeps NAME=value only when no command follows it on the same segment
+            if w.is_empty() {
+                for (name, val) in set {
+                    match val {
+                        Some(v) => vars.insert(name, v),
+                        None => vars.remove(&name),
+                    };
+                }
+                continue;
+            }
+            if w[0] == "cd" && w.len() > 1 {
+                let to = match w[1].strip_prefix('~') {
+                    Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", env::home()),
+                    _ => w[1].clone(),
                 };
+                dir = resolve(&dir, &to);
+                continue;
             }
-            continue;
+            let mut runs = Vec::new();
+            let w = w
+                .iter()
+                .map(|x| {
+                    let (word, at) = unmark(x);
+                    runs.extend(at.into_iter().filter_map(|k| nested.get(k).cloned()));
+                    word
+                })
+                .collect();
+            out.push(Cmd { w, dir: dir.clone(), vars: vars.clone(), runs });
         }
-        if w[0] == "cd" && w.len() > 1 {
-            let to = match w[1].strip_prefix('~') {
-                Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", env::home()),
-                _ => w[1].clone(),
-            };
-            dir = resolve(&dir, &to);
-            continue;
+        if n > 0 {
+            dir = start; // a cd inside $(…) ends with it
         }
-        out.push(Cmd { w, dir: dir.clone(), vars: vars.clone() });
     }
     out
 }
-fn sub_vars(x: &str, vars: &std::collections::HashMap<String, String>) -> String {
+fn sub_vars(x: &str, vars: &Vars) -> String {
     let mut out = String::new();
     let mut rest = x;
     while let Some(i) = rest.find('$') {
@@ -216,10 +529,10 @@ fn sub_vars(x: &str, vars: &std::collections::HashMap<String, String>) -> String
     }
     out + rest
 }
-/// commands that run the bench command they are given
-const RUNNERS: [&str; 5] = ["timeout", "gtimeout", "lockf", "flock", "caffeinate"];
+/// commands that run the rest of their words in a container or on another computer
+const CONTAINERS: &[&str] = &["docker", "docker-compose", "podman", "kubectl", "offload"];
 /// words with variables filled in and `--site=x` split
-fn bench_words(w: &[String], vars: &std::collections::HashMap<String, String>) -> Vec<String> {
+fn bench_words(w: &[String], vars: &Vars) -> Vec<String> {
     w.iter()
         .map(|x| sub_vars(x, vars))
         .flat_map(|x| match x.strip_prefix("--site=") {
@@ -281,6 +594,21 @@ fn sync_conflict(c: &Cmd) -> Option<Decision> {
     (broad && conflict.test(&git(&g.dir, &["status", "--porcelain", "--untracked-files=all"]))).then(|| deny(why))
 }
 
+/// a site is a folder, and the Mac and Windows ignore case in its name
+fn same_site(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+/// sites, sites/* or sites/real*: true when that bench folder really holds the site
+fn covers_site(abs: &str, site: &str) -> bool {
+    let Some(m) = Re::new(r"^(.*/sites)(?:/([^/]*))?(?:/|$)", "").captures(abs) else { return false };
+    let (sites, name) = (m[1].clone().unwrap_or_default(), m[2].clone().unwrap_or_default());
+    if (!name.is_empty() && !name.contains(['*', '?', '['])) || !Path::new(&sites).join(site).exists() {
+        return false;
+    }
+    let one = Re::new(r"\[[^\]]*\]", "").replace_all(&name, "?");
+    name.is_empty() || has_i(&format!("^{}$", js::escape(&one).replace("\\*", ".*").replace("\\?", ".")), site)
+}
+
 impl Guard {
     // ---------- sites (site.mjs) ----------
     fn protected_sites(&self) -> Vec<&str> {
@@ -294,7 +622,7 @@ impl Guard {
     }
     // what sites.mjs recorded about a site, or null
     fn site_record(&self, site: &str) -> Option<&Value> {
-        self.cfg.get("sites").and_then(|s| s.get(site))
+        self.cfg.get("sites")?.as_object()?.iter().find(|(k, _)| same_site(k, site)).map(|(_, v)| v)
     }
     fn is_client_site(&self, site: &str) -> bool {
         self.site_record(site).is_some_and(|r| str_of(r, "kind") == "client")
@@ -304,12 +632,12 @@ impl Guard {
     }
     fn is_dev_site(&self, site: &str) -> bool {
         !site.is_empty()
-            && !self.protected_sites().contains(&site)
+            && !self.protected_sites().iter().any(|p| same_site(p, site))
             && !self.is_client_site(site)
             && (has_i(str_of(&self.rules, "devSitePattern"), site) || list(&self.cfg, "devSites").contains(&site))
     }
     fn protected_in(&self, text: &str) -> Option<&str> {
-        self.protected_sites().into_iter().find(|s| has(&format!(r#"(^|[/\s'"=]){}($|[/\s'"])"#, js::escape(s)), text))
+        self.protected_sites().into_iter().find(|s| has_i(&format!(r#"(^|[/\s'"=]){}($|[/\s'"])"#, js::escape(s)), text))
     }
     // ---------- secrets: matched against file paths only ----------
     fn secret_why(&self, p: &str) -> Option<&str> {
@@ -374,12 +702,25 @@ impl Guard {
                 files.push(x);
             }
         }
-        files.iter().find_map(|f| self.secret_why(&expand(f, &c.dir))).map(deny)
+        // git show REF:FILE prints that file
+        if let Some(g) = git_call(c).filter(|g| g.sub == "show" || g.sub == "cat-file") {
+            files.extend(g.args.iter().filter_map(|x| x.split_once(':').map(|(_, f)| f)));
+        }
+        files
+            .iter()
+            .find_map(|f| {
+                // .env* and .env.* read .env files too
+                self.secret_why(&expand(f, &c.dir)).or_else(|| {
+                    f.ends_with(['*', '?']).then(|| self.secret_why(&expand(f.trim_end_matches(['.', '*', '?']), &c.dir))).flatten()
+                })
+            })
+            .map(deny)
     }
 
     // bench site commands. Protected sites: nothing but a backup (which asks).
     fn bench_site(&self, c: &Cmd) -> Option<Decision> {
-        let start = if RUNNERS.contains(&base(&c.w[0])) { c.w.iter().position(|x| base(x) == "bench").unwrap_or(0) } else { 0 };
+        let inside = CONTAINERS.contains(&base(&c.w[0])) && one_of(&c.w, &["exec", "run", "--"]);
+        let start = if inside { c.w.iter().rposition(|x| base(x) == "bench").unwrap_or(0) } else { 0 };
         if base(&c.w[start]) != "bench" {
             return None;
         }
@@ -393,7 +734,7 @@ impl Guard {
             .enumerate()
             .find(|(k, x)| !x.starts_with('-') && *k > 0 && Some(*k) != si.map(|i| i + 1))
             .map_or("", |(_, x)| *x);
-        if let Some(hit) = w.iter().find(|x| prot.contains(x)) {
+        if let Some(hit) = w.iter().find(|x| prot.iter().any(|p| same_site(p, x))) {
             return Some(if sub == "backup" {
                 ask(format!("backup of the protected site {hit} (rule E28)"))
             } else {
@@ -417,9 +758,9 @@ impl Guard {
             if !is_dev {
                 return Some(deny(format!("migrate on non-dev site {site} is blocked (rule F22)")));
             }
-            return Some(allow(format!("migrate on dev site {site}")));
+            return (!inside).then(|| allow(format!("migrate on dev site {site}")));
         }
-        if is_dev && (sub == "backup" || sub == "run-tests") {
+        if is_dev && !inside && (sub == "backup" || sub == "run-tests") {
             return Some(allow(format!("{sub} on dev site {site}")));
         }
         (!site.is_empty() && !is_dev && SITE_WRITES.contains(&sub)).then(|| ask(format!("bench {sub} on non-dev site {site}")))
@@ -429,13 +770,12 @@ impl Guard {
         if has(r"(^|[\s;&|(])(ssh|docker|kubectl|offload)\s", cmd) {
             return false;
         }
-        let named = Re::new(&format!(r#"(^|[\s"'])({verbs})(?=$|[\s"';&|)])"#), "");
         let named = cmd.split_inclusive(|c: char| c.is_whitespace() || c == '"' || c == '\'').collect::<Vec<_>>();
         let word = Re::new(&format!(r#"^({verbs})([;&|)].*)?$"#), "");
         let named = named.iter().filter(|p| word.test(p.trim_end_matches(|c: char| c.is_whitespace() || c == '"' || c == '\''))).count();
         let verb = Re::new(&format!("^({verbs})$"), "");
         let mut seen = 0;
-        for c in commands(&cmd.replace(['"', '\''], " "), cwd) {
+        for c in commands(&cmd.replace(['"', '\''], " "), cwd, &Vars::new()) {
             let w = bench_words(&c.w, &c.vars);
             let Some(b) = w.iter().position(|x| base(x) == "bench") else { continue };
             let Some(k) = (b + 1..w.len()).find(|i| verb.test(&w[*i])) else { continue };
@@ -453,10 +793,29 @@ impl Guard {
     }
     // shell commands that change files under a protected site's folder
     fn protected_files(&self, c: &Cmd) -> Option<Decision> {
-        if !PROTECTED_VERBS.contains(&base(&c.w[0])) {
+        let (cmd, prot) = (base(&c.w[0]), self.protected_sites());
+        if prot.is_empty() {
             return None;
         }
-        self.protected_in(&c.w.join(" ")).map(|hit| deny(format!("{hit} is a protected site (real data); this command names it (rule E28)")))
+        let words: Vec<String> = c.w.iter().map(|x| sub_vars(x, &c.vars)).collect();
+        let writes = FILE_VERBS.contains(&cmd)
+            || (cmd == "find" && any(&words, r"^-(delete|exec|execdir|ok)$"))
+            || (["sed", "perl"].contains(&cmd) && any(&words, r"^-\w*i|^--in-place"));
+        let files: Vec<String> = if writes {
+            words[1..].to_vec()
+        } else {
+            // a redirect writes its target whatever the command is
+            let line = words.join(" ");
+            let target = regex::Regex::new(r">\|?\s*([^\s<>]+)").unwrap();
+            target.captures_iter(&line).map(|m| m[1].to_string()).collect()
+        };
+        if files.is_empty() {
+            return None;
+        }
+        let hit = self
+            .protected_in(&files.join(" "))
+            .or_else(|| prot.into_iter().find(|s| files.iter().any(|x| covers_site(&expand(x, &c.dir), s))));
+        hit.map(|hit| deny(format!("{hit} is a protected site (real data); this command changes its files (rule E28)")))
     }
     // commands that can destroy uncommitted or unpushed work always ask first
     fn destructive(&self, c: &Cmd) -> Option<Decision> {
@@ -491,6 +850,12 @@ impl Guard {
                     }
                 }
                 return Some(ask("git checkout over files discards uncommitted work"));
+            }
+            if g.sub == "checkout" && flag("^-B$") {
+                return Some(ask("git checkout -B moves an existing branch and can lose its commits"));
+            }
+            if g.sub == "switch" && flag("^(-f|--force|--discard-changes|-C|--force-create)$") {
+                return Some(ask("git switch with this option discards uncommitted work or moves a branch"));
             }
             if g.sub == "restore" && !(one_of(a, &["--staged"]) && !one_of(a, &["--worktree"])) {
                 return Some(ask("git restore discards uncommitted work"));
@@ -612,7 +977,7 @@ impl Guard {
                 if has(r"\s(-[a-z]*v[a-z]*|--volumes)(=|\s|$)", rest) {
                     return false;
                 }
-                has(r"\bdocker\s+(stop|kill|rm)\b", s) || has(r"\bdocker\s+compose\b.*\b(down|rm)\b", s)
+                has(r"\bdocker\s+(stop|kill|rm)\b", s) || has(r"\bdocker[\s-]compose\b.*\b(down|rm)\b", s)
             }
             "offload" => !has(r"--workspace\b", s),
             "k8s" => {
@@ -663,7 +1028,11 @@ impl Guard {
         }
     }
 
-    fn bash(&self, cmd: &str, cwd: &str) -> Option<Decision> {
+    /// depth and vars: for text that a nested shell runs; inside: that shell is in a container
+    fn bash(&self, cmd: &str, cwd: &str, depth: usize, vars: &Vars, inside: bool) -> Option<Decision> {
+        if depth > 4 {
+            return Some(ask("too many shells inside each other to check"));
+        }
         let bare = structural(cmd);
         // commands that run text again (sh -c, eval, ssh …) are checked on the raw text
         let raw = has(r"\b(sh|bash|zsh|dash|fish)\s+(-\w+\s+)*-\w*c\b|(^|[\s;&|(`/])(eval|ssh|source|watch|parallel)(?=\s)|(^|[\s;&|(`/])xargs(?=\s)(?!\s+(-\S+\s+)*(echo|printf)(\s|$))|(^|[\s;&|])\.\s", &bare)
@@ -687,15 +1056,27 @@ impl Guard {
             }
         }
         let (mut allowed, mut wait) = (None, None);
-        let cmds = commands(cmd, cwd);
+        let cmds = commands(cmd, cwd, vars);
         for c in &cmds {
-            let d = self
+            let mut d = self
                 .secret_read(c)
                 .or_else(|| git_push(c))
                 .or_else(|| sync_conflict(c))
                 .or_else(|| self.bench_site(c))
                 .or_else(|| self.protected_files(c))
-                .or_else(|| self.destructive(c));
+                .or_else(|| if inside { None } else { self.destructive(c) });
+            let first = base(&c.w[0]);
+            for text in &c.runs {
+                if d.as_ref().is_some_and(|d| d.kind == Kind::Deny) {
+                    break;
+                }
+                let n = self.bash(text, &c.dir, depth + 1, &c.vars, inside || CONTAINERS.contains(&first) || first == "ssh");
+                if n.as_ref().is_some_and(|n| {
+                    n.kind == Kind::Deny || (n.kind == Kind::Ask && d.as_ref().is_none_or(|d| d.kind == Kind::Allow))
+                }) {
+                    d = n;
+                }
+            }
             match d {
                 Some(d) if d.kind == Kind::Deny => return Some(d),
                 Some(d) if d.kind == Kind::Ask => wait = wait.or(Some(d)),
@@ -722,10 +1103,10 @@ impl Guard {
         // database, publish and infrastructure asks win over a ready deploy
         for r in entries(&self.rules, "bashAsk") {
             let re = Re::new(str_of(r, "re"), "i");
-            if !re.test(text) {
+            let local = str_of(r, "local");
+            if !re.test(text) || (inside && local == "dev-dependency") {
                 continue;
             }
-            let local = str_of(r, "local");
             if local == "bench" {
                 if self.dev_bench_only(cmd, "drop-site|restore|reinstall", cwd) {
                     continue;
@@ -798,7 +1179,7 @@ impl Guard {
             return Some(ask("this connector call can change a live Frappe site (rule E08)"));
         }
         if tool == "Bash" {
-            return self.bash(&js::first(ti, &["command"]), &cwd);
+            return self.bash(&js::first(ti, &["command"]), &cwd, 0, &Vars::new(), false);
         }
         let writes = ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(&tool);
         if !writes && !["Read", "Grep", "Glob"].contains(&tool) {
@@ -808,12 +1189,16 @@ impl Guard {
         let abs = norm(&resolve(&cwd, if file.is_empty() { "." } else { &file }));
         let why = self
             .secret_why(&abs)
-            .or_else(|| (tool == "Glob").then(|| self.secret_why(&norm(&js::first(ti, &["pattern", "glob"])))).flatten());
+            .or_else(|| (tool == "Glob").then(|| self.secret_why(&norm(&js::first(ti, &["pattern", "glob"])))).flatten())
+            .or_else(|| {
+                let glob = norm(&js::first(ti, &["glob"]));
+                (tool == "Grep").then(|| self.secret_why(glob.trim_end_matches(['.', '*', '?']))).flatten()
+            });
         if let Some(why) = why {
             return Some(deny(why));
         }
         if writes && !file.is_empty() {
-            if let Some(site) = self.protected_sites().into_iter().find(|s| abs.contains(&format!("/sites/{s}/"))) {
+            if let Some(site) = self.protected_sites().into_iter().find(|s| abs.to_lowercase().contains(&format!("/sites/{}/", s.to_lowercase()))) {
                 return Some(deny(format!("{site} is a protected site (real data); its files are never edited (rule E28)")));
             }
             return self.edit(&abs, &cwd);

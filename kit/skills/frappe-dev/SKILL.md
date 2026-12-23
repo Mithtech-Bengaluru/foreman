@@ -19,7 +19,7 @@ The customer app name comes from the local config `customerApps`; else propose o
 
 ## Gate
 - After a change to a DocType, report, print format, page, workspace or fixture, run `node <kit>/scripts/dev-sync.mjs --site <dev-site>` in the bench checkout. Exit code 4: run a full migrate.
-- Tests (E06): `node <kit>/scripts/test-changed.mjs --site <dev-site>`. In a worktree it prints the command that tests your own code; a plain `bench run-tests` there tests the bench's copy. Full gate: `bench --site <dev-site> run-tests --app <app>`.
+- Tests (E06): `node <kit>/scripts/test-changed.mjs`; name no site, it takes a free one from the pool. In a worktree it prints the command that tests your own code; a plain `bench run-tests` there tests the bench's copy. Full gate: `bench --site <dev-site> run-tests --app <app>`.
 - Full migrate (patches, new apps, install hooks), dev and test sites only (F22): `bench --site <dev-site> migrate`.
 - Build only the app you changed: `bench build --app <app>`.
 

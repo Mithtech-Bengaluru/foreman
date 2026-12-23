@@ -25,7 +25,7 @@ After each event, run `node <kit>/scripts/programs.mjs next <slug>`. It names on
 |Machine at hold or pause|start nothing; at pause, stop units in P12 order|`health.mjs`|coordinator|
 |All units merged|run one full gate|`gate.mjs`|coordinator|
 |Gate passed|ask for the push|none|user approves|
-|Pushed|record lessons, consolidate, close the program|`programs.mjs done`|coordinator|
+|Pushed|record lessons, close the program, offer consolidate|`programs.mjs done`|coordinator; user asks for consolidate|
 
 ## 1. State lives in files, not chat
 - `docs/programs/<slug>/` (committed): `plan.md` (the one plan), `tracker.md`, `approvals.md`, `briefs/<unit>.md`. Only when needed: `modules/<module>/G1.md`, `G2.html`, `adr/`. An older program keeps its G1, G2 and G3 files.

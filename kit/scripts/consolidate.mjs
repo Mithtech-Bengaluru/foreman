@@ -8,7 +8,8 @@
 // version clashes (two branches or clones that set the same version, or one at or below the target's).
 // finish: only the user's request to consolidate is the yes for it. It runs gate.mjs --reuse, writes "Gate: PASS ..." into
 // the last commit when it is not pushed yet, pushes the target branch to its upstream only (mirrors follow their own sync
-// job), deletes the upstream's branches that are merged into the target, and runs tidy.mjs --merged. Never --force.
+// job), deletes the upstream's work branches (unit/, feat/, fix/ ...) that are merged into the target, and runs tidy.mjs
+// --merged. It stops when the checkout is not on the target or has uncommitted changes. Never --force.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -107,7 +108,13 @@ function show(r) {
   console.log(out.join('\n'));
 }
 
+// branches that sessions and workers make; release, production and other merged branches stay
+const WORK = /^(unit|feat|feature|fix|claude|air|codex)\//;
 function finish() {
+  // the gate, the gate line and the push must all be about the same commit
+  const on = g(top, 'symbolic-ref', '--short', '--quiet', 'HEAD').out;
+  if (on !== target) { console.log(`consolidate: ${top} is not on ${target} (it is on ${on || 'no branch'}); nothing pushed`); process.exit(1); }
+  if (g(top, 'status', '--porcelain', '--untracked-files=no').out) { console.log('consolidate: uncommitted changes; commit them first. Nothing pushed'); process.exit(1); }
   const node = process.execPath, gate = spawnSync(node, [path.join(KIT, 'scripts', 'gate.mjs'), '--reuse'], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   if (gate.status !== 0) { console.log(`${gate.stdout}consolidate: gate failed; nothing pushed`); process.exit(1); }
   const s = readStamp(top), last = (gate.stdout.match(/^gate: PASS.*$/m) || [`gate: PASS at ${s?.at}`])[0];
@@ -126,11 +133,11 @@ function finish() {
   g(top, 'fetch', '--quiet', '--prune', upstream);
   const gone = lines(g(top, 'branch', '-r', '--format=%(refname:short)', '--merged', `${upstream}/${target}`).out)
     .filter((b) => b.startsWith(`${upstream}/`) && ![`${upstream}/${target}`, `${upstream}/HEAD`, upstream].includes(b)).map((b) => b.slice(upstream.length + 1));
-  const del = gone.filter((b) => !g(top, 'push', upstream, '--delete', b).code);
+  const del = gone.filter((b) => WORK.test(b) && !g(top, 'push', upstream, '--delete', b).code), kept = gone.filter((b) => !del.includes(b));
   const tidy = spawnSync(node, [path.join(KIT, 'scripts', 'tidy.mjs'), '--merged', '--into', target], { cwd: top, encoding: 'utf8' });
   const mirrors = remotes().filter((m) => m.role === 'mirror').map((m) => `${m.name}${m.alive ? '' : ' (dead)'}`);
   console.log([`pushed ${target} to ${upstream} (${g(top, 'rev-parse', '--short', 'HEAD').out}); ${last}`,
-    `remote branches deleted: ${del.join(', ') || 'none'}`, (tidy.stdout || tidy.stderr || '').trim() || 'tidy: nothing',
+    `remote branches deleted: ${del.join(', ') || 'none'}${kept.length ? `; merged but kept: ${kept.join(', ')}` : ''}`, (tidy.stdout || tidy.stderr || '').trim() || 'tidy: nothing',
     `not pushed (mirrors follow their sync job): ${mirrors.join(', ') || 'none'}`].join('\n'));
 }
 

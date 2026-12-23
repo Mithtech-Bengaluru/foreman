@@ -18,6 +18,7 @@ import { planningTests } from './planning.mjs';
 import { osTests } from './os.mjs';
 import { testingTests } from './testing.mjs';
 import { guardAuditTests } from './guard-audit.mjs';
+import { guardGapTests } from './guard-gaps.mjs';
 import { sitesTests } from './sites.mjs';
 import { stampGate } from '../lib/git.mjs';
 import { makeTmp, removeStale } from './tmp.mjs';
@@ -198,7 +199,6 @@ t('plain command allowed', bash('ls -la').code === 0 && !bash('ls -la').out);
     ['drop of two sites, one other', 'bench drop-site x.localhost; bench drop-site erp.example.com'],
     ['drop over ssh', 'ssh host "bench drop-site x.localhost"'],
     ['drop by unknown variable', 'bench drop-site $S'],
-    ['nested migrate of another site', 'bash -c "bench --site erp.example.com migrate"'],
     ['prefix assignment does not fill the same command', 'S=x.localhost bench --site $S set-config a 1'],
     ['dropdb', 'dropdb x'],
   ]) t(`still asks: ${name}`, asks(bash(cmd, b2)));
@@ -632,6 +632,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   osTests(t, tmp, env, BIN);
   await testingTests({ t, tmp, env });
   guardAuditTests(t, tmp, hook);
+  guardGapTests(t, tmp, hook, env);
   sitesTests(t, tmp, env, hook);
 }
 
@@ -698,9 +699,15 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('consolidate stock: finds another clone of the repo, its unpushed commit and its session by real path', cl && cl.path === fs.realpathSync(b) && cl.ahead === 1 && cl.sessions.includes(link) && /git fetch/.test(cl.bringIn), dump);
   t('consolidate stock: a dead remote is reported, not pushed', (r.remotes || []).some((m) => m.name === 'dead' && !m.alive && m.role === 'mirror') && (r.remotes || []).some((m) => m.name === 'origin' && m.role === 'upstream' && m.alive), dump);
   t('consolidate stock: version clashes, a twin and one at or below the target', (r.clashes || []).some((c) => /both set VERSION 1\.3\.0/.test(c)) && (r.clashes || []).some((c) => /^old: VERSION 1\.1\.0, the target already has 1\.2\.0/.test(c)), dump);
-  gg(a, 'checkout', '-q', '-b', 'done'); gg(a, 'commit', '-q', '--allow-empty', '-m', 'done'); gg(a, 'push', '-q', 'origin', 'done'); gg(a, 'checkout', '-q', 'main'); gg(a, 'merge', '-q', '--no-ff', '-m', 'merge done', 'done');
+  gg(a, 'checkout', '-q', '-b', 'unit/done'); gg(a, 'commit', '-q', '--allow-empty', '-m', 'done'); gg(a, 'push', '-q', 'origin', 'unit/done', 'unit/done:release');
+  const before = gg(origin, 'rev-parse', 'main').stdout, wrong = cs('finish');
+  t('consolidate finish: on another branch than the target it stops and pushes nothing', wrong.status === 1 && /not on main/.test(wrong.stdout) && gg(origin, 'rev-parse', 'main').stdout === before && !/Gate:/.test(gg(a, 'log', '-1', '--format=%B').stdout), wrong.stdout + wrong.stderr);
+  gg(a, 'checkout', '-q', 'main'); gg(a, 'merge', '-q', '--no-ff', '-m', 'merge done', 'unit/done');
+  fs.writeFileSync(path.join(a, 'VERSION'), 'x\n'); gg(a, 'add', 'VERSION'); const dirty = cs('finish');
+  t('consolidate finish: with uncommitted changes it stops and pushes nothing', dirty.status === 1 && /uncommitted/.test(dirty.stdout) && gg(origin, 'rev-parse', 'main').stdout === before, dirty.stdout + dirty.stderr);
+  gg(a, 'reset', '-q', '--hard');
   const fin = cs('finish'), msg = gg(a, 'log', '-1', '--format=%B').stdout, there = gg(origin, 'rev-parse', 'main').stdout.trim() === gg(a, 'rev-parse', 'HEAD').stdout.trim();
-  t('consolidate finish: gate line in the commit, pushed to the upstream only, merged remote branch deleted', fin.status === 0 && /^Gate: PASS/m.test(msg) && there && !gg(origin, 'branch', '--list', 'done').stdout.trim() && /not pushed .*dead \(dead\)/.test(fin.stdout), fin.stdout + fin.stderr);
+  t('consolidate finish: gate line in the commit, pushed to the upstream only, merged remote branch deleted', fin.status === 0 && /^Gate: PASS/m.test(msg) && there && !gg(origin, 'branch', '--list', 'unit/done').stdout.trim() && gg(origin, 'branch', '--list', 'release').stdout.trim() && /not pushed .*dead \(dead\)/.test(fin.stdout), fin.stdout + fin.stderr);
 }
 
 // Foreman: sandbox home and coding folder; the server answers only with its key, edits with a copy, and undoes

@@ -153,7 +153,7 @@ node <clone>/kit/scripts/gate.mjs
 
 It prints one line when it passes and only the failures when it does not. The full output is in the log file it names; add `--verbose` to watch it run.
 
-**Test only what you changed.** The script finds the tests that belong to the changed files and picks Vitest, Jest, Cargo, pytest or Frappe. For Frappe, add `--site <dev site>`:
+**Test only what you changed.** The script finds the tests that belong to the changed files and picks Vitest, Jest, Cargo, pytest or Frappe. For Frappe, it takes a free test site from the pool; add `--site <dev site>` only when there is no pool:
 
 ```bash
 node <clone>/kit/scripts/test-changed.mjs
