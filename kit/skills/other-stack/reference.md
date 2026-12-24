@@ -14,3 +14,4 @@ Rare rules and lessons. Generated from `kit/rules/` and `kit/lessons/`; edit tho
 - OG23: When scenery gets colliders, keep its planting off every trigger pad and run the gate line that drives through each trigger. Making scattered scenery solid in a 3D world can block triggers and paths it stands on. One example: trees on a portal pad.
 - OG24: Walk back from the end by index or use trimEnd, and test by growth ratio with two lengths. A JavaScript pattern for a run of characters anchored only at the end costs square time on long untrusted text.
 - OG25: List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension linked to two Chrome browsers. The admin sign-in was in the browser not in use.
+- OG27: Compare Vue objects with `toRaw` on both sides, and test object values from a list that is not reactive. A Vue reactive array returns proxies, so comparing its items with raw objects by identity fails.

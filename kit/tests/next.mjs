@@ -34,7 +34,7 @@ export async function nextTests(t, tmp, baseEnv) {
     git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'plan');
     if (approve) program(root, 'p').decide({ gate: 'ALL', module: '*', decision: 'Approved' });
     register({ p: { repo: root, status: 'live' } });
-    const wt = (u) => path.join(`${root}-worktrees`, u);
+    const wt = (u) => path.join(`${root}-worktrees`, u === 'feat' ? u : `p--${u}`);
     return { root, prog, tasks, rows, wt,
       feat: () => git(root, 'branch', 'feat/p'),
       branch: (u) => git(root, 'worktree', 'add', '-q', '-b', `unit/p/${u}`, wt(u), 'feat/p'),

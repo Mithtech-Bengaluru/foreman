@@ -19,5 +19,5 @@ description: Rules for Next.js, Payload CMS and other JavaScript or TypeScript s
 
 ## Gotchas (from lessons)
 <!-- kit-lessons:nextjs:start -->
-- Search: before you build and when something fails, search the 24 lessons by topic: `rg -i '<topic>' <kit>/skills/nextjs-js/reference.md`.
+- Search: before you build and when something fails, search the 25 lessons by topic: `rg -i '<topic>' <kit>/skills/nextjs-js/reference.md`.
 <!-- kit-lessons:nextjs:end -->

@@ -63,7 +63,9 @@ export function recordCreated(p) {
 // path is quoted too (process.execPath is often C:\Program Files\nodejs\node.exe).
 export const winQuote = (a) => (a === '' ? '""' : /[\s"&|<>^()%!,;=]/.test(a) ? `"${String(a).replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"` : a);
 export function run(cmd, args, opts = {}) {
-  const r = spawnSync(IS_WIN ? winQuote(cmd) : cmd, IS_WIN ? args.map(winQuote) : args, { encoding: 'utf8', shell: IS_WIN, timeout: opts.timeout ?? 60000, ...opts });
+  const r = spawnSync(IS_WIN ? winQuote(cmd) : cmd, IS_WIN ? args.map(winQuote) : args, { encoding: 'utf8', shell: IS_WIN, timeout: opts.timeout ?? 60000, maxBuffer: 256 << 20, ...opts });
+  // output that was cut must never pass for the whole of it
+  if (r.error?.code === 'ENOBUFS') return { code: 1, out: '', err: `${cmd}: too much output, so it was not read` };
   return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() };
 }
 export const git = (cwd, ...args) => run('git', ['-C', cwd, ...args]);

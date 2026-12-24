@@ -55,3 +55,8 @@ Walk back from the end by index or use trimEnd, and test by growth ratio with tw
 List the connected browsers and check each one's sign-in before asking the user to sign in again. The browser extension linked to two Chrome browsers. The admin sign-in was in the browser not in use.
 - source: other
 - added: 2026-12-11
+
+## OG27
+Compare Vue objects with `toRaw` on both sides, and test object values from a list that is not reactive. A Vue reactive array returns proxies, so comparing its items with raw objects by identity fails.
+- source: tonaldepth
+- added: 2026-12-15

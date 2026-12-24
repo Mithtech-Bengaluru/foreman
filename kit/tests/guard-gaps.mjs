@@ -15,6 +15,9 @@ export const CASES = {
     // text that a shell runs
     'bash -c "git push --force"', "bash <<'EOF'\ngit push --force\nEOF", 'bash -c "env"', 'echo "a $(git push --force) b"', 'echo "a `cat .env` b"', 'X=${Y:-$(cat .env)}',
     // protected site: any case, wildcards, redirects
+    'cp /tmp/x.sql sites/real-data.localhost/private/backups/', 'cp a b sites/real-data.localhost', 'cp -l sites/real-data.localhost/a /tmp/a', 'cp -t sites/real-data.localhost a b', 'cp sites/real-data.localhost/a "$Z"/',
+    'cp /tmp/a /tmp/b > sites/real-data.localhost/a', 'rsync -a /tmp/x/ sites/real-data.localhost/', 'rsync -a --remove-source-files sites/real-data.localhost/a /tmp/', 'mv sites/real-data.localhost/a /tmp/', 'cp /tmp/a sites/real-data.localhost/a 2>/dev/null',
+    'cp -p sites/real-data.localhost/a /tmp/x && rm sites/real-data.localhost/a', 'D=sites/real-data.localhost; cp /tmp/a "$D"/a', 'cp /tmp/a sites/*',
     'bench --site REAL-DATA.localhost migrate', 'rm -rf sites/*', 'rm -rf sites', 'cd sites && rm -rf real*', 'find sites/real-data.localhost -delete', 'echo x > sites/real-data.localhost/a',
     'echo x | tee sites/real-data.localhost/a', 'sed -i s/a/b/ sites/real-data.localhost/x',
     // bench in a container
@@ -30,6 +33,7 @@ export const CASES = {
     'docker-compose down -v', 'docker volume prune', 'mariadb x < d.sql', 'redis-cli -h db.example.com flushall', 'rm -rf "/opt/$(cat x)"',
   ],
   silent: [
+    'cp -p sites/real-data.localhost/private/backups/2026* /tmp/keep/', 'S=sites/real-data.localhost/private/backups; D=/tmp/keep; mkdir -p "$D" && cp -p "$S"/2026* "$D"/ 2>/dev/null', 'rsync -a sites/real-data.localhost/private/backups/ /tmp/keep/',
     'echo ${env}', "# don't do it\nls", "grep -n '\\.env' a.txt", "find . -name '*.x' -exec grep a {} \\;", 'echo "it\'s fine"', "printf '%s\\n' \"${A:-x y}\"", "awk '{print $1}' a",
     "git commit -m \"$(cat <<'EOF'\nfix: don't \"git push --force\" `x` (it's bad)\ncat .env\nEOF\n)\"", "cat <<'EOF' > n.md\ncat .env\ndon't\nEOF",
     'bench drop-site box.localhost', 'bash -c "bench drop-site box.localhost"', 'rm -rf node_modules', 'D=node_modules; rm -rf "${D}"', 'rm -rf src/sites', 'ls sites/*',

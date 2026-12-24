@@ -32,6 +32,12 @@ export async function consolidateAuditTests(t, tmp, baseEnv) {
   t('consolidate stock: another clone of the repo is listed once', clones.length === 1 && fs.realpathSync(clones[0].path) === fs.realpathSync(B));
   t('consolidate stock: a clone commit this checkout lacks gets a bring-in line', /git fetch .*proj-b/.test(clones[0]?.bringIn || ''));
 
+  // audit S10: a clone's other branches count, and a clone may name its remote in any way
+  git(B, 'checkout', '-q', '-b', 'side', 'origin/main'); write(path.join(B, 'side.txt'), 's\n'); git(B, 'add', '-A'); git(B, 'commit', '-q', '-m', 'side work'); git(B, 'checkout', '-q', 'main'); git(B, 'remote', 'rename', 'origin', 'forge');
+  s = stock(A);
+  t('consolidate stock: a clone branch that is not checked out gets a bring-in line', s.extra?.length === 1 && s.extra[0].branch === 'side' && /git fetch .*proj-b side/.test(s.extra[0].bringIn), JSON.stringify(s.extra));
+  t('consolidate stock: a clone whose remote is not origin is still compared', s.places.find((p) => p.kind === 'clone')?.ahead === 1 && /git fetch .*proj-b main/.test(s.places.find((p) => p.kind === 'clone')?.bringIn || ''), JSON.stringify(s.places));
+
   // 2. a symlinked folder: the real path counts, so one clone stays one place, and --dir through the link finds this checkout
   let linked = false; try { fs.symlinkSync(B, path.join(home, 'link-b'), 'dir'); fs.symlinkSync(A, path.join(home, 'link-a'), 'dir'); linked = true; } catch { /* no symlinks here */ }
   if (linked) {

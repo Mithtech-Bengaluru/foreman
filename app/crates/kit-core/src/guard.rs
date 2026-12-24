@@ -598,6 +598,25 @@ fn sync_conflict(c: &Cmd) -> Option<Decision> {
 fn same_site(a: &str, b: &str) -> bool {
     a.to_lowercase() == b.to_lowercase()
 }
+// cp and rsync only read their sources, so a backup may be copied out of a protected site: the target, or None when
+// the command can change a source, or when the target cannot be told from the words
+fn copy_target(cmd: &str, words: &[String]) -> Option<String> {
+    let bad = match cmd {
+        "cp" => r"^-\w*[lst]|^--(link|symbolic|target|reflink)",
+        "rsync" => r"^--(remove-s|backup|write|log-file|partial-dir|temp-dir|only-write)|^-\w*[bT]",
+        _ => return None,
+    };
+    let w: Vec<&String> = words[1..].iter().filter(|x| !has(r"^(\d|&)?>(&\d|/dev/null)$", x)).collect();
+    let to: Vec<&&String> = w.iter().filter(|x| !x.starts_with('-')).collect();
+    let last = to.last()?;
+    if to.len() < 2 || w.iter().any(|x| x.contains(['<', '>'])) || last.contains(['$', '`']) || w.last()?.starts_with('-') {
+        return None;
+    }
+    if w.iter().any(|x| x.starts_with('-') && has(bad, x)) {
+        return None;
+    }
+    Some((**last).clone())
+}
 /// sites, sites/* or sites/real*: true when that bench folder really holds the site
 fn covers_site(abs: &str, site: &str) -> bool {
     let Some(m) = Re::new(r"^(.*/sites)(?:/([^/]*))?(?:/|$)", "").captures(abs) else { return false };
@@ -804,7 +823,9 @@ impl Guard {
         let writes = FILE_VERBS.contains(&cmd)
             || (cmd == "find" && any(&words, r"^-(delete|exec|execdir|ok)$"))
             || (["sed", "perl"].contains(&cmd) && any(&words, r"^-\w*i|^--in-place"));
-        let files: Vec<String> = if writes {
+        let files: Vec<String> = if let Some(to) = copy_target(cmd, &words) {
+            vec![to]
+        } else if writes {
             words[1..].to_vec()
         } else {
             // a redirect writes its target whatever the command is

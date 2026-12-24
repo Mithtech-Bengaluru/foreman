@@ -15,7 +15,8 @@
 // Shared resources: a shared site or stack, a design system, a production site, a contract file. Name them
 // plainly, for example `site:framith-final.localhost`, `repo:tonaldepth`, `prod:<site>`.
 import path from 'node:path';
-import { today } from '../lib/common.mjs';
+import { today, exists, readText } from '../lib/common.mjs';
+import { acquire, release as unlock } from '../lib/slots.mjs';
 import { history } from '../lib/runs.mjs';
 import { REG, load, save, active, pending, nextAction, showNext } from '../lib/programs.mjs';
 
@@ -24,6 +25,13 @@ export { REG };
 const [cmd, arg, ...rest] = process.argv.slice(2);
 const val = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : null; };
 const die = (m, code = 1) => { console.error(m); process.exit(code); };
+// one writer at a time: two that read the same list would each save it without the other's change
+if (['register', 'claim', 'release', 'done'].includes(cmd)) {
+  const lock = await acquire('programs', { n: 1, pollMs: 50, timeoutMs: 30000, label: cmd });
+  if (!lock) die('another programs.mjs is still writing; try again');
+  process.on('exit', () => unlock(lock));
+  if (exists(REG())) try { JSON.parse(readText(REG())); } catch { die(`${REG()} is not valid JSON; repair it first, nothing was changed`); }
+}
 const r = load();
 
 if (cmd === 'list' || !cmd) {

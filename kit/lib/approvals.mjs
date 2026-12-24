@@ -58,20 +58,23 @@ export function program(root, slug) {
     let body = `<h1>Review: ${esc(slug)}</h1><p class="muted">Read the packs, then approve everything at the bottom, or gate by gate. Decisions go to approvals.md; comments to questions.md. No tokens are used.</p>`;
     const notes = planNotes(prog);
     if (notes.length) body += `<div class="item"><h3>Worth a look</h3>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</div>`;
+    const shown = {}, seen = (g, m, f) => (shown[`${g}/${m}`] = sha(f)); // what this page shows, sent back with the decision
     const item = (g, m, f, prev, content) => {
       const dec = d[`${g}/${m}`], changed = dec && dec.item && !dec.item.includes(sha(f));
       const state = dec ? `${dec.decision} ${dec.date}${changed ? ' — file changed since then' : ''}` : 'pending';
       return `<div class="item"><h3>${g === PLAN[0] ? 'Plan' : g} <span class="state ${dec?.decision === 'Approved' && !changed ? 'ok' : ''}">${esc(state)}</span></h3>${content}
-          <form data-gate="${g}" data-module="${esc(m)}"><textarea name="text" placeholder="Comment (optional for approve)"></textarea>
+          <form data-gate="${g}" data-module="${esc(m)}" data-sha="${esc(shown[`${g}/${m}`])}"><textarea name="text" placeholder="Comment (optional for approve)"></textarea>
           <button name="d" value="Approved" ${prev ? '' : 'disabled title="Approve the previous gate first"'}>Approve</button>
           <button name="d" value="Comment">Comment</button></form></div>`;
     };
+    if (hasPlan()) seen(...PLAN, planFile);
     if (hasPlan()) body += item(...PLAN, planFile, true, `<div class="md">${md(readText(planFile).replace(/<!--[\s\S]*?-->/g, ''))}</div>`);
     for (const m of modules()) {
       body += `<section><h2>Module: ${esc(m)}</h2>`;
       for (const [g, file] of GATES) {
         const f = path.join(prog, 'modules', m, file);
         if (!exists(f)) { const due = listed(readText(planFile)).includes(`${m}/${file}`) && hasPlan(); body += `<div class="item missing"><h3>${g}</h3><p class="muted">${due ? `${file} is listed in the plan and not written yet.` : `No ${file}.`}</p></div>`; continue; }
+        seen(g, m, f);
         const content = file.endsWith('.html') ? `<iframe src="${esc(post.file ? post.file(m) : `/file/${encodeURIComponent(m)}/${file}`)}" sandbox=""></iframe>` : `<div class="md">${md(readText(f))}</div>`;
         body += item(g, m, f, before(g, m).every((x) => d[`${x}/${m}`]?.decision === 'Approved'), content);
       }
@@ -80,7 +83,7 @@ export function program(root, slug) {
     if (!items().length) body += '<p>Nothing to approve yet (expected docs/programs/&lt;slug&gt;/plan.md from the kit template, or a pack in modules/&lt;module&gt;/).</p>';
     const open = pending();
     if (items().length || open.missing.length) body += open.missing.length ? `<p class="muted">Approve everything is available when every file the plan lists is written. Missing: ${esc(open.missing.join(', '))}.</p>`
-      : open.list.length ? `<form data-gate="ALL" data-module="*"><textarea name="text" placeholder="Comment (optional)"></textarea><button name="d" value="Approved">Approve everything (${open.list.length})</button></form>` : '<p class="state ok">Everything is approved.</p>';
+      : open.list.length ? `<form data-gate="ALL" data-module="*" data-sha="${esc(open.list.map(([g, m]) => `${g}/${m}@${shown[`${g}/${m}`]}`).join(','))}"><textarea name="text" placeholder="Comment (optional)"></textarea><button name="d" value="Approved">Approve everything (${open.list.length})</button></form>` : '<p class="state ok">Everything is approved.</p>';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gate review</title>
   <style>:root{--bg:#fafafa;--fg:#1d1d1d;--muted:#666;--line:#ccc;--card:#fff;--ok:#1a7f37}
   @media (prefers-color-scheme: dark){:root{--bg:#161616;--fg:#e8e8e8;--muted:#9a9a9a;--line:#3a3a3a;--card:#1f1f1f;--ok:#4ac26b}}
@@ -93,7 +96,7 @@ export function program(root, slug) {
   <script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script></head><body>${body}
   <script>try{mermaid.initialize({startOnLoad:true,theme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'neutral'})}catch(e){}
   document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',async e=>{e.preventDefault();const d=e.submitter.value;
-  const r=await fetch(${JSON.stringify(post.url)},{method:'POST',headers:{'content-type':'application/json',${JSON.stringify(post.header[0])}:${JSON.stringify(post.header[1])}},body:JSON.stringify({...${JSON.stringify(post.extra || {})},gate:f.dataset.gate,module:f.dataset.module,decision:d,text:f.text.value})});
+  const r=await fetch(${JSON.stringify(post.url)},{method:'POST',headers:{'content-type':'application/json',${JSON.stringify(post.header[0])}:${JSON.stringify(post.header[1])}},body:JSON.stringify({...${JSON.stringify(post.extra || {})},gate:f.dataset.gate,module:f.dataset.module,sha:f.dataset.sha,decision:d,text:f.text.value})});
   if(!r.ok)alert(await r.text());location.reload()}))</script></body></html>`;
   }
 
@@ -109,16 +112,20 @@ export function program(root, slug) {
     return { list, missing: [...due, ...empty.map((m) => `${m}/G1.md`)], absent: none.filter((x) => !empty.includes(x.split('/')[0])) };
   }
 
-  function decide({ gate, module, decision, text }) {
+  // sha: the version that the page showed. The two servers always pass it, so a file changed since then is not approved unseen.
+  const STALE = 'the file changed after this page was shown; reload the page and read it again';
+  function decide({ gate, module, decision, text, sha: was }) {
     if (gate === 'ALL') {
       const p = pending();
       if (decision !== 'Approved' || p.missing.length || !p.list.length) throw new Error(p.missing.length ? `not written yet: ${p.missing.join(', ')}` : 'nothing to approve');
+      if (was !== undefined && was !== p.list.map(([g, m]) => `${g}/${m}@${sha(fileOf(g, m))}`).join(',')) throw new Error(STALE);
       p.list.forEach(([g, m], i) => decide({ gate: g, module: m, decision, text: i ? '' : text }));
       return;
     }
     const f = fileOf(gate, module), name = f && path.basename(f);
     if (!f || !['Approved', 'Comment'].includes(decision)) throw new Error('bad request');
     if (!exists(f)) throw new Error(`${name} does not exist`);
+    if (decision === 'Approved' && was !== undefined && was !== sha(f)) throw new Error(STALE);
     const d = decisions(), first = gate === PLAN[0] ? null : before(gate, module).find((g) => d[`${g}/${module}`]?.decision !== 'Approved');
     if (decision === 'Approved' && first) throw new Error(`approve ${first} for ${module} first`);
     const hash = git(root, 'rev-parse', '--short', 'HEAD').out || 'uncommitted';

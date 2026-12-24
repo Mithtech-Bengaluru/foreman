@@ -817,7 +817,7 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('memories: near copies across projects are found; keeping one removes the other with a copy', md.length === 1 && md[0].length === 2 && km.s === 200 && [fs.existsSync(path.join(fh, 'projects/-a/memory/fact.md')), fs.existsSync(path.join(fh, 'projects/-b/memory/fact.md'))].filter(Boolean).length === 1, JSON.stringify([md, km?.j]));
   await rq('POST', '/api/undo');
   const rv0 = await fetch(`${base}/review?s=p1`), rv1 = await fetch(`${base}/review?s=p1`, { headers: { cookie: `foreman=${k}` } }), rvh = await rv1.text();
-  const ap = await rq('POST', '/api/review', { program: 'p1', gate: 'G1', module: 'm', decision: 'Approved', text: '' }), apx = await rq('POST', '/api/review', { program: 'nope', gate: 'G1', module: 'm', decision: 'Approved' });
+  const ap = await rq('POST', '/api/review', { program: 'p1', gate: 'G1', module: 'm', decision: 'Approved', text: '', sha: (rvh.match(/data-gate="G1" data-module="m" data-sha="(\w+)"/) || [])[1] }), apx = await rq('POST', '/api/review', { program: 'nope', gate: 'G1', module: 'm', decision: 'Approved' });
   t('review in Foreman: needs the key, pins its script, writes approvals.md as review.mjs does', rv0.status === 403 && rv1.status === 200 && /sha256-/.test(rv1.headers.get('content-security-policy')) && rvh.includes('"x-foreman"') && ap.s === 200 && apx.s === 400 && /\| G1 \| m \| G1\.md@\w+ \| Approved/.test(fs.readFileSync(path.join(shop, 'docs/programs/p1/approvals.md'), 'utf8')), JSON.stringify([rv0.status, rv1.status, ap, apx]));
   const again = spawnSync(process.execPath, [path.join(KIT, 'foreman.mjs'), '--no-open', '--port', String(port)], { env: e, encoding: 'utf8', timeout: 15000 });
   t('foreman: a second start opens the running one instead of failing', again.status === 0 && again.stdout.includes(`open already: ${base}/?k=${k}`), again.stdout + again.stderr);
@@ -942,7 +942,15 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   const { spawn } = await import('node:child_process'), port = 20000 + (process.pid % 20000);
   const srv = spawn(process.execPath, [path.join(KIT, 'review.mjs'), 'p', '--port', String(port)], { cwd: rv, env, stdio: ['ignore', 'pipe', 'ignore'] });
   await new Promise((ok) => { srv.stdout.once('data', ok); setTimeout(ok, 5000); });
-  const post = (b) => fetch(`http://127.0.0.1:${port}/api/decide`, { method: 'POST', headers: { 'x-review': '1' }, body: JSON.stringify(b) });
+  const send = (b) => fetch(`http://127.0.0.1:${port}/api/decide`, { method: 'POST', headers: { 'x-review': '1' }, body: JSON.stringify(b) });
+  // as the page does: the decision carries the version that was shown
+  const shaOf = async (g, m) => { const h = await (await fetch(`http://127.0.0.1:${port}/`)).text(); return (h.match(new RegExp(`data-gate="${g}" data-module="${m.replace('*', '\\*')}" data-sha="([^"]*)"`)) || [])[1]; };
+  const post = async (b) => send({ ...b, sha: await shaOf(b.gate, b.module || '*') });
+  // audit S9: a file changed after the page was shown is not approved
+  const old = await shaOf('G1', 'a'), oldAll = await shaOf('ALL', '*');
+  put('docs/programs/p/modules/a/G1.md', 'changed after it was shown');
+  const stale = await send({ gate: 'G1', module: 'a', decision: 'Approved', sha: old }), staleAll = await send({ gate: 'ALL', decision: 'Approved', sha: oldAll }), none = await send({ gate: 'G1', module: 'a', decision: 'Approved' });
+  t('review: a file changed after the page was shown is not approved', !!old && !!oldAll && [stale, staleAll, none].every((x) => x.status === 400) && /changed after/.test(await stale.text()) && !fs.existsSync(path.join(rv, 'docs/programs/p/approvals.md')));
   const order = await post({ gate: 'G2', module: 'a', decision: 'Approved' });
   fs.renameSync(path.join(rv, 'docs/programs/p/modules/b/G3.md'), path.join(rv, 'g3'));
   const early = await post({ gate: 'ALL', decision: 'Approved' });
@@ -1015,6 +1023,36 @@ t('SKILLS.md in sync with the registry', sdc.status === 0, sdc.stderr.trim());
   t('gate: tracked files changed by the run are not recorded', /files changed during/.test(u.stdout) && !stamp(), u.stdout);
   fs.writeFileSync(path.join(gr, 'extra'), '1'); const c0 = n(); run(); fs.rmSync(path.join(gr, 'extra')); run('--reuse');
   t('gate: a pass that had untracked files beside it is not reused without them', n() === c0 + 2 && !stamp().untracked);
+}
+
+// audit S7, S8, S11, S12
+{
+  const T = path.join(tmp, 'audit7'), gx = (d, ...a) => spawnSync('git', ['-C', d, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { encoding: 'utf8' });
+  const R7 = path.join(T, 'r'); fs.mkdirSync(R7, { recursive: true }); spawnSync('git', ['init', '-q', '-b', 'main', R7]);
+  for (const s of ['p', 'q']) { const b = path.join(R7, 'docs', 'programs', s, 'briefs'); fs.mkdirSync(b, { recursive: true }); fs.writeFileSync(path.join(b, 'api.md'), '# api\n- Route: light | Reason: x\n```owns\na\n```\n'); }
+  fs.writeFileSync(path.join(R7, '.gitignore'), 'data/\nnode_modules/\n*.sqlite\n.claude/\n'); gx(R7, 'add', '-A'); gx(R7, 'commit', '-q', '-m', 'x');
+  const w = (s, ...a) => spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), s, 'api', ...a], { cwd: R7, env, encoding: 'utf8' }).stdout, wtOf = (s) => (w(s, '--dry-run').match(/^worktree (.+) \(branch/m) || [])[1];
+  t('worker: units with one name in two programs get their own worktrees', !!wtOf('p') && wtOf('p') !== wtOf('q'), `${wtOf('p')} ${wtOf('q')}`);
+  const root7 = `${fs.realpathSync(R7)}-worktrees`; gx(R7, 'worktree', 'add', '-q', '-b', 'unit/p/api', path.join(root7, 'api'));
+  t('worker: a worktree made before 3.5.3 stays in use, and only for its own program', path.basename(wtOf('p')) === 'api' && path.basename(wtOf('q')) === 'q--api', `${wtOf('p')} ${wtOf('q')}`);
+  gx(R7, 'worktree', 'add', '-q', '-b', 'other', path.join(root7, 'q--api'));
+  t('worker: a folder that holds other work blocks the unit', /blocked \| .*is not on unit\/q\/api/.test(w('q')) , w('q'));
+
+  const C = await import(pathToFileURL(path.join(KIT, 'lib', 'common.mjs')).href), GL = await import(pathToFileURL(path.join(KIT, 'lib', 'git.mjs')).href);
+  const big = C.run(process.execPath, ['-e', 'process.stdout.write("x".repeat(3e6))']), cut = C.run(process.execPath, ['-e', 'process.stdout.write("x".repeat(3e6))'], { maxBuffer: 1e6 });
+  t('run: 3 MB of output is read whole; cut output is a failure without text', big.code === 0 && big.out.length === 3e6 && cut.code === 1 && cut.out === '' && /too much output/.test(cut.err));
+  t('gate: a tree that git cannot read counts as changed', GL.treeState(path.join(T)).changed === true);
+
+  const mk = (n, f) => { const d = path.join(T, n); gx(R7, 'worktree', 'add', '-q', '-b', n, d); fs.writeFileSync(path.join(d, n), '1'); gx(d, 'add', n); gx(d, 'commit', '-q', '-m', n); gx(R7, 'merge', '-q', '--no-edit', n); for (const x of f) { fs.mkdirSync(path.dirname(path.join(d, x)), { recursive: true }); fs.writeFileSync(path.join(d, x), '1'); } return d; };
+  const plain = mk('plain', ['node_modules/a/b.js', '.claude/owns.txt', '.claude/tasks/p/brief.md']), data = mk('data1', ['data/records.csv']), db = mk('dbtree', ['app.sqlite']), own = mk('ownset', ['.claude/settings.local.json']);
+  const td = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'tidy.mjs'), '--merged', '--into', 'main', '--dir', R7], { env, encoding: 'utf8' });
+  t('tidy: a worktree with ignored data stays; one with only build output goes', !fs.existsSync(plain) && [data, db, own].every((d) => fs.existsSync(d)), td.stdout + td.stderr);
+
+  const reg = path.join(T, 'programs.json'), { spawn } = await import('node:child_process'), pe = { ...env, FOREMAN_PROGRAMS: reg, FOREMAN_SLOT_DIR: path.join(T, 'slots') };
+  await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((ok) => spawn(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), 'register', `s${i}`, '--repo', path.join(T, `x${i}`)], { env: pe, stdio: 'ignore' }).on('close', ok))));
+  t('programs: eight writers at once lose nothing', Object.keys(JSON.parse(fs.readFileSync(reg, 'utf8')).programs).length === 8, fs.readFileSync(reg, 'utf8').slice(0, 300));
+  fs.writeFileSync(reg, '{"programs": {"a"'); const br = spawnSync(process.execPath, [path.join(KIT, 'scripts', 'programs.mjs'), 'register', 'z', '--repo', T], { env: pe, encoding: 'utf8' });
+  t('programs: a registry that does not parse is never overwritten', br.status === 1 && /not valid JSON/.test(br.stderr) && fs.readFileSync(reg, 'utf8') === '{"programs": {"a"');
 }
 
 // the local config: written whole, and the installer keeps settings it does not know
@@ -1241,10 +1279,11 @@ t('install --doctor gives the test suite minutes, not the 60 s default', /FOREMA
   t('worker: never starts a unit twice', /already running/.test(wk({ minFreeGB: 0 }).stdout));
   fs.rmSync(path.join(run, 'u1'));
   t('worker: at most 3 at once by default', /Max parallel: 3/.test(spawnSync(process.execPath, [path.join(KIT, 'scripts', 'worker.mjs'), 'p', '--plan'], { cwd: wr, env: wenv({}), encoding: 'utf8' }).stdout));
-  const tgt = path.join(`${wr}-worktrees`, 'u1', 'crates', 'core', 'target');
+  const tgt = path.join(`${wr}-worktrees`, 'p--u1', 'crates', 'core', 'target');
   fs.mkdirSync(tgt, { recursive: true }); fs.writeFileSync(path.join(tgt, 'CACHEDIR.TAG'), 'x');
-  const keep = path.join(`${wr}-worktrees`, 'u1', 'src', 'target'); fs.mkdirSync(keep, { recursive: true });
+  const keep = path.join(`${wr}-worktrees`, 'p--u1', 'src', 'target'); fs.mkdirSync(keep, { recursive: true });
   t('worker --merged deletes only build output folders', /build output removed: crates\/core\/target/.test(wk({}, '--merged').stdout) && !fs.existsSync(tgt) && fs.existsSync(keep));
+  fs.rmSync(path.join(`${wr}-worktrees`, 'p--u1'), { recursive: true }); // it was no worktree
   const dry = wk({ minFreeGB: 0 }, '--dry-run').stdout;
   t('worker dry run routes the unit', /routing .*\/.*worktree/s.test(dry), dry);
 }

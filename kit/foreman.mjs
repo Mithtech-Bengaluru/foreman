@@ -272,7 +272,7 @@ const post = {
   agents: (b) => saveAgents(b),
   tryCommand: async (b) => { const c = String(b.command || '').slice(0, 2000); if (!c.trim()) throw new Error('Type a command first.'); const { tryCommand } = await import('./lib/blockers.mjs'); return tryCommand(c, b.project ? projectDir(b.project) : HOME); },
   outsiders: (b) => { const done = Out.remove((b.ids || []).map(String)); data(true); return { done }; },
-  review: (b) => { reviewProgram(b.program).decide(b); return { ok: true }; },
+  review: (b) => { reviewProgram(b.program).decide({ ...b, sha: String(b.sha ?? '') }); return { ok: true }; },
   openProject: (b) => { const w = wk?.d.projects.find((p) => p.path === b.path); if (!w) throw new Error('Unknown project. Press Refresh.'); const c = process.platform === 'darwin' ? 'open' : IS_WIN ? 'explorer.exe' : 'xdg-open'; spawn(c, [w.path], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },
   tool: (b) => { const D = readJSON(path.join(KIT, 'devtools.json')); if (!D.tools.some((t) => t.id === b.id)) throw new Error('unknown tool'); const c = localConfig(), s = new Set(c.toolsExclude || []); if (b.off) s.add(b.id); else s.delete(b.id); saveLocalConfig({ ...c, toolsExclude: [...s] }); return { ok: true }; },
   open: (b) => { const e = entry(b.id); if (!e.file || !exists(e.file)) throw new Error('There is no file to open.'); const p = b.folder ? path.dirname(e.file) : e.file; const c = process.platform === 'darwin' ? ['open', b.folder ? [p] : ['-t', p]] : IS_WIN ? ['explorer.exe', [p]] : ['xdg-open', [p]]; spawn(c[0], c[1], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref(); return { ok: true }; },

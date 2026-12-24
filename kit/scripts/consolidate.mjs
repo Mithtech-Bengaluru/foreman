@@ -64,11 +64,19 @@ async function stock() {
   g(top, 'fetch', '--quiet', '--prune', upstream);
   const base = g(top, 'rev-parse', '--verify', '--quiet', `${upstream}/${target}`).code ? target : `${upstream}/${target}`;
   const sess = sessions({ days: 14 }).map((s) => ({ ...s, real: real(s.cwd) }));
-  const others = clones();
+  const others = clones(), baseSha = g(top, 'rev-parse', base).out, extra = [];
   const places = [];
   for (const [kind, dir] of [['checkout', top], ...others.map((d) => ['clone', d])]) {
     const p = await project(dir, { sess: [] });
-    const counts = (ref) => lines(g(dir, 'rev-list', '--left-right', '--count', `${ref}...${base}`).out)[0]?.split(/\s+/).map(Number) || [0, 0];
+    // a clone can name its remotes in any way, or lack the target's newest commit: then count from what both have
+    const from = kind !== 'clone' ? base : !g(dir, 'cat-file', '-e', `${baseSha}^{commit}`).code ? baseSha : lines(g(dir, 'for-each-ref', '--format=%(objectname)', 'refs/remotes', `refs/heads/${target}`).out).find((c) => !g(top, 'merge-base', '--is-ancestor', c, baseSha).code);
+    const counts = (ref) => (from && lines(g(dir, 'rev-list', '--left-right', '--count', `${ref}...${from}`).out)[0]?.split(/\s+/).map(Number)) || [0, 0];
+    // a clone's other branches: each tip that no local branch of this checkout holds
+    if (kind === 'clone') for (const l of lines(g(dir, 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads').out)) {
+      const [b, tip] = [l.slice(0, l.lastIndexOf(' ')), l.slice(l.lastIndexOf(' ') + 1)];
+      if (b === p.branch || !g(top, 'merge-base', '--is-ancestor', tip, baseSha).code) continue;
+      if (!g(top, 'for-each-ref', '--count=1', '--contains', tip, 'refs/heads').out) extra.push({ path: dir, branch: b, bringIn: `git fetch ${dir} ${b} && git merge FETCH_HEAD` });
+    }
     const trees = [{ path: dir, branch: p.branch }, ...p.worktrees.filter((w) => real(w.path) !== real(dir))];
     for (const w of trees) {
       const wd = real(w.path), [ahead, behind] = w.branch && w.branch !== '(no branch)' ? counts(w.branch) : [0, 0];
@@ -78,7 +86,7 @@ async function stock() {
       places.push({ kind: w.path === dir ? kind : 'worktree', path: wd, branch: w.branch || '(detached)', ahead, behind,
         unsaved: lines(g(wd, 'status', '--porcelain').out).length, stashes: w.path === dir ? p.stashes : 0,
         sessions: [...new Set(own.map((s) => s.cwd))], titles: own.map((s) => s.title || s.prompt).filter(Boolean).slice(0, 3),
-        tip, has, bringIn: kind === 'clone' && w.path === dir && ahead && !has ? `git fetch ${dir} ${w.branch} && git merge FETCH_HEAD` : '' });
+        tip, has, bringIn: kind === 'clone' && w.path === dir && !has && g(top, 'merge-base', '--is-ancestor', tip, baseSha).code && w.branch && w.branch !== '(no branch)' ? `git fetch ${dir} ${w.branch} && git merge FETCH_HEAD` : '' });
     }
   }
   const unmerged = lines(g(top, 'branch', '--format=%(refname:short)', '--no-merged', base).out).filter((b) => b !== target);
@@ -93,7 +101,7 @@ async function stock() {
     if (twin) clashes.push(`${twin.from} and ${v.from}: both set ${v.file} ${v.version}`);
   }
   const s = readStamp(top), head = g(top, 'rev-parse', 'HEAD').out;
-  return { target, upstream, base, places, unmerged, stashes: lines(g(top, 'stash', 'list').out).length, remotes: remotes(), clashes,
+  return { target, upstream, base, places, extra, unmerged, stashes: lines(g(top, 'stash', 'list').out).length, remotes: remotes(), clashes,
     gate: s?.head === head ? `PASS on this commit at ${s.at}` : s ? `last PASS on ${s.head.slice(0, 7)}` : 'no pass recorded' };
 }
 
@@ -102,6 +110,7 @@ function show(r) {
   out.push('kind | path | branch | ahead/behind | unsaved | stashes | sessions');
   for (const p of r.places) out.push(`${p.kind} | ${p.path} | ${p.branch} | ${p.ahead}/${p.behind} | ${p.unsaved} | ${p.stashes} | ${p.sessions.join(', ') || '-'}${p.titles.length ? ` (${p.titles.join('; ')})` : ''}`);
   for (const p of r.places.filter((x) => x.bringIn)) out.push(`bring in: ${p.bringIn}`);
+  for (const e of r.extra) out.push(`bring in: ${e.bringIn}`);
   if (r.unmerged.length) out.push(`unmerged branches: ${r.unmerged.join(', ')}`);
   out.push(`remotes: ${r.remotes.map((m) => `${m.name} ${m.role}${m.alive ? '' : ' DEAD (not pushed)'}`).join(', ') || 'none'}`);
   out.push(r.clashes.length ? `version clashes:\n- ${r.clashes.join('\n- ')}` : 'version clashes: none');

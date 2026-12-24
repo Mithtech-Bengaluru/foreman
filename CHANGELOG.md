@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.5.3
+- Guard: a copy out of a protected site is allowed (`cp`, `rsync`), so its backup can be saved elsewhere. Copying into it, moving, linking and deleting stay blocked.
+- `worker.mjs`: a unit's worktree is `<program>--<unit>`, so units with one name in two programs no longer share a folder. Older worktrees stay in use. A folder that holds other work blocks the unit.
+- Review page: an approval carries the version that was shown. A file changed since then is refused, and `programs.mjs pending` lists it again.
+- `consolidate.mjs`: names every unmerged branch of another clone, also when that clone's remote is not called `origin`.
+- `tidy.mjs`: keeps a worktree that holds ignored files other than build output, for example a local database.
+- `programs.mjs`: one writer at a time, and a registry that does not parse is never overwritten.
+- Command output up to 256 MB is read whole; output that is cut counts as a failure.
+- Two lessons from the inbox.
+
 ## 3.5.2
 - `sites.mjs`: a spare is handed out only when it is finished; a half-built one from a dead run is replaced. A site is deleted only when its folder holds the mark that this script wrote, so a hand-made site with the same name stays, in this bench or another. Delete keeps older archives of the same name.
 - `gate.mjs` and `git ship`: a pass is recorded only for the code that was tested. With uncommitted changes, or a commit made during the run, it prints "PASS but not recorded" and the reason. Commit first, then run the gate.

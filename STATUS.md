@@ -1,7 +1,8 @@
 # Foreman: status
 
 ## Now
-- 3.5.2 (2026-12-23): six audit bugs fixed (test sites, gate record, local config, installer settings). Installed on the Mac mini; not pushed.
+- 3.5.3 (2026-12-24): backups can be copied out of a protected site; audit bugs S7 to S12 fixed; two inbox lessons added. Installed on the Mac mini, pushed. Foreman sessions consolidated.
+- 3.5.2 (2026-12-23): six audit bugs fixed (test sites, gate record, local config, installer settings). Pushed.
 - 3.5.1 (2026-12-23): audit of 3.5.0; serious guard gaps, the consolidate push step and two wrong instructions fixed. Pushed.
 - 3.5.0 (2026-12-23): Frappe bench rules, `sites.mjs` for scratch sites, guard asks before `bench update`, client sites and live connector writes. Installed on the Mac mini. Consolidated 2026-12-23 with 3.2.0 to 3.4.1.
 - 3.4.1 (2026-12-23): guard is quiet on local dev sites (drop, restore, reinstall, nested migrate, `$S` sites). Pushed.
@@ -21,16 +22,15 @@
 - 3.0.2: route guard; other computers need `install.mjs`. Windows and Linux untested. Wireframe `docs/programs/foreman/wireframe-screens.html` not yet approved.
 
 ## Next
-- Audit: 14 script bugs (S7 to S20) and some guard and rule points are open, ranked in `docs/programs/foreman-audit/findings.md`.
+- Audit: 8 script bugs (S13 to S20) and some guard and rule points are open, ranked in `docs/programs/foreman-audit/findings.md`.
 - Test site pool: `pool-1.localhost` and `pool-2.localhost` are ready (15 apps each, test runs passed) and listed in `testSites`. `pool-1` was adopted, so `sites.mjs delete` refuses it. `framith_quotematch` cannot install on a fresh site (it needs the unit "Nos" before the setup wizard) and needs its own fix; `framith_setter` needs an approval by design.
 - Bench sites: 12 are recorded as `keep` (the 5 that did not open and 7 with demo data), so the guard asks before a drop. The other unrecorded `.localhost` sites are dropped unasked; no client data was found in them.
-- Bench update of 2026-12-20: finished 2026-12-24. Maintenance mode is off; 11 test sites are migrated, 8 apps rebuilt and opened on a scratch site. Open, owner: the protected site is not migrated. It was backed up 2026-12-24 10:12 in its own backup folder (archives checked, restore not tested); a later backup of that site deletes copies there older than 23 hours. A second, checked copy is in `~/Backups/frappe16-protected-site-2026-12-24`. Scheduled jobs are still paused on most sites. Two package clashes: `bwh_payments` (stripe), `ecommerce_integrations` (boto3).
+- Bench update of 2026-12-20: finished 2026-12-24. Maintenance mode is off; 11 test sites are migrated, 8 apps rebuilt and opened on a scratch site. Open, owner: the protected site is not migrated. It was backed up 2026-12-24 10:12 in its own backup folder (archives checked, restore not tested); a later backup of that site deletes copies there older than 23 hours. A second, checked copy is in `~/Backups/frappe16-protected-site-2026-12-24`. Scheduled jobs stay paused on test sites (owner, 2026-12-24). Restore test asked by the owner 2026-12-24: the backup goes to the scratch site `restore-check.localhost` (real data: delete it after); ask again before the protected site is migrated. Two package clashes: `bwh_payments` (stripe), `ecommerce_integrations` (boto3).
 - App update to the latest stable versions: the owner asked for it "after work ends"; not done. About ten bench apps are behind. Back up first. The owner decides on the backup and migrate of the protected site.
 - After 3.5.0: point the site list in the bench `CLAUDE.md` at `sites.mjs list`, replace its `/tmp` test-lock lines, and clean stale `devSites` entries in the local config.
 - **`feature-map`** (L, approved, paused in wave 0): `ORCHESTRATE resume feature-map`. Pilot part A is done; its cards and baseline exist only in `<coding root>/feature-pilot/` (no git): do not delete it. Part B needs one free Frappe site with the feature apps, and an ntfy and a GrowthBook server or two named limits. Before unit U3 the owner confirms that the public copy takes `main` only.
-- Lessons inbox: 3 new lessons wait, two near-duplicates. `node kit/maintain.mjs` with `y` also tags, pushes `main` and resets `inbox`, and runs no gate: owner yes needed.
 - Programs that need attention (`programs.mjs next`): `tradingparty` (a pack changed after its approval), `framith-unify` (older layout, approval not readable), `folio` (the registry names a folder that does not exist).
-- Owner: `~/.claude/settings.json` still calls a missing `.orca` hook script on many events; remove the entries with a yes.
+- `.orca` hooks in `~/.claude/settings.json`: the scripts and the Orca app are there (checked 2026-12-24), so the entries stay.
 - Measure again: guard prompts after 3.4.1 (baseline 2026-12-21 to 12-23: 173 asks, 28 denies, about 84 asks for local test sites).
 - Tests, offered and not approved: put about 10 fixed bugs back in a scratch copy and compare the old and new test method.
 - TonalDepth's faster gate (18.5 minutes reported), its save-and-load tests and the review of the 984 accepted findings are on a branch in its own repo. Proven blocks wait for the feature library.

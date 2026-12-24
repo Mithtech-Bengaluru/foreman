@@ -54,7 +54,11 @@ const running = path.join(tasks, 'running');
 fs.mkdirSync(running, { recursive: true });
 const live = fs.readdirSync(running).filter((f) => { try { process.kill(Number(readText(path.join(running, f))), 0); return true; } catch { fs.rmSync(path.join(running, f), { force: true }); return false; } });
 const wtRoot = cfg.worktreeRoot ? path.join(cfg.worktreeRoot, path.basename(root)) : `${root}-worktrees`;
-const wt = path.join(wtRoot, u.unit);
+const branch = `unit/${slug}/${u.unit}`; // from feat/<slug>
+// two programs can both have a unit "api": the folder names the program too. A folder made before 3.5.3 stays in use.
+const branchAt = (d) => (exists(d) ? git(d, 'symbolic-ref', '--quiet', '--short', 'HEAD').out : '');
+const oldWt = path.join(wtRoot, u.unit);
+const wt = branchAt(oldWt) === branch ? oldWt : path.join(wtRoot, `${slug}--${u.unit}`);
 if (flag('--merged')) {
   // delete the unit's own build output (Rust target folders hold a CACHEDIR.TAG); tidy.mjs removes the worktree later
   const gone = [];
@@ -80,8 +84,8 @@ if (!disk.ok) { console.log(`${u.unit} | blocked | ${disk.free} GB free, below t
 const health = healthCheck(path.dirname(root), cfg);
 if (health.code > 0) { console.log(`${u.unit} | blocked | machine health ${health.level}: ${health.why.join('; ')} (P12); queue the unit and check again after a unit ends | 0 | health`); process.exit(0); }
 
-// worktree on unit/<slug>/<unit> from feat/<slug>
-const branch = `unit/${slug}/${u.unit}`;
+// never start a unit in a folder that holds other work
+if (exists(wt) && branchAt(wt) !== branch) { console.log(`${u.unit} | blocked | ${wt} is not on ${branch} (it is on ${branchAt(wt) || 'no branch'}); move or remove that folder first | 0 | worktree`); process.exit(0); }
 // stop rule as code: failed runs of this unit (since its last finish) -> retry once, raise one step, then park
 const { failures } = runLog(root, slug, u.unit);
 const base = { model: u.model, effort: u.effort };

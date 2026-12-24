@@ -31,7 +31,7 @@ const server = http.createServer((req, res) => {
   }
   if (req.method === 'POST' && req.url === '/api/decide' && req.headers['x-review'] === '1') {
     let b = ''; req.on('data', (c) => { b += c; if (b.length > 1e5) req.destroy(); });
-    return req.on('end', () => { try { A.decide(JSON.parse(b)); res.writeHead(200); res.end('ok'); } catch (e) { res.writeHead(400); res.end(e.message); } });
+    return req.on('end', () => { try { const j = JSON.parse(b); A.decide({ ...j, sha: String(j.sha ?? '') }); res.writeHead(200); res.end('ok'); } catch (e) { res.writeHead(400); res.end(e.message); } });
   }
   res.writeHead(404); res.end();
 });

@@ -21,12 +21,12 @@ export const active = (r) => Object.entries(r.programs).filter(([, p]) => p.stat
 export function pending(r = load()) {
   return active(r).map(([slug, p]) => {
     const prog = path.join(p.repo, 'docs', 'programs', slug);
-    const approved = new Set(readText(path.join(prog, 'approvals.md')).split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((c) => c.length >= 7 && /approved/i.test(c[4])).map((c) => `${c[1]}/${c[2]}`));
+    // an approval counts only for the version that was approved
+    let open = new Set(); try { open = new Set(program(p.repo, slug).pending().list.map((x) => x.join('/'))); } catch { /* the program's folder is gone */ }
     const mods = exists(path.join(prog, 'modules')) ? fs.readdirSync(path.join(prog, 'modules')).filter((m) => fs.statSync(path.join(prog, 'modules', m)).isDirectory()) : [];
-    const waiting = MARK.test(readText(path.join(prog, 'plan.md'))) && !approved.has(PLAN.join('/')) ? [PLAN.join('/')] : [];
+    const waiting = MARK.test(readText(path.join(prog, 'plan.md'))) && open.has(PLAN.join('/')) ? [PLAN.join('/')] : [];
     for (const m of mods) for (const [g, f] of GATES) {
-      if (approved.has(`${g}/${m}`)) continue;
-      if (exists(path.join(prog, 'modules', m, f))) { waiting.push(`${g}/${m}`); break; }
+      if (exists(path.join(prog, 'modules', m, f)) && open.has(`${g}/${m}`)) { waiting.push(`${g}/${m}`); break; }
     }
     const questions = openQuestions(p.repo, slug).length;
     return { slug, repo: p.repo, waiting, questions };

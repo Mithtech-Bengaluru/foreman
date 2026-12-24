@@ -12,15 +12,13 @@ Three read-only reviews: guard, scripts, rules and instructions. "Repro" = the r
 - S4: gate pass recorded for untested code (`gate.mjs`, `ship.mjs`).
 - S5, S6: local config lost after a torn read; settings dropped by the installer.
 
+## Fixed in 3.5.3
+- S7 to S12: shared worktrees, cut git output, approval of a changed file, missed clone branches, local databases removed by tidy, lost programs.
+- Guard: copying a backup out of a protected site was blocked.
+
 ## Open, scripts (most harmful first)
 | # | Where | What goes wrong | Fix | Evidence |
 |---|---|---|---|---|
-| S7 | `worker.mjs` worktree path | units with one name in two programs share a worktree | add the program slug to the path | repro |
-| S8 | `common.mjs` run | git output is cut at 1 MB, so a changed tree can reuse a pass | larger `maxBuffer`; treat an error as a failure | repro |
-| S9 | `approvals.mjs`, `programs.mjs` | an approval can cover a file changed after it was shown | send and compare the hash | repro |
-| S10 | `consolidate.mjs` stock | misses a clone's other branches, and clones whose remote is not `origin` | compare every branch tip with the target | repro |
-| S11 | `tidy.mjs` | removes a worktree that holds an ignored local database | keep trees with ignored files outside build folders | repro |
-| S12 | `programs.mjs` registry | parallel writers lose programs | lock and atomic write | repro |
 | S13 | `slot.mjs` | a killed wrapper frees the slot while its command runs | signal the group; release on close | repro |
 | S14 | `worker.mjs` start | one unit can start twice | create the running file with `wx` first | read |
 | S15 | `install.mjs` settings, uninstall | a settings file that does not parse is overwritten; uninstall deletes the local config without a backup | stop on a parse error; back up first | read |

@@ -382,6 +382,15 @@ function devBenchOnly(cmd, verbs, cwd, cfg) {
   }
   return seen > 0 && seen >= named;
 }
+// cp and rsync only read their sources, so a backup may be copied out of a protected site: [the target], or null when
+// the command can change a source, or when the target cannot be told from the words.
+function copyTarget(cmd, words) {
+  if (!['cp', 'rsync'].includes(cmd)) return null;
+  const w = words.slice(1).filter((x) => !/^(\d|&)?>(&\d|\/dev\/null)$/.test(x)), flags = w.filter((x) => /^-/.test(x)), to = w.filter((x) => !/^-/.test(x));
+  if (to.length < 2 || w.some((x) => /[<>]/.test(x)) || /[$`]/.test(to.at(-1)) || /^-/.test(w.at(-1))) return null;
+  if (flags.some((x) => (cmd === 'cp' ? /^-\w*[lst]|^--(link|symbolic|target|reflink)/ : /^--(remove-s|backup|write|log-file|partial-dir|temp-dir|only-write)|^-\w*[bT]/).test(x))) return null;
+  return [to.at(-1)];
+}
 // Shell commands that change files under a protected site's folder.
 const FILE_VERBS = new Set(['rm', 'mv', 'cp', 'truncate', 'chmod', 'chown', 'tar', 'rsync', 'mysql', 'mariadb', 'psql', 'mysqldump', 'tee', 'dd', 'ln', 'unlink', 'rmdir', 'shred']);
 function protectedFiles({ w, dir, vars }, cfg) {
@@ -391,7 +400,7 @@ function protectedFiles({ w, dir, vars }, cfg) {
   const writes = FILE_VERBS.has(cmd) || (cmd === 'find' && words.some((x) => /^-(delete|exec|execdir|ok)$/.test(x))) || (['sed', 'perl'].includes(cmd) && words.some((x) => /^-\w*i/.test(x) || x.startsWith('--in-place')));
   // a redirect writes its target whatever the command is
   const targets = [...words.join(' ').matchAll(/>\|?\s*([^\s<>]+)/g)].map((m) => m[1]);
-  const files = writes ? words.slice(1) : targets;
+  const files = copyTarget(cmd, words) || (writes ? words.slice(1) : targets);
   if (!files.length) return null;
   const hit = protectedIn(files.join(' '), cfg) || prot.find((s) => files.some((x) => coversSite(expand(x, dir), s)));
   return hit ? deny(`${hit} is a protected site (real data); this command changes its files (rule E28)`) : null;

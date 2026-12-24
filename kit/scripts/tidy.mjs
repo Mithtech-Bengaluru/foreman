@@ -62,6 +62,15 @@ function notStarted(b) {
   if (log.length) return log.at(-1) === tip;
   return lines(git(top, 'rev-list', '--first-parent', '--max-count=5000', mainBranch()).out).includes(tip); // no history kept: on the main line means nothing of its own
 }
+// true when a worktree holds ignored files that no build brings back: a local database, settings, keys, results
+const REBUILT = /(^|\/)(node_modules|target|dist|build|\.next|\.turbo|coverage|\.venv|venv|__pycache__|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.cache|\.vite|test-results|playwright-report)\/|\.(pyc|log|tsbuildinfo)$|(^|\/)\.DS_Store$|(^|\/)next-env\.d\.ts$|^\.claude\/(owns\.txt|tasks\/|index\/)|^\.impeccable\//;
+function ignoredWork(dir) {
+  const ls = (...a) => git(dir, 'ls-files', '--others', '--ignored', '--exclude-standard', ...a);
+  const all = ls('--directory'); if (all.code) return true;
+  // git shows a folder as one line when everything in it is ignored: look inside the ones that can hold the kit's notes
+  const list = lines(all.out).flatMap((f) => (f === '.claude/' ? lines(ls('--', '.claude').out) : [f]));
+  return list.some((f) => !REBUILT.test(f));
+}
 // merged branches, and worktrees that hold nothing unsaved and whose branch is merged
 function mergedWork() {
   const main = mainBranch(), cur = git(top, 'rev-parse', '--abbrev-ref', 'HEAD').out;
@@ -71,8 +80,8 @@ function mergedWork() {
     const dir = (b.match(/^worktree (.+)$/m) || [])[1], br = (b.match(/^branch refs\/heads\/(.+)$/m) || [])[1];
     if (!dir) continue;
     const st = git(dir, 'status', '--porcelain');
-    // git deletes ignored files with the worktree: one that holds settings, keys or a local database stays
-    if (/(^|\/)\.env|\.(pem|key|db|sqlite3?|local(\.\w+)?)$/im.test(git(dir, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory').out)) { if (br) held.add(br); continue; }
+    // git deletes ignored files with the worktree: one that holds any outside build folders and the kit's own notes stays
+    if (ignoredWork(dir)) { if (br) held.add(br); continue; }
     if (br && merged.has(br) && st.code === 0 && !st.out && !/^locked/m.test(b)) trees.push([dir, br]); else if (br) held.add(br);
   }
   return { trees, branches: [...merged].filter((b) => !held.has(b)) };

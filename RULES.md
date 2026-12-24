@@ -122,4 +122,4 @@ Generated from `kit/rules/*.md` by `node kit/scripts/rules.mjs`; edit those file
 - V08: Add a misread term to `respell-en.json` or `respell-hi.json`, not to a generator. Run `verify.py` before you call a set done, and send the owner a sample before a release. *Why: Automatic gates pass clips that a listener rejects.* *(reference)*
 - V09: Save every brag or promo video in the coding root folder `000.Video`, in one subfolder per repo. Never save one inside a repo. *Why: Brag and promo videos sat inside project folders as untracked files, up to 369 MB per repo.* *(reference)*
 
-Lessons and gotchas (149): `kit/lessons/*.md`, shown in each stack skill.
+Lessons and gotchas (151): `kit/lessons/*.md`, shown in each stack skill.

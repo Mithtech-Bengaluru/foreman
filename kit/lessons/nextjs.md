@@ -120,3 +120,8 @@ Turn off redirect following for API calls, treat any redirect as a retryable err
 Keep the component library classes in the keep list. Check the account page and the search dialog after each prune. A CSS pruner fed by a public-page crawl strips styles from signed-in pages and click-opened UI.
 - source: nextjs
 - added: 2026-12-05
+
+## NG37
+Approve one picture at a time by its id. Check the changed files before you commit, and restore every reference image that was not approved. An approve run of a picture check records whole pages again, so it also changes images nobody approved.
+- source: tonaldepth
+- added: 2026-12-16

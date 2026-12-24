@@ -95,8 +95,8 @@ export const sharedRoot = (cfg = {}, home) => cfg.sharedRoot || defaultSharedRoo
 export const GATE_STAMP = 'kit-gate-pass';
 // What a gate run is about: the commit, and whether tracked files differ from it or untracked files lie beside it.
 export function treeState(dir) {
-  const st = g(dir, 'status', '--porcelain').out.split('\n').filter(Boolean);
-  return { head: g(dir, 'rev-parse', 'HEAD').out, changed: st.some((l) => !l.startsWith('??')), untracked: st.some((l) => l.startsWith('??')) };
+  const r = g(dir, 'status', '--porcelain'), st = r.out.split('\n').filter(Boolean);
+  return { head: g(dir, 'rev-parse', 'HEAD').out, changed: r.code !== 0 || st.some((l) => !l.startsWith('??')), untracked: st.some((l) => l.startsWith('??')) };
 }
 // Records a pass only for the code that was tested. Returns { stamp } or { why }.
 export function recordPass(dir, cmd, derived, before) {
